@@ -134,6 +134,17 @@ fn compose_body_rejects_recognized_unsupported_and_unknown_semantics() {
     }
 }
 
+/// Taking `name` out of the destination leaves its other fields in request order, so the error
+/// names the first unsupported one.
+#[test]
+fn the_first_unsupported_destination_field_in_request_order_is_named() {
+    let parsed = parse(json!({
+        "sourceObjects": [{"name": "source"}],
+        "destination": {"name": "destination", "id": "x", "selfLink": "y"}
+    }));
+    assert_eq!(parsed, Err(ApiError::unsupported_object("id")));
+}
+
 #[test]
 fn compose_body_checks_final_custom_metadata_size_before_transfer() {
     // Cloud Storage accepted custom metadata past its documented 8 KiB (recorded 2026-11-15), so

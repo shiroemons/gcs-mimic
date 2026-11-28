@@ -207,7 +207,7 @@ fn destination_metadata(
     // The path names the destination: Cloud Storage composes at the path name even when the
     // destination resource names another object (recorded 2026-11-13).
     if destination
-        .remove("name")
+        .shift_remove("name")
         .is_some_and(|value| !value.is_string())
     {
         return Err(ApiError::invalid_argument(
@@ -215,7 +215,7 @@ fn destination_metadata(
         ));
     }
     for (key, expected) in [("bucket", bucket), ("kind", "storage#object")] {
-        if let Some(value) = destination.remove(key)
+        if let Some(value) = destination.shift_remove(key)
             && value.as_str() != Some(expected)
         {
             return Err(ApiError::invalid_argument(format!(
@@ -224,14 +224,14 @@ fn destination_metadata(
         }
     }
     // The JSON composite-object guide explicitly ignores supplied destination hashes.
-    destination.remove("md5Hash");
-    destination.remove("crc32c");
+    destination.shift_remove("md5Hash");
+    destination.shift_remove("crc32c");
     // Cloud Storage passes over an output-only generation and size and judges the requested
     // class against the components instead (recorded 2026-11-13).
-    destination.remove("generation");
-    destination.remove("size");
+    destination.shift_remove("generation");
+    destination.shift_remove("size");
     let storage_class = destination
-        .remove("storageClass")
+        .shift_remove("storageClass")
         .filter(|value| !value.is_null())
         .map(|value| {
             let class = value

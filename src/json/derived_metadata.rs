@@ -79,7 +79,7 @@ pub(crate) fn derived_metadata_of(
     // obj-unsupported-derived).
     parsed.update.validate().map_err(ApiError::from)?;
     for key in ["name", "bucket"] {
-        if let Some(value) = parsed.unchanged.remove(key)
+        if let Some(value) = parsed.unchanged.shift_remove(key)
             && !value.is_string()
         {
             return Err(ApiError::invalid_argument(format!(
@@ -87,14 +87,14 @@ pub(crate) fn derived_metadata_of(
             )));
         }
     }
-    if let Some(kind) = parsed.unchanged.remove("kind")
+    if let Some(kind) = parsed.unchanged.shift_remove("kind")
         && kind != "storage#object"
     {
         return Err(ApiError::unsupported_object("kind"));
     }
     let storage_class = parsed
         .unchanged
-        .remove("storageClass")
+        .shift_remove("storageClass")
         .map(|value| {
             let class = value
                 .as_str()
@@ -104,7 +104,7 @@ pub(crate) fn derived_metadata_of(
         .transpose()?;
     // Cloud Storage ignores a supplied size (recorded 2026-11-13: a rewrite body with a wrong
     // size completes with the source's size).
-    parsed.unchanged.remove("size");
+    parsed.unchanged.shift_remove("size");
     // Starts empty, so nothing can conflict.
     let mut expected = ExpectedHashes::default();
     super::checksum::take_resource_hashes(
@@ -152,6 +152,15 @@ mod tests {
             assert_eq!(error.reason(), reason, "{class}");
             assert_eq!(error.message(), message, "{class}");
         }
+    }
+
+    /// Taking `name` out of a copy or rewrite body leaves the other fields in request order, so
+    /// the error names the first unsupported one.
+    #[test]
+    fn the_first_unsupported_field_in_request_order_is_named() {
+        let source = crate::json::object_tests::record();
+        let parsed = derived_metadata(br#"{"name":"o","id":"x","selfLink":"y"}"#, &source);
+        assert_eq!(parsed.err(), Some(ApiError::unsupported_object("id")));
     }
 
     #[test]

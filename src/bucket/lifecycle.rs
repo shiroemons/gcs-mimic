@@ -203,7 +203,7 @@ impl LifecycleRules {
             if let Some(action) = rule.get_mut("action").and_then(Value::as_object_mut)
                 && action.get("storageClass").is_some_and(Value::is_null)
             {
-                action.remove("storageClass");
+                action.shift_remove("storageClass");
             }
             if let Some(condition) = rule.get_mut("condition").and_then(Value::as_object_mut) {
                 // Cloud Storage dropped an unknown condition field and kept the rest of the rule

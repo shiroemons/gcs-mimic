@@ -20,7 +20,7 @@ pub(super) fn take_resource_hashes(
         (HashAlgorithm::Md5, "md5Hash"),
         (HashAlgorithm::Crc32c, "crc32c"),
     ] {
-        if let Some(value) = resource.remove(field) {
+        if let Some(value) = resource.shift_remove(field) {
             let text = value.as_str().ok_or_else(not_a_string)?;
             declare(decode(algorithm, text)?)?;
         }
