@@ -868,17 +868,16 @@ fn custom_time(value: &str) -> Result<CustomTime, Error> {
     })
 }
 
-/// The request's idempotency token, refused in one wording on every XML route that accepts it,
-/// whether the route replays with the token or only checks it.
+/// The request's idempotency token, refused in one wording on the XML adapter's own routes that
+/// accept it, whether the route replays with the token or only checks it. A request on a
+/// resumable session URI reaches the shared session engine, which words it as the JSON API does.
 fn idempotency_token(headers: &HeaderMap) -> Result<Option<IdempotencyToken<'_>>, Error> {
     IdempotencyToken::from_headers(headers).map_err(|error| match error {
         TokenError::Header(TextError::Repeated(_)) => Error::new(
             XmlCode::ExcessHeaderValues,
             "Expected a single x-goog-gcs-idempotency-token header.",
         ),
-        TokenError::Header(TextError::Invalid(_)) => {
-            Error::invalid("Header must be representable as ASCII.")
-        }
+        TokenError::Header(error @ TextError::Invalid(_)) => put::header_error(&error),
         TokenError::Empty => {
             Error::invalid("Expected a non-empty x-goog-gcs-idempotency-token header.")
         }
