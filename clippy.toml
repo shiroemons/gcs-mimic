@@ -46,6 +46,8 @@ disallowed-methods = [
     # so an error that names the first remaining field of a request no longer follows its order.
     { path = "serde_json::Map::remove", reason = "moves the last field into its place; use shift_remove" },
     { path = "serde_json::Map::remove_entry", reason = "moves the last field into its place; use shift_remove_entry" },
+    { path = "serde_json::map::OccupiedEntry::remove", reason = "moves the last field into its place; use shift_remove" },
+    { path = "serde_json::map::OccupiedEntry::remove_entry", reason = "moves the last field into its place; use shift_remove_entry" },
     # The grant lives in the bucket model, below the storage layer that mints it, so privacy alone
     # would let an adapter construct it and bypass its authentication profile.
     { path = "gcs_mimic::bucket::admin_grant::AdminGrant::new", reason = "administrative authority; only storage::admin mints a grant" },
