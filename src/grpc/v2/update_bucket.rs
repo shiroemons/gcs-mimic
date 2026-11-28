@@ -868,7 +868,10 @@ mod tests {
                     .await,
                 Code::Unauthenticated,
             );
-            assert_eq!(status.message(), "Login Required");
+            assert_eq!(
+                status.message(),
+                "Anonymous caller does not have storage.buckets.update access to the Google Cloud Storage bucket. Permission 'storage.buckets.update' denied on resource (or it may not exist)."
+            );
             for token in ["reader", "viewer"] {
                 let status = assert_code(
                     s.lock_bucket_retention_policy(
