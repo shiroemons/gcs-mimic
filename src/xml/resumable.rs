@@ -284,19 +284,17 @@ fn completed(value: &serde_json::Value) -> Result<Response<ResponseBody>, Error>
     // encrypts (documented in the customer-supplied encryption keys guide), as XML GET and PUT
     // already do. Only a session that a JSON initiation opened can carry a key here.
     if let Some(encryption) = value.get("customerEncryption") {
-        for (name, field) in [
-            ("x-goog-encryption-algorithm", "encryptionAlgorithm"),
-            ("x-goog-encryption-key-sha256", "keySha256"),
-        ] {
-            let value = encryption
-                .get(field)
-                .and_then(serde_json::Value::as_str)
-                .ok_or_else(unavailable)?;
-            headers.insert(
-                name,
-                HeaderValue::from_str(value).map_err(|_| unavailable())?,
-            );
-        }
+        let sha256 = encryption
+            .get("keySha256")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|text| crate::hashing::decode_hash::<32>(text).ok())
+            .ok_or_else(|| {
+                Error::new(
+                    XmlCode::ServiceUnavailable,
+                    "The completed upload has no valid stored key fingerprint.",
+                )
+            })?;
+        crate::csek::insert_key_headers(&sha256, headers);
     }
     Ok(boxed(response))
 }

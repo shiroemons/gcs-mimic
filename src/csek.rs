@@ -20,16 +20,22 @@ pub(crate) fn insert_response_headers(
     object: &crate::object::ObjectRecord,
     headers: &mut HeaderMap,
 ) {
-    if let Some(sha256) = object.customer_key_sha256 {
-        headers.insert(
-            "x-goog-encryption-algorithm",
-            HeaderValue::from_static(ALGORITHM),
-        );
-        // Base64 always forms a valid header value; omitting the header is safer than
-        // panicking if that ever changes.
-        if let Ok(value) = HeaderValue::from_str(&crate::base64::encode(&sha256)) {
-            headers.insert("x-goog-encryption-key-sha256", value);
-        }
+    if let Some(sha256) = &object.customer_key_sha256 {
+        insert_key_headers(sha256, headers);
+    }
+}
+
+/// The response headers naming the key whose fingerprint is `sha256`, for an answer built from
+/// a stored resource rather than an [`ObjectRecord`](crate::object::ObjectRecord).
+pub(crate) fn insert_key_headers(sha256: &[u8; 32], headers: &mut HeaderMap) {
+    headers.insert(
+        "x-goog-encryption-algorithm",
+        HeaderValue::from_static(ALGORITHM),
+    );
+    // Base64 always forms a valid header value; omitting the header is safer than
+    // panicking if that ever changes.
+    if let Ok(value) = HeaderValue::from_str(&crate::base64::encode(sha256)) {
+        headers.insert("x-goog-encryption-key-sha256", value);
     }
 }
 
