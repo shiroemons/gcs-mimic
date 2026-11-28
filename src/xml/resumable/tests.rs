@@ -13,20 +13,20 @@ fn resource() -> Value {
     })
 }
 
+/// The fingerprint of a 32-byte key, as the stored resource spells it.
+const KEY_SHA256: &str = "dae1VSGSAtsk8NzeNi66Se2kxtLh+CrGBj8KsMgyjRY=";
+
 #[test]
 fn a_completion_names_the_customer_key_that_encrypts_the_object() {
     let mut encrypted = resource();
     encrypted["customerEncryption"] = json!({
         "encryptionAlgorithm": "AES256",
-        "keySha256": "a2V5LWZpbmdlcnByaW50LWJ5dGVzLWZvci10ZXN0cw==",
+        "keySha256": KEY_SHA256,
     });
     let response = completed(&encrypted).unwrap();
     let headers = response.headers();
     assert_eq!(headers["x-goog-encryption-algorithm"], "AES256");
-    assert_eq!(
-        headers["x-goog-encryption-key-sha256"],
-        "a2V5LWZpbmdlcnByaW50LWJ5dGVzLWZvci10ZXN0cw=="
-    );
+    assert_eq!(headers["x-goog-encryption-key-sha256"], KEY_SHA256);
     // An encrypted object's ETag is its revision, not the MD5 of its plaintext.
     assert_eq!(headers["etag"], "\"CAc=\"");
 
@@ -39,12 +39,17 @@ fn a_completion_names_the_customer_key_that_encrypts_the_object() {
     );
 }
 
-/// A stored key without its fingerprint cannot be named, so the completion is refused rather
-/// than sent without the key headers.
+/// A stored key whose fingerprint is missing or is not a SHA-256 digest cannot be named, so the
+/// completion is refused rather than sent without the key headers.
 #[test]
-fn a_completion_whose_stored_key_lacks_a_field_is_unavailable() {
-    let mut encrypted = resource();
-    encrypted["customerEncryption"] = json!({"encryptionAlgorithm": "AES256"});
-    let error = completed(&encrypted).unwrap_err();
-    assert_eq!(error.status(), hyper::StatusCode::SERVICE_UNAVAILABLE);
+fn a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable() {
+    for encryption in [
+        json!({"encryptionAlgorithm": "AES256"}),
+        json!({"encryptionAlgorithm": "AES256", "keySha256": "CY9rzUYh03PK3k6DJie09g=="}),
+    ] {
+        let mut encrypted = resource();
+        encrypted["customerEncryption"] = encryption;
+        let error = completed(&encrypted).unwrap_err();
+        assert_eq!(error.status(), hyper::StatusCode::SERVICE_UNAVAILABLE);
+    }
 }

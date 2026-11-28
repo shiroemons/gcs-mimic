@@ -443,3 +443,36 @@ async fn csek_xml_put_get_and_head() {
     assert_eq!(metadata["customerEncryption"]["keySha256"], sha256(&OLD));
     h.stop().await;
 }
+
+/// An XML initiation refuses key headers, so only a JSON initiation opens a keyed session that
+/// a request on the XML session URI can complete.
+#[tokio::test]
+async fn csek_json_session_completed_at_its_xml_uri_names_the_key() {
+    let h = Harness::start(1 << 20, Permissive, None).await;
+    let session = h.initiate("name=keyed", &destination(&OLD), b"").await;
+    assert_eq!(session.status, 200);
+    let path = h.path(&session);
+    let (_, id) = path.split_once("upload_id=").unwrap();
+    let done = h
+        .request(
+            "PUT",
+            &format!("/bucket/keyed?upload_id={id}"),
+            "",
+            b"keyed",
+        )
+        .await;
+    assert_eq!(done.status, 200, "{}", String::from_utf8_lossy(&done.body));
+    assert_eq!(done.headers["x-goog-encryption-algorithm"], "AES256");
+    assert_eq!(done.headers["x-goog-encryption-key-sha256"], sha256(&OLD));
+    // An encrypted object's ETag is its revision, not the MD5 of its plaintext.
+    let metadata = h
+        .request("GET", "/storage/v1/b/bucket/o/keyed", "", b"")
+        .await
+        .json();
+    assert_eq!(
+        done.headers["etag"],
+        format!("\"{}\"", metadata["etag"].as_str().unwrap())
+    );
+    assert_eq!(media(&h, "keyed", &destination(&OLD)).await.body, b"keyed");
+    h.stop().await;
+}

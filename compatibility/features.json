@@ -45339,11 +45339,12 @@
         },
         {
           "id": "EXT-BEH-003-ENCRYPTED-COMPLETION",
-          "description": "A completion at the XML session URI of an object that a customer-supplied key encrypts sends x-goog-encryption-algorithm and x-goog-encryption-key-sha256 from the stored resource, with the revision ETag; a stored key without either field answers 503.",
+          "description": "A completion at the XML session URI of an object that a customer-supplied key encrypts sends x-goog-encryption-algorithm and x-goog-encryption-key-sha256 for the stored key fingerprint, with the revision ETag, including a keyed session that a JSON initiation opened; a stored key without a valid fingerprint answers 503.",
           "result": "PASS",
           "test_ids": [
             "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
-            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+            "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable",
+            "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key"
           ]
         },
         {
@@ -45355,7 +45356,8 @@
       ],
       "test_ids": [
         "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
-        "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable",
+        "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable",
+        "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key",
         "signing::resumable::permissive_xml_resumable_initiation_needs_no_credentials",
         "signing::resumable::signed_resumable_initiation_opens_a_session_that_the_uri_alone_completes",
         "signing::resumable::signed_resumable_sessions_cancel_with_no_content"
@@ -45379,7 +45381,8 @@
           "artifact": "docs/en/evidence/behavior-decisions.md",
           "test_ids": [
             "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
-            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+            "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable",
+            "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key"
           ]
         }
       ],
@@ -64485,7 +64488,8 @@
           "result": "PASS",
           "test_ids": [
             "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
-            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+            "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable",
+            "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key"
           ]
         },
         {
@@ -64511,7 +64515,8 @@
         "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named",
         "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable",
         "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
-        "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable",
+        "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable",
+        "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key",
         "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure",
         "storage::catalog::tests::close_fails_naming_the_job_that_synced_without_an_allowance",
         "storage::catalog::tests::a_job_under_the_exclusive_reclaim_allowance_may_sync_and_close_succeeds",
@@ -64825,7 +64830,7 @@
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["service::resumable::tests::json_completion_keeps_the_text_stored_in_sqlite", "json::error::golden_tests::every_error_keeps_its_json_response"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["lint::layers::tests::adapters_may_not_name_each_other", "lint::layers::tests::same_and_lower_layers_are_allowed_and_higher_layers_are_reported", "lint::layers::tests::super_and_self_resolve_from_the_file_path", "lint::layers::tests::dollar_crate_in_a_macro_is_reported_where_the_macro_is_written", "lint::layers::tests::only_the_top_level_members_of_a_crate_group_are_modules", "lint::layers::tests::re_exports_are_reported_where_they_are_written", "lint::layers::tests::tests_comments_strings_binary_files_and_the_library_root_are_skipped", "lint::layers::tests::every_library_module_has_exactly_one_layer", "lint::layers::tests::the_design_guide_shows_the_same_layer_table", "lint::layers::tests::both_rules_take_a_reasoned_suppression", "lint::tests::test_items_include_multi_line_attributes_after_the_cfg", "lint::ratchet::tests::the_layer_rules_take_no_baseline_row", "lint::tests::every_gate_rule_has_one_row_in_the_development_guide"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc::v2::stored::tests::completions_decode_alike_whatever_order_their_metadata_was_written_in", "grpc::v2::stored::tests::completion_text_is_a_bare_array_of_protobuf_bytes", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "lint::layers::tests::naming_the_generated_protobuf_crate_names_the_grpc_adapter"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable", "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [],
