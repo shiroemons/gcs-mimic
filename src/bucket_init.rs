@@ -1543,7 +1543,7 @@ fn check_entry(
     }
     let project = resource
         .as_object_mut()
-        .and_then(|object| object.remove("project"))
+        .and_then(|object| object.shift_remove("project"))
         .and_then(|value| value.as_str().map(str::to_owned));
     let encoded = resource.to_string();
     let encoded_limit = check_resource_size(encoded.as_bytes());

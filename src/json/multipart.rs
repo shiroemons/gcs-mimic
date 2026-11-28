@@ -221,7 +221,9 @@ pub(crate) fn multipart_metadata_of(
         Patch::Set(value) if !value.is_empty() => Patch::Set(value),
         Patch::Keep | Patch::Clear | Patch::Set(_) => Patch::Keep,
     };
-    let metadata_name = unchanged.remove("name").filter(|value| !value.is_null());
+    let metadata_name = unchanged
+        .shift_remove("name")
+        .filter(|value| !value.is_null());
     if metadata_name.as_ref().is_some_and(|name| !name.is_string()) {
         return Err(ApiError::invalid_argument("name must be a string or null"));
     }
@@ -234,17 +236,17 @@ pub(crate) fn multipart_metadata_of(
             .to_owned(),
     };
     super::validate_object_name(&name)?;
-    if let Some(bucket) = unchanged.remove("bucket")
+    if let Some(bucket) = unchanged.shift_remove("bucket")
         && !bucket.is_string()
     {
         return Err(ApiError::invalid_argument("bucket must be a string"));
     }
     // Cloud Storage stored an insert whose `kind` named another resource as `storage#object`
     // (case obj-unsupported-inputs), so the value is output-only and ignored.
-    unchanged.remove("kind");
+    unchanged.shift_remove("kind");
     // Insert accepts a creation class; metadata updates keep comparing it as output-only.
     if let Some(class) = unchanged
-        .remove("storageClass")
+        .shift_remove("storageClass")
         .filter(|value| !value.is_null())
     {
         let class = class
@@ -299,6 +301,18 @@ mod tests {
         body.extend_from_slice(media);
         body.extend_from_slice(b"\r\n--boundary--\r\n");
         body
+    }
+
+    /// Taking `name` out of the metadata leaves the other fields in request order, so the error
+    /// names the first unsupported one.
+    #[test]
+    fn the_first_unsupported_field_in_request_order_is_named() {
+        let parsed = multipart_metadata(
+            br#"{"name":"o","id":"x","selfLink":"y"}"#,
+            None,
+            ExpectedHashes::default(),
+        );
+        assert_eq!(parsed, Err(ApiError::unsupported_object("id")));
     }
 
     /// Metadata that was serialized again and parsed from its text, as the resumable

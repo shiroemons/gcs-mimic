@@ -185,7 +185,7 @@ pub(crate) fn options(
     if let Some(object) = value.as_object_mut()
         && object.get("bucket").is_some_and(serde_json::Value::is_null)
     {
-        object.remove("bucket");
+        object.shift_remove("bucket");
     }
     let MultipartMetadata {
         name,
@@ -250,6 +250,27 @@ fn an_escaped_upload_id_key_names_the_session() {
     ] {
         assert_eq!(route(query), None, "{query}");
     }
+}
+
+/// Dropping a null `bucket` leaves the other fields in request order, so the error names the
+/// first unsupported one.
+#[cfg(test)]
+#[test]
+fn the_first_unsupported_field_in_request_order_is_named() {
+    let initiation = Initiation {
+        name: Some("o".to_owned()),
+        mime: None,
+        params: ObjectInsertParams {
+            conditions: crate::object::ObjectConditions::default(),
+            projection: crate::acl::Projection::NoAcl,
+            predefined_acl: None,
+        },
+        access: BucketAccess::Permissive,
+        origin: None,
+        encoding: None,
+    };
+    let parsed = options(br#"{"bucket":null,"id":"x","selfLink":"y"}"#, initiation);
+    assert_eq!(parsed.err(), Some(ApiError::unsupported_object("id")));
 }
 
 #[cfg(test)]

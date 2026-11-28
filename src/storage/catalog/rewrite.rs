@@ -253,7 +253,7 @@ impl TryFrom<Value> for StoredResponse {
             .get("offset")
             .and_then(Value::as_u64)
             .ok_or(InvalidRewriteSession)?;
-        match (fields.remove("resource"), fields.get("token")) {
+        match (fields.shift_remove("resource"), fields.get("token")) {
             (Some(resource @ Value::Object(_)), None) => Ok(Self::Complete { offset, resource }),
             (Some(Value::Object(_)), Some(_)) => Err(InvalidRewriteSession),
             // A token that is not canonical hex cannot be the session's token, which is all

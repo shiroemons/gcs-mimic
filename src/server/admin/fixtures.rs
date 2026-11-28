@@ -147,7 +147,7 @@ fn parse(bytes: &[u8], now: SystemTime, config: &Config) -> Result<Fixture, ApiE
     let fields = value
         .as_object_mut()
         .ok_or_else(|| ApiError::invalid_argument("Fixture metadata must be a JSON object"))?;
-    let notification_mode = match fields.remove("notificationMode") {
+    let notification_mode = match fields.shift_remove("notificationMode") {
         None => NotificationMode::Emit,
         Some(Value::String(mode)) if mode == "emit" => NotificationMode::Emit,
         Some(Value::String(mode)) if mode == "suppress" => NotificationMode::Suppress,
@@ -169,7 +169,7 @@ fn parse(bytes: &[u8], now: SystemTime, config: &Config) -> Result<Fixture, ApiE
         }
     }
     let acl = fields
-        .remove("acl")
+        .shift_remove("acl")
         .map(|acl| fixture_acl(&acl))
         .transpose()?
         .unwrap_or_default();
@@ -209,7 +209,7 @@ fn parse(bytes: &[u8], now: SystemTime, config: &Config) -> Result<Fixture, ApiE
 const IDENTITY_FIELDS: [&str; 4] = ["generation", "created", "timeCreated", "updated"];
 
 fn provenance(fields: &mut Map<String, Value>, now: SystemTime) -> Result<Provenance, ApiError> {
-    match fields.remove("defaults").as_ref().map(Value::as_str) {
+    match fields.shift_remove("defaults").as_ref().map(Value::as_str) {
         None | Some(Some("fixture")) => identity(fields, now).map(Provenance::Fixture),
         Some(Some("seed")) => match IDENTITY_FIELDS
             .into_iter()
@@ -233,7 +233,7 @@ fn identity(
     now: SystemTime,
 ) -> Result<ImportedIdentity, ApiError> {
     let generation = fields
-        .remove("generation")
+        .shift_remove("generation")
         .map(|value| {
             let generation = value
                 .as_str()
@@ -253,10 +253,10 @@ fn identity(
         ));
     }
     let created = fields
-        .remove("created")
-        .or_else(|| fields.remove("timeCreated"));
+        .shift_remove("created")
+        .or_else(|| fields.shift_remove("timeCreated"));
     let created = timestamp(created.as_ref(), now)?;
-    let updated = timestamp(fields.remove("updated").as_ref(), now)?;
+    let updated = timestamp(fields.shift_remove("updated").as_ref(), now)?;
     ImportedIdentity::fixture(generation, created, updated).map_err(failure)
 }
 
@@ -420,5 +420,17 @@ mod tests {
         });
         assert_eq!(error.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert!(error.message().contains("catalog_wait_timeout_ms"));
+    }
+
+    /// Taking the fixture-only fields out leaves the others in request order, so the error names
+    /// the first unsupported one.
+    #[test]
+    fn the_first_unsupported_field_in_request_order_is_named() {
+        let fixture = parse(
+            br#"{"bucket":"bucket","name":"o","notificationMode":"emit","id":"x","selfLink":"y"}"#,
+            SystemTime::UNIX_EPOCH,
+            &Config::default(),
+        );
+        assert_eq!(fixture.err(), Some(ApiError::unsupported_object("id")));
     }
 }
