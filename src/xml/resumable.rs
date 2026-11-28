@@ -253,6 +253,10 @@ fn completed(value: &serde_json::Value) -> Result<Response<ResponseBody>, Error>
     );
     let md5 = text("md5Hash");
     let etag = Validators::for_completion(md5, value)?.etag(|| etag);
+    // Unlike other XML responses, the completion keeps one combined field. The XML header
+    // reference documents both spellings as equivalent, the pinned SDKs that read XML hashes
+    // accept both, and none of those that complete an XML upload reads this response's hashes
+    // (checked 2026-11-29), so nothing settles a change.
     let hash = md5.map_or_else(
         || format!("crc32c={crc32c}"),
         |md5| format!("crc32c={crc32c},md5={md5}"),
@@ -276,5 +280,26 @@ fn completed(value: &serde_json::Value) -> Result<Response<ResponseBody>, Error>
             HeaderValue::from_str(value).map_err(|_| unavailable())?,
         );
     }
+    // The XML API names the customer-supplied key on its responses for an object that key
+    // encrypts (documented in the customer-supplied encryption keys guide), as XML GET and PUT
+    // already do. Only a session that a JSON initiation opened can carry a key here.
+    if let Some(encryption) = value.get("customerEncryption") {
+        for (name, field) in [
+            ("x-goog-encryption-algorithm", "encryptionAlgorithm"),
+            ("x-goog-encryption-key-sha256", "keySha256"),
+        ] {
+            let value = encryption
+                .get(field)
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(unavailable)?;
+            headers.insert(
+                name,
+                HeaderValue::from_str(value).map_err(|_| unavailable())?,
+            );
+        }
+    }
     Ok(boxed(response))
 }
+
+#[cfg(test)]
+mod tests;
