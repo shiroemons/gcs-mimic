@@ -859,6 +859,17 @@ fn iam_rejects_invalid_policy_shapes() {
 fn iam_rejects_unsupported_policy_semantics() {
     let (_config, _data, server) = fixture();
     let before = server.get(ADMIN, IAM).success().json();
+    // A recognized role or principal that the emulator cannot apply is named as an IAM policy
+    // input, as the gRPC API names it, not as a bucket setting.
+    let names_the_policy_input = |reply: Reply, input: &str| {
+        reply.auth_error(400, "badRequest");
+        assert_eq!(
+            reply.json()["error"]["message"],
+            format!(
+                "gcs-mimic does not support IAM policy {input}; omit it, for example use roles/storage.objectViewer with user: members"
+            ),
+        );
+    };
     for role in [
         "roles/owner",
         "roles/editor",
@@ -866,26 +877,39 @@ fn iam_rejects_unsupported_policy_semantics() {
         "projects/project-a/roles/custom",
         "organizations/123/roles/custom",
     ] {
-        set(
-            &server,
-            ADMIN,
-            &json!({"bindings":[binding(role, "user:local")]}),
-        )
-        .auth_error(400, "badRequest");
+        names_the_policy_input(
+            set(
+                &server,
+                ADMIN,
+                &json!({"bindings":[binding(role, "user:local")]}),
+            ),
+            "basic or custom role",
+        );
     }
-    for member in [
-        "group:local@example.invalid",
-        "domain:example.invalid",
-        "principal://iam.googleapis.com/locations/global/workforcePools/local/subject/local",
-        "principalSet://iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/local/*",
-        "deleted:user:local@example.invalid?uid=123",
+    for (member, input) in [
+        ("group:local@example.invalid", "principal kind"),
+        ("domain:example.invalid", "principal kind"),
+        (
+            "principal://iam.googleapis.com/locations/global/workforcePools/local/subject/local",
+            "federated principal",
+        ),
+        (
+            "principalSet://iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/local/*",
+            "federated principal",
+        ),
+        (
+            "deleted:user:local@example.invalid?uid=123",
+            "principal kind",
+        ),
     ] {
-        set(
-            &server,
-            ADMIN,
-            &json!({"bindings":[binding("roles/storage.objectViewer", member)]}),
-        )
-        .auth_error(400, "badRequest");
+        names_the_policy_input(
+            set(
+                &server,
+                ADMIN,
+                &json!({"bindings":[binding("roles/storage.objectViewer", member)]}),
+            ),
+            input,
+        );
     }
     for condition in [
         json!(null),
