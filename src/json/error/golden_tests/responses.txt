@@ -3642,14 +3642,14 @@ body: 221 bytes, no final newline
 content-type: application/json; charset=UTF-8
 cache-control: no-cache, no-store, max-age=0, must-revalidate
 pragma: no-cache
-body: 432 bytes, no final newline
+body: 428 bytes, no final newline
 {
   "error": {
     "code": 400,
-    "message": "gcs-mimic does not support bucket API setting role roles/owner; omit this setting (for example, create a bucket with only name).",
+    "message": "gcs-mimic does not support IAM policy role roles/owner; omit it, for example use roles/storage.objectViewer with user: members",
     "errors": [
       {
-        "message": "gcs-mimic does not support bucket API setting role roles/owner; omit this setting (for example, create a bucket with only name).",
+        "message": "gcs-mimic does not support IAM policy role roles/owner; omit it, for example use roles/storage.objectViewer with user: members",
         "domain": "global",
         "reason": "badRequest"
       }

@@ -5,6 +5,7 @@ use crate::auth::{
     testable::{UntestablePermission, testable_permission},
 };
 use crate::percent::{self, Decoding};
+use crate::storage::failure::wording;
 use hyper::{Method, StatusCode, Uri};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -109,7 +110,9 @@ impl From<PolicyInputError> for ApiError {
     fn from(error: PolicyInputError) -> Self {
         match error {
             PolicyInputError::InvalidInput(message) => invalid(message),
-            PolicyInputError::UnsupportedInput(message) => ApiError::unsupported(&message),
+            PolicyInputError::UnsupportedInput(input) => {
+                ApiError::unsupported_message(wording::unsupported_iam_policy(&input))
+            }
         }
     }
 }
@@ -251,6 +254,41 @@ mod tests {
         }
         let policy = parse_policy(br#"{"version":3,"bindings":[],"etag":"AA=="}"#).unwrap();
         assert_eq!(policy.etag.as_deref(), Some("AA=="));
+    }
+
+    /// A policy the emulator recognizes but cannot apply is refused as an IAM policy input, in
+    /// the words the gRPC API uses, not as a bucket setting.
+    #[test]
+    fn unsupported_policy_input_names_the_iam_policy() {
+        for (binding, input) in [
+            (
+                json!({"role":"roles/owner","members":["user:a@example.invalid"]}),
+                "basic or custom role",
+            ),
+            (
+                json!({"role":"projects/p/roles/custom","members":["user:a@example.invalid"]}),
+                "basic or custom role",
+            ),
+            (
+                json!({"role":"roles/storage.objectViewer","members":["group:g@example.invalid"]}),
+                "principal kind",
+            ),
+            (
+                json!({"role":"roles/storage.objectViewer","members":["principal://iam.example.invalid/p"]}),
+                "federated principal",
+            ),
+        ] {
+            let body = json!({"bindings":[binding]}).to_string();
+            let error = parse_policy(body.as_bytes()).unwrap_err();
+            assert_eq!(error.status(), StatusCode::BAD_REQUEST, "{input}");
+            assert_eq!(error.reason(), "badRequest", "{input}");
+            assert_eq!(
+                error.message(),
+                format!(
+                    "gcs-mimic does not support IAM policy {input}; omit it, for example use roles/storage.objectViewer with user: members"
+                ),
+            );
+        }
     }
 
     #[test]
