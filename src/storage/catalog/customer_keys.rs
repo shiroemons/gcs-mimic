@@ -107,9 +107,10 @@ impl Catalog {
     ) -> Result<KeyedMetadata, ObjectError> {
         let access = access.clone();
         self.run_read(move |connection| {
-            let objects::SelectedMetadata {
+            let objects::Selected {
                 record,
                 publicly_readable,
+                ..
             } = objects::select_metadata(connection, &target, conditions, &access)?;
             let hashes = crate::csek::check_metadata(record.customer_key_sha256, key)
                 .map_err(ObjectError::CustomerEncryption)?;

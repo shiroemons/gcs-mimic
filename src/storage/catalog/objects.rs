@@ -441,19 +441,15 @@ pub(super) fn open_selected_in(
     conditions: ObjectConditions,
     access: &BucketAccess,
 ) -> Result<(ObjectRecord, ObjectReader), ObjectError> {
-    let StoredObject { record, blob: id } = selected(
-        connection,
-        target.key(),
-        target.generation,
-        conditions,
-        RequestKind::Read,
-        access,
-    )?;
+    let Selected {
+        record,
+        publicly_readable,
+        blob,
+    } = select_in(connection, target, conditions, access)?;
     // On the serialized path this cannot race a delete or overwrite. On a pooled reader the blob
     // may already be gone, and the failed open sends the read to the serialized path.
-    let file = catalog.0.storage.backend.open(&id)?;
+    let file = catalog.0.storage.backend.open(&blob)?;
     let remaining = record.size;
-    let publicly_readable = publicly_readable(connection, target.key(), record.generation.get())?;
     Ok((
         record,
         ObjectReader {
@@ -466,34 +462,48 @@ pub(super) fn open_selected_in(
     ))
 }
 
-/// The selected generation of a response made of its metadata alone, such as an XML HEAD.
-pub(super) struct SelectedMetadata {
+/// The generation a read selected, with whether an anonymous caller could read it.
+pub(super) struct Selected {
     pub(super) record: ObjectRecord,
     pub(super) publicly_readable: bool,
+    blob: BlobId,
 }
 
-/// Selects a generation as [`open_selected`] does, without opening its data. A response made of
-/// metadata alone does not depend on the blob, so it answers even when the blob is unreadable.
-pub(super) fn select_metadata(
+/// The one selection of every read, so that a response with data and one without pick the
+/// same generation and caching scope.
+fn select_in(
     connection: &Connection,
     target: &ObjectTarget,
     conditions: ObjectConditions,
     access: &BucketAccess,
-) -> Result<SelectedMetadata, ObjectError> {
-    let snapshot = sql::read_snapshot(connection)?;
-    let StoredObject { record, .. } = selected(
-        &snapshot,
+) -> Result<Selected, ObjectError> {
+    let StoredObject { record, blob } = selected(
+        connection,
         target.key(),
         target.generation,
         conditions,
         RequestKind::Read,
         access,
     )?;
-    let publicly_readable = publicly_readable(&snapshot, target.key(), record.generation.get())?;
-    Ok(SelectedMetadata {
+    let publicly_readable = publicly_readable(connection, target.key(), record.generation.get())?;
+    Ok(Selected {
         record,
         publicly_readable,
+        blob,
     })
+}
+
+/// Selects a generation as [`open_selected`] does, without opening its data. A response made of
+/// metadata alone, such as an XML HEAD, does not depend on the blob, so it answers even when the
+/// blob is unreadable.
+pub(super) fn select_metadata(
+    connection: &Connection,
+    target: &ObjectTarget,
+    conditions: ObjectConditions,
+    access: &BucketAccess,
+) -> Result<Selected, ObjectError> {
+    let snapshot = sql::read_snapshot(connection)?;
+    select_in(&snapshot, target, conditions, access)
 }
 
 /// Whether an anonymous caller could read this generation, which decides the response's caching
