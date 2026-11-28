@@ -885,19 +885,31 @@ fn xml_go_sdk_read_headers_accept_telemetry_without_replaying_reads() {
 fn xml_read_idempotency_tokens_require_one_nonempty_value() {
     let (_config, _data, server) = fixture();
     grant(&server, "allUsers", "roles/storage.objectViewer");
-    for (headers, code) in [
-        ("x-goog-gcs-idempotency-token:\r\n", "InvalidArgument"),
-        ("x-goog-gcs-idempotency-token: \t \r\n", "InvalidArgument"),
+    const EMPTY: &str = "Expected a non-empty x-goog-gcs-idempotency-token header.";
+    const REPEATED: &str = "Expected a single x-goog-gcs-idempotency-token header.";
+    for (headers, code, message) in [
+        (
+            "x-goog-gcs-idempotency-token:\r\n",
+            "InvalidArgument",
+            EMPTY,
+        ),
+        (
+            "x-goog-gcs-idempotency-token: \t \r\n",
+            "InvalidArgument",
+            EMPTY,
+        ),
         (
             "x-goog-gcs-idempotency-token: first\r\nX-Goog-Gcs-Idempotency-Token: second\r\n",
             "ExcessHeaderValues",
+            REPEATED,
         ),
         (
             "x-goog-gcs-idempotency-token:\r\nx-goog-gcs-idempotency-token: second\r\n",
             "ExcessHeaderValues",
+            REPEATED,
         ),
     ] {
-        xml_error(&server.get(headers, OBJECT), 400, code);
+        xml_error_message(&server.get(headers, OBJECT), 400, code, message);
         let head = server.request("HEAD", OBJECT, headers, b"");
         head.expect(400);
         assert_eq!(
@@ -962,6 +974,32 @@ fn xml_put_requires_a_text_token() {
             .unwrap()
             .contains("<Message>Header must be representable as ASCII.</Message>")
     );
+}
+
+/// An XML upload names the token header it refuses, in the words an XML read uses.
+#[test]
+fn xml_put_names_the_refused_token_header() {
+    let (_config, _data, server) = fixture();
+    for (token, code, message) in [
+        (
+            "x-goog-gcs-idempotency-token: \t\r\n",
+            "InvalidArgument",
+            "Expected a non-empty x-goog-gcs-idempotency-token header.",
+        ),
+        (
+            "x-goog-gcs-idempotency-token: first\r\nx-goog-gcs-idempotency-token: second\r\n",
+            "ExcessHeaderValues",
+            "Expected a single x-goog-gcs-idempotency-token header.",
+        ),
+    ] {
+        let reply = server.request(
+            "PUT",
+            "/iam-bucket/token",
+            &format!("{ADMIN}x-goog-if-generation-match: 0\r\n{token}"),
+            b"data",
+        );
+        xml_error_message(&reply, 400, code, message);
+    }
 }
 
 #[test]
