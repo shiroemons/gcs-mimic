@@ -5,7 +5,7 @@
 use super::ServiceError;
 use crate::{
     decimal::Grammar,
-    http_header::{TextError, TextOrder, sole},
+    http_header::{TextError, sole},
     input::InputError,
     object::{IdempotencyToken, media_headers::CUSTOM_METADATA_PREFIX},
 };
@@ -16,12 +16,10 @@ pub(crate) fn single<'a>(
     headers: &'a HeaderMap,
     name: &str,
 ) -> Result<Option<&'a str>, InputError> {
-    sole(headers, name)
-        .text(TextOrder::ValueFirst)
-        .map_err(|error| match error {
-            TextError::Invalid(_) => InputError::parameter(format!("Invalid {name}")),
-            TextError::Repeated(_) => InputError::parameter(format!("Duplicate {name}")),
-        })
+    sole(headers, name).text().map_err(|error| match error {
+        TextError::Invalid(_) => InputError::parameter(format!("Invalid {name}")),
+        TextError::Repeated(_) => InputError::parameter(format!("Duplicate {name}")),
+    })
 }
 
 pub(crate) fn unsigned(value: &str) -> Result<u64, InputError> {
@@ -143,7 +141,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_non_text_first_resumable_header_wins_over_repetition() {
+    fn a_repeated_resumable_header_wins_over_a_non_text_first_value() {
         let mut headers = HeaderMap::new();
         headers.append(
             "content-range",
@@ -155,7 +153,7 @@ mod tests {
         );
         assert_eq!(
             single(&headers, "content-range").unwrap_err().message,
-            "Invalid content-range"
+            "Duplicate content-range"
         );
     }
 }

@@ -250,9 +250,9 @@ pub(crate) fn is_multipart_content_type(headers: &HeaderMap) -> bool {
 }
 
 pub(crate) fn batch_boundary(headers: &HeaderMap) -> Result<String, MultipartError> {
-    use crate::http_header::{TextOrder, sole};
+    use crate::http_header::sole;
     let value = sole(headers, "content-type")
-        .text(TextOrder::RepetitionFirst)
+        .text()
         .map_err(|_| invalid())?
         .ok_or_else(invalid)?;
     let media = MediaType::parse(value, ParamQuotes::Double)?;

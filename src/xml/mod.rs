@@ -4,7 +4,7 @@ use crate::{
     bucket::name::BucketKey,
     config::{Config, EndpointSnapshot},
     hashing::Hashes,
-    http_header::{TextError, TextOrder, sole},
+    http_header::{TextError, sole},
     net::{TrailingDot, normalized_host},
     object::{
         CustomTime, IdempotencyToken, ObjectConditions, ObjectRecord, ObjectTarget,
@@ -463,7 +463,7 @@ pub(crate) fn unselectable_bucket(
 }
 
 pub(crate) fn virtual_bucket(headers: &HeaderMap, domains: &[String]) -> Option<String> {
-    let host = sole(headers, "host").text(TextOrder::ValueFirst).ok()??;
+    let host = sole(headers, "host").text().ok()??;
     crate::config::bucket_for_authority(host, domains)
 }
 
@@ -944,7 +944,7 @@ impl ConditionMessages {
 fn conditions(headers: &HeaderMap, messages: ConditionMessages) -> Result<ObjectConditions, Error> {
     let read = |key| {
         sole(headers, key)
-            .text(TextOrder::RepetitionFirst)
+            .text()
             .map_err(|error| messages.for_header(&error))
     };
     Ok(ObjectConditions {

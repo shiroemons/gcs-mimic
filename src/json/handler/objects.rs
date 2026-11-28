@@ -19,7 +19,7 @@ use crate::{
     auth,
     bucket::{BucketAccess, CatalogError},
     csek::CustomerKey,
-    http_header::{TextError, TextOrder},
+    http_header::TextError,
     json::ApiError,
     json::{self, ObjectRequest, UploadRequest},
     object::{
@@ -254,17 +254,14 @@ async fn add_acl(
 
 /// The token as replay text, after the JSON header checks have validated its bytes.
 fn idempotency_token(headers: &HeaderMap) -> Result<Option<String>, ApiError> {
-    let token =
-        IdempotencyToken::from_text(headers, TextOrder::ValueFirst).map_err(
-            |error| match error {
-                TextTokenError::Header(TextError::Repeated(_)) => {
-                    ApiError::invalid_parameter("Duplicate x-goog-gcs-idempotency-token")
-                }
-                TextTokenError::Header(TextError::Invalid(_)) | TextTokenError::Empty => {
-                    ApiError::invalid_parameter("Invalid x-goog-gcs-idempotency-token")
-                }
-            },
-        )?;
+    let token = IdempotencyToken::from_text(headers).map_err(|error| match error {
+        TextTokenError::Header(TextError::Repeated(_)) => {
+            ApiError::invalid_parameter("Duplicate x-goog-gcs-idempotency-token")
+        }
+        TextTokenError::Header(TextError::Invalid(_)) | TextTokenError::Empty => {
+            ApiError::invalid_parameter("Invalid x-goog-gcs-idempotency-token")
+        }
+    })?;
     Ok(token.map(|token| token.as_str().to_owned()))
 }
 

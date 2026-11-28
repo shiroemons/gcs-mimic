@@ -1,5 +1,5 @@
 use super::{Part, RequestBody, invalid};
-use crate::http_header::{TextError, TextOrder, sole};
+use crate::http_header::{TextError, sole};
 use crate::json::ApiError;
 use crate::multipart::Delimiter;
 use crate::percent::{Decoding, RequestUri, decode};
@@ -142,12 +142,10 @@ fn header_block(bytes: &[u8]) -> Result<(HeaderMap, Option<&[u8]>), ApiError> {
 }
 
 fn single<'a>(headers: &'a HeaderMap, key: &str) -> Result<Option<&'a str>, ApiError> {
-    sole(headers, key)
-        .text(TextOrder::RepetitionFirst)
-        .map_err(|error| match error {
-            TextError::Repeated(_) => invalid("Duplicate batch framing header"),
-            TextError::Invalid(_) => invalid("Invalid batch framing header"),
-        })
+    sole(headers, key).text().map_err(|error| match error {
+        TextError::Repeated(_) => invalid("Duplicate batch framing header"),
+        TextError::Invalid(_) => invalid("Invalid batch framing header"),
+    })
 }
 
 fn uri(raw: &str, outer_uri: &RequestUri, api_base_url: &str) -> Result<RequestUri, ApiError> {

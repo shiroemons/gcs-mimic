@@ -6,18 +6,14 @@ use std::assert_matches;
 fn opaque_tokens_admit_bytes_that_text_tokens_refuse() {
     let mut headers = HeaderMap::new();
     assert!(IdempotencyToken::validate_opaque(&headers).is_ok());
-    assert!(
-        IdempotencyToken::from_text(&headers, TextOrder::RepetitionFirst)
-            .unwrap()
-            .is_none()
-    );
+    assert!(IdempotencyToken::from_text(&headers).unwrap().is_none());
     headers.insert(
         IdempotencyToken::HEADER,
         HeaderValue::from_bytes(&[0xff]).unwrap(),
     );
     assert!(IdempotencyToken::validate_opaque(&headers).is_ok());
     assert_matches!(
-        IdempotencyToken::from_text(&headers, TextOrder::ValueFirst).map(drop),
+        IdempotencyToken::from_text(&headers).map(drop),
         Err(TextTokenError::Header(TextError::Invalid(_)))
     );
     headers.append(
@@ -29,12 +25,8 @@ fn opaque_tokens_admit_bytes_that_text_tokens_refuse() {
         Err(OpaqueTokenError::Repeated(_))
     );
     assert_matches!(
-        IdempotencyToken::from_text(&headers, TextOrder::RepetitionFirst).map(drop),
+        IdempotencyToken::from_text(&headers).map(drop),
         Err(TextTokenError::Header(TextError::Repeated(_)))
-    );
-    assert_matches!(
-        IdempotencyToken::from_text(&headers, TextOrder::ValueFirst).map(drop),
-        Err(TextTokenError::Header(TextError::Invalid(_)))
     );
 }
 
@@ -48,7 +40,7 @@ fn tokens_refuse_empty_values_and_keep_nonempty_spelling() {
             Err(OpaqueTokenError::Empty)
         );
         assert_matches!(
-            IdempotencyToken::from_text(&headers, TextOrder::RepetitionFirst).map(drop),
+            IdempotencyToken::from_text(&headers).map(drop),
             Err(TextTokenError::Empty)
         );
     }
@@ -57,8 +49,6 @@ fn tokens_refuse_empty_values_and_keep_nonempty_spelling() {
         HeaderValue::from_static(" opaque, token=1 "),
     );
     assert!(IdempotencyToken::validate_opaque(&headers).is_ok());
-    let token = IdempotencyToken::from_text(&headers, TextOrder::RepetitionFirst)
-        .unwrap()
-        .unwrap();
+    let token = IdempotencyToken::from_text(&headers).unwrap().unwrap();
     assert_eq!(token.as_str(), " opaque, token=1 ");
 }

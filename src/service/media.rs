@@ -4,12 +4,7 @@
 //! and answer the rest of the outcome in their own formats.
 
 use super::body::RequestBody;
-use crate::{
-    decimal::Grammar,
-    http_header::{TextOrder, sole},
-    input::InputError,
-    object::ObjectRecord,
-};
+use crate::{decimal::Grammar, http_header::sole, input::InputError, object::ObjectRecord};
 use hyper::{HeaderMap, Method, Request};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +16,7 @@ pub(crate) enum RangeRequest<'a> {
 
 /// Classifies fields before size-dependent resolution, preserving adapter error ordering.
 pub(crate) fn range_request(headers: &HeaderMap) -> RangeRequest<'_> {
-    let Ok(Some(value)) = sole(headers, "range").text(TextOrder::RepetitionFirst) else {
+    let Ok(Some(value)) = sole(headers, "range").text() else {
         return RangeRequest::Whole;
     };
     let Some((unit, range)) = value.trim().split_once('=') else {
