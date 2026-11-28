@@ -103,11 +103,11 @@ async fn read(
         target,
         response_overrides,
     } = operation;
-    let Opened {
+    let Selected {
         record,
         publicly_readable,
         mut payload,
-    } = open(
+    } = select(
         request,
         target.into_signed_target(),
         conditions,
@@ -215,20 +215,20 @@ enum Payload {
 
 /// The generation a read selected, whether an anonymous caller could read it, which decides the
 /// caching headers, and what follows the headers.
-struct Opened {
+struct Selected {
     record: ObjectRecord,
     publicly_readable: bool,
     payload: Payload,
 }
 
-async fn open(
+async fn select(
     request: &Request<Incoming>,
     target: ObjectTarget,
     conditions: ObjectConditions,
     ctx: ObjectCtx<'_>,
     access: &BucketAccess,
     key: Option<CustomerKey>,
-) -> Result<Opened, xml::Error> {
+) -> Result<Selected, xml::Error> {
     let catalog = &ctx.state.catalog;
     if request.method() == Method::HEAD {
         let metadata = catalog
@@ -244,7 +244,7 @@ async fn open(
                 )),
             })
             .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
-        return Ok(Opened {
+        return Ok(Selected {
             record: metadata.record,
             publicly_readable: metadata.publicly_readable,
             payload: Payload::Head,
@@ -254,7 +254,7 @@ async fn open(
         .open_object_keyed(target, conditions, access, key, body_read_ahead(request))
         .await
         .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
-    Ok(Opened {
+    Ok(Selected {
         record,
         publicly_readable: reader.publicly_readable,
         payload: Payload::Data(reader),
@@ -296,12 +296,14 @@ async fn gunzipped(
         media::Gunzip::DespiteAccept => gzip::insert_gunzipped_despite_accept_headers(&mut headers),
     }
     headers.extend(overrides);
-    let Payload::Data(reader) = payload else {
-        let mut response = boxed(empty_response(StatusCode::OK));
-        *response.headers_mut() = headers;
-        return Ok(response);
-    };
-    Ok(gzip::expanded_response(ctx, record, reader, headers))
+    Ok(match payload {
+        Payload::Head => {
+            let mut response = boxed(empty_response(StatusCode::OK));
+            *response.headers_mut() = headers;
+            response
+        }
+        Payload::Data(reader) => gzip::expanded_response(ctx, record, reader, headers),
+    })
 }
 
 /// The headers a gunzipped XML read starts from, the response-header overrides that apply only
