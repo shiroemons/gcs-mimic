@@ -691,15 +691,11 @@ pub(crate) const UNIFORM_ACCESS_UPLOAD_ACL: &str = "Cannot insert legacy ACL for
 /// (recorded 2026-11-17, case bkt-gaps-settings).
 pub(crate) const UNIFORM_ACCESS_UPDATE_OBJECT_ACL: &str = "Cannot update access control for an object when uniform bucket-level access is enabled. Read more at https://cloud.google.com/storage/docs/uniform-bucket-level-access";
 
+/// The canned ACL field an anonymous write sent, which every adapter names in the same words
+/// inside its own error envelope and code.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum AnonymousCannedAcl {
-    #[error("Anonymous callers cannot specify {0}; authenticate or omit {0}")]
-    Parameter(&'static str),
-    #[error(
-        "Anonymous callers cannot specify x-goog-acl on upload; authenticate or omit x-goog-acl"
-    )]
-    XmlUpload,
-}
+#[error("Anonymous callers cannot specify {0}; authenticate or omit {0}")]
+pub(crate) struct AnonymousCannedAcl(pub(crate) &'static str);
 
 /// An anonymous write belongs to the project owners and cannot choose its ACL.
 pub(crate) fn refuse_anonymous_canned_acl(
@@ -936,20 +932,20 @@ mod tests {
         );
         for (refusal, expected) in [
             (
-                AnonymousCannedAcl::Parameter("predefinedAcl"),
+                AnonymousCannedAcl("predefinedAcl"),
                 "Anonymous callers cannot specify predefinedAcl; authenticate or omit predefinedAcl",
             ),
             (
-                AnonymousCannedAcl::Parameter("destinationPredefinedAcl"),
+                AnonymousCannedAcl("destinationPredefinedAcl"),
                 "Anonymous callers cannot specify destinationPredefinedAcl; authenticate or omit destinationPredefinedAcl",
             ),
             (
-                AnonymousCannedAcl::Parameter("destination_predefined_acl"),
+                AnonymousCannedAcl("destination_predefined_acl"),
                 "Anonymous callers cannot specify destination_predefined_acl; authenticate or omit destination_predefined_acl",
             ),
             (
-                AnonymousCannedAcl::XmlUpload,
-                "Anonymous callers cannot specify x-goog-acl on upload; authenticate or omit x-goog-acl",
+                AnonymousCannedAcl("x-goog-acl"),
+                "Anonymous callers cannot specify x-goog-acl; authenticate or omit x-goog-acl",
             ),
         ] {
             assert_eq!(
@@ -960,7 +956,7 @@ mod tests {
             );
         }
         for access in [authenticated, BucketAccess::Permissive] {
-            refuse_anonymous_canned_acl(&access, AnonymousCannedAcl::XmlUpload).unwrap();
+            refuse_anonymous_canned_acl(&access, AnonymousCannedAcl("x-goog-acl")).unwrap();
         }
     }
 

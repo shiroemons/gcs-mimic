@@ -286,10 +286,7 @@ fn destination_acl(value: &str, access: &BucketAccess) -> Result<AclRequest, Sta
     let Some(acl) = canned_acl("destination_predefined_acl", value)? else {
         return Ok(AclRequest::Omitted);
     };
-    refuse_anonymous_canned_acl(
-        access,
-        AnonymousCannedAcl::Parameter("destination_predefined_acl"),
-    )?;
+    refuse_anonymous_canned_acl(access, AnonymousCannedAcl("destination_predefined_acl"))?;
     Ok(AclRequest::Predefined(acl))
 }
 

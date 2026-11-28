@@ -44,7 +44,7 @@ pub(super) async fn check(
     if requested.is_none() {
         return Ok(());
     }
-    refuse_anonymous_canned_acl(access, AnonymousCannedAcl::XmlUpload)?;
+    refuse_anonymous_canned_acl(access, AnonymousCannedAcl(HEADER))?;
     let record = ctx
         .state
         .catalog

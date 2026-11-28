@@ -247,15 +247,20 @@ fn xml_canned_acl_needs_a_caller_and_respects_public_access_prevention() {
     let (_data, _inputs, server) = start_server("disk");
     // Documented for uploads: an anonymous caller cannot choose its object's ACL.
     super::bucket::grant(&server, "allUsers", "WRITER");
-    xml_error(
-        &server.request(
-            "PUT",
-            "/test-bucket/anonymous",
-            "x-goog-acl: private\r\n",
-            b"bytes",
+    let refused = server.request(
+        "PUT",
+        "/test-bucket/anonymous",
+        "x-goog-acl: private\r\n",
+        b"bytes",
+    );
+    xml_error(&refused, 400, "InvalidArgument");
+    // The message names the field, as the JSON and gRPC refusals name theirs.
+    let body = String::from_utf8_lossy(&refused.body);
+    assert!(
+        body.contains(
+            "<Message>Anonymous callers cannot specify x-goog-acl; authenticate or omit x-goog-acl</Message>"
         ),
-        400,
-        "InvalidArgument",
+        "{body}"
     );
     absent(&server, "anonymous");
     server
