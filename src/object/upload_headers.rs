@@ -1,6 +1,6 @@
 //! Upload request headers that the JSON and XML adapters read the same way: the `Content-Type`
-//! an upload stores, custom metadata and the digests `X-Goog-Hash` declares. The adapters keep
-//! their rules for repeated values and their error wording.
+//! an upload stores, custom metadata and the digests `X-Goog-Hash` declares. A repeated header is
+//! refused as repeated before its value is read; the adapters keep their error wording.
 
 use super::{Checksum, ExpectedHashes, HashAlgorithm, media_headers::CUSTOM_METADATA_PREFIX};
 use crate::hashing::{InvalidDigest, decode_hash};
