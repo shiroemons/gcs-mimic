@@ -258,20 +258,26 @@ async fn head_answers_from_metadata_when_the_data_is_unreadable() {
     ] {
         assert_eq!(respond("POST", uri, body).await.status(), StatusCode::OK);
     }
+    let objects = [("/bucket/plain", Some("4")), ("/bucket/gzipped", None)];
+    // `Expires` follows the clock, so only the headers that describe the object are compared.
+    let described = |mut headers: hyper::HeaderMap| {
+        headers.remove("expires");
+        headers
+    };
+    let mut readable = Vec::new();
+    for (object, _) in objects {
+        let head = respond("HEAD", object, b"").await;
+        assert_eq!(head.status(), StatusCode::OK, "{object}");
+        readable.push(described(head.headers().clone()));
+    }
     for shard in std::fs::read_dir(dir.0.join("blobs")).unwrap() {
         for blob in std::fs::read_dir(shard.unwrap().path()).unwrap() {
             std::fs::remove_file(blob.unwrap().path()).unwrap();
         }
     }
-    for (object, length) in [("/bucket/plain", Some("4")), ("/bucket/gzipped", None)] {
+    for ((object, length), readable) in objects.into_iter().zip(readable) {
         let head = respond("HEAD", object, b"").await;
         assert_eq!(head.status(), StatusCode::OK, "{object}");
-        assert!(head.headers().contains_key("etag"), "{object}");
-        assert_eq!(
-            head.headers().get_all("x-goog-hash").iter().count(),
-            2,
-            "{object}"
-        );
         assert_eq!(
             head.headers()
                 .get("content-length")
@@ -279,6 +285,8 @@ async fn head_answers_from_metadata_when_the_data_is_unreadable() {
             length,
             "{object}"
         );
+        assert_eq!(head.headers().get_all("x-goog-hash").iter().count(), 2);
+        assert_eq!(described(head.headers().clone()), readable, "{object}");
         assert_eq!(
             respond("GET", object, b"").await.status(),
             StatusCode::SERVICE_UNAVAILABLE,
