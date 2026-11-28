@@ -927,33 +927,20 @@ pub(crate) fn headers(
             return Err(Error::unsupported(key));
         }
     }
-    conditions(headers, ConditionMessages::Object)
+    conditions(headers)
 }
 
-#[derive(Clone, Copy)]
-enum ConditionMessages {
-    Object,
-    Upload,
-}
-
-impl ConditionMessages {
-    fn for_header(self, error: &TextError) -> Error {
-        match (self, error) {
-            (Self::Upload, error) => put::header_error(error),
-            (Self::Object, TextError::Repeated(_)) => Error::new(
+/// The precondition headers of every XML object route, reads, deletes and writes alike, so a
+/// repeated or non-ASCII precondition is refused in the same words wherever it is sent.
+fn conditions(headers: &HeaderMap) -> Result<ObjectConditions, Error> {
+    let read = |key| {
+        sole(headers, key).text().map_err(|error| match error {
+            TextError::Repeated(_) => Error::new(
                 XmlCode::ExcessHeaderValues,
                 "Multiple precondition header values.",
             ),
-            (Self::Object, TextError::Invalid(_)) => Error::invalid("Invalid precondition header."),
-        }
-    }
-}
-
-fn conditions(headers: &HeaderMap, messages: ConditionMessages) -> Result<ObjectConditions, Error> {
-    let read = |key| {
-        sole(headers, key)
-            .text()
-            .map_err(|error| messages.for_header(&error))
+            TextError::Invalid(_) => Error::invalid("Invalid precondition header."),
+        })
     };
     Ok(ObjectConditions {
         // A match on generation 0 requires that no live object exists.
