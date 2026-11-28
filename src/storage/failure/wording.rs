@@ -4,7 +4,8 @@
 //! report alike lives here, so that one adapter's wording cannot drift from another's.
 
 use crate::cause::{BackendCause, BackendFailure, IoCause, MemoryBudget};
-// Catalog refusals and input parsing send the same wording for unsupported settings.
+// Catalog refusals and input parsing send the same wording for unsupported settings, and the
+// JSON and gRPC adapters the same wording for an unsupported IAM policy input.
 pub(crate) use crate::input::{
     UNSUPPORTED_IAM_POLICY_REMEDY, unsupported_bucket_setting, unsupported_iam_policy,
     unsupported_object_setting,
