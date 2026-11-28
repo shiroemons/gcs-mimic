@@ -7778,11 +7778,12 @@
         },
         {
           "id": "VALIDATION",
-          "description": "Reject malformed JSON/policy/version/binding/member/role/etag and project-only roles with 400; recognized unsupported conditions/auditConfigs/principals/basic/custom roles return 501 without mutation.",
+          "description": "Reject malformed JSON/policy/version/binding/member/role/etag and project-only roles with 400; recognized unsupported conditions/auditConfigs/principals/basic/custom roles return 400 badRequest without mutation, and an unsupported role or principal names the IAM policy input in the gRPC wording.",
           "result": "PASS",
           "test_ids": [
             "iam::iam_rejects_invalid_policy_shapes",
-            "iam::iam_rejects_unsupported_policy_semantics"
+            "iam::iam_rejects_unsupported_policy_semantics",
+            "json::iam::tests::unsupported_policy_input_names_the_iam_policy"
           ]
         },
         {
@@ -7994,7 +7995,8 @@
         "storage::catalog::objects::tests::pap_is_rechecked_after_upload_admission_and_before_reads",
         "iam_policy_writes_compare_if_match_with_the_policy_etag",
         "concurrent_policy_writes_with_one_if_match_etag_have_exactly_one_winner",
-        "json::iam::tests::etag_accepts_one_pair_of_http_quotes_as_the_same_tag"
+        "json::iam::tests::etag_accepts_one_pair_of_http_quotes_as_the_same_tag",
+        "json::iam::tests::unsupported_policy_input_names_the_iam_policy"
       ],
       "verification": [
         {
@@ -8140,6 +8142,16 @@
             "TestBucketIAMPermissive",
             "TestPublicReadsGrantAndRevoke"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "iam::iam_rejects_unsupported_policy_semantics",
+            "json::iam::tests::unsupported_policy_input_names_the_iam_policy"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -8184,7 +8196,7 @@
         "PAP parent policy is LOCAL_SIMULATION. SPEC-PAP-EDGES records legacy/null/omitted-PUT/error/unchanged-value-permission choices and omitted uniformBucketLevelAccess/bucketPolicyOnly response fields. Disabled uniform-access input is a no-op; ACLs, UBLA transitions and organization APIs remain unsupported. See docs/en/slices/public-access-prevention.md."
       ],
       "implemented_in": "6d97e842725b4a479dbeaa6d8285706e1310903d",
-      "last_verified": "2026-11-13",
+      "last_verified": "2026-11-29",
       "http_method": "PUT",
       "path": "b/{bucket}/iam",
       "path_role": "DISCOVERY_GENERIC_METHOD_PATH",
@@ -20669,6 +20681,15 @@
             "legacy_bucket_conditions_keep_the_failed_condition_answer",
             "delete_bucket_reports_authorization_existence_conditions_then_contents"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "delete_bucket_reports_authorization_existence_conditions_then_contents"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -20697,7 +20718,7 @@
         }
       ],
       "implemented_in": "3e8d13d",
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-002",
@@ -21515,6 +21536,15 @@
             "grpc_rewrite_continuation_and_compose_conditions",
             "grpc_retention_lock_and_compose_limits"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "grpc_retention_lock_requires_bucket_update_permission"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -21546,7 +21576,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-006",
@@ -23441,6 +23471,15 @@
             "TestGRPCObjectIO",
             "TestGRPCObjectIOStrict"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "an_invalid_read_mask_precedes_authorization_and_the_other_checks"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -23497,7 +23536,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-015",
@@ -23690,6 +23729,17 @@
             "TestGRPCObjectIO",
             "TestGRPCObjectIOWire"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "read_object_reports_each_failure_before_the_ones_it_precedes",
+            "a_missing_bucket_is_authorized_before_the_generation_and_the_conditions",
+            "an_invalid_read_mask_precedes_authorization_and_the_other_checks"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -23740,7 +23790,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-016",
@@ -24895,6 +24945,15 @@
           "test_ids": [
             "TestGRPCObjectIO"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "an_invalid_read_mask_precedes_authorization_and_the_other_checks"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -24940,7 +24999,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-021",
@@ -39382,6 +39441,15 @@
             "grpc_retention_lock_and_compose_limits",
             "grpc_iam_config_parent_update_resets_pap_and_keeps_absent_uniform_access"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "an_invalid_read_mask_precedes_authorization_and_the_other_checks"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -39439,7 +39507,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-18"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-RPC-003",
@@ -39887,13 +39955,14 @@
         {"command":"cargo test --locked --offline --lib grpc::","result":"PASS","verified_at":"2026-10-27","artifact":"docs/en/slices/grpc-v2-foundation.md","test_ids":["grpc_resource_name_parsing","grpc_record_conversion","grpc_auth_metadata_handoff","grpc_idle_connection_closes_with_goaway","grpc_idle_never_cuts_in_flight_streams","grpc_dead_peer_is_detected_by_keepalive","grpc_goaway_has_bounded_grace","grpc_response_drop_releases_stream_count","grpc_silent_open_stream_is_bounded","grpc_active_stream_survives_past_bound"]},
         {"command":"GCS_MIMIC_GO_TEST_RUN=TestGRPCFoundation bash scripts/sdk-go.sh","result":"PASS","verified_at":"2026-10-27","artifact":"docs/en/slices/grpc-v2-foundation.md","test_ids":["TestGRPCFoundationFailsFast","TestGRPCFoundationWireStatus","TestGRPCFoundationStrictAuth"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc_idle_connection_closes_with_goaway", "grpc_idle_never_cuts_in_flight_streams", "grpc_silent_open_stream_is_bounded", "grpc_active_stream_survives_past_bound", "grpc_dead_peer_is_detected_by_keepalive", "grpc_goaway_has_bounded_grace", "grpc_idle_connection_outlives_the_handshake_deadline", "grpc_missing_preface_is_bounded_by_the_handshake_deadline_alone", "grpc_disabled_and_largest_limits_keep_every_phase_open", "grpc_stream_limit_defaults_to_100_streams_per_connection", "grpc_stream_limit_follows_the_setting", "grpc_idle_connection_gives_its_slot_to_a_waiting_client", "grpc_oldest_idle_connection_gives_way_first_and_only_one_per_client", "grpc_open_stream_is_not_reclaimed_until_it_ends", "grpc_stream_racing_the_reclaim_goaway_is_served_past_the_grace", "grpc_reclaimed_connection_with_a_silent_peer_ends_within_the_short_grace", "grpc_shutdown_grace_is_never_zero", "grpc_response_drop_releases_stream_count"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["a_full_server_reclaims_an_idle_grpc_connection_for_a_new_client"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["a_full_server_reclaims_an_idle_grpc_connection_for_a_new_client"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [],
       "scoped_differences": [{"text":"Emulator rejections of unsupported RPCs, fields and values carry ErrorInfo reason badRequest and domain global, the JSON rejection contract; a valid Google RPC has no provider counterpart for this rejection.","gap":"SPEC-GRPC-ERRORINFO","test_ids":["grpc::v2::status::tests::unsupported_errors_keep_their_details"]}],
       "implemented_in": "bdb8900",
-      "last_verified": "2026-11-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-XML-001",
@@ -40721,7 +40790,8 @@
             "sdk-tests/ruby/https.rb (GCS_MIMIC_SIGNED_TESTS=1)"
           ]
         },
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["server::xml_read_tests::xml_read_validators_wrap_routed_public_and_virtual_host_responses", "server::xml_read_tests::encrypted_head_validators_do_not_bypass_data_key_checks"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["server::xml_read_tests::xml_read_validators_wrap_routed_public_and_virtual_host_responses", "server::xml_read_tests::encrypted_head_validators_do_not_bypass_data_key_checks"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["xml::xml_read_idempotency_tokens_require_one_nonempty_value"]}
       ],
       "sdk_evidence": [
         {
@@ -40853,7 +40923,7 @@
         "SPEC-XML-RESPONSE-OVERRIDES: public/permissive overrides, control-character 400, incomplete header grammar validation and duplicate decoded names are explicit local choices pending provider clarification; empty values, padded content types, non-ASCII dispositions, ignored S3-only and unknown response-* parameters and the authenticated HEAD override follow Cloud Storage (case xml-response-override-edges, recorded 2026-11-13)."
       ],
       "implemented_in": "80e3074801d9dd30865fe23bf054b999b951e996",
-      "last_verified": "2026-11-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-XML-013",
@@ -50629,11 +50699,11 @@
         {"id": "XML-CANNED-ACL-INTERACTIONS", "description": "XML x-goog-acl is rechecked against uniform access at publication, needs an identified caller, answers 412 under public access prevention, and a failed ACL write publishes nothing, on every XML write path.", "result": "PASS", "test_ids": ["xml_canned::xml_canned_acl_is_rechecked_at_publication_with_the_recorded_error", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "xml_canned::xml_canned_acl_is_refused_after_multipart_initiation", "xml_canned::xml_canned_acl_write_failure_publishes_nothing_on_derived_writes"]}
       ],
       "test_ids": ["xml_canned::xml_canned_acl_is_rechecked_at_publication_with_the_recorded_error", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "xml_canned::xml_canned_acl_is_refused_after_multipart_initiation", "xml_canned::xml_canned_acl_write_failure_publishes_nothing_on_derived_writes", "xml::uniform_access_metadata_and_predefined_acl_rejections", "derived_writes_apply_destination_predefined_acl", "bkt-gaps-settings", "auth::acl_identity::tests::email_domains_match_without_folding_local_ids_or_local_parts"],
-      "verification": [{"command": "cargo +1.99.1 test --locked --offline --test it_xml_auth xml_canned", "result": "PASS", "verified_at": "2026-11-09", "artifact": "docs/en/evidence/client-compat-0.16.0.md", "test_ids": ["xml_canned::xml_canned_acl_is_rechecked_at_publication_with_the_recorded_error", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "xml_canned::xml_canned_acl_is_refused_after_multipart_initiation", "xml_canned::xml_canned_acl_write_failure_publishes_nothing_on_derived_writes"]}, {"command": "cargo test --test auth_http --locked --offline uniform_access", "result": "PASS", "verified_at": "2026-10-27", "artifact": "docs/en/slices/sdk-ubla-predefined-acl.md", "test_ids": ["xml::uniform_access_metadata_and_predefined_acl_rejections"]}, {"command":"CARGO_BUILD_JOBS=4 cargo test --lib auth::","result":"PASS","verified_at":"2026-11-04","artifact":"docs/en/evidence/authentication-foundation.md","test_ids":["auth::acl_identity::tests::email_domains_match_without_folding_local_ids_or_local_parts"]}],
+      "verification": [{"command": "cargo +1.99.1 test --locked --offline --test it_xml_auth xml_canned", "result": "PASS", "verified_at": "2026-11-09", "artifact": "docs/en/evidence/client-compat-0.16.0.md", "test_ids": ["xml_canned::xml_canned_acl_is_rechecked_at_publication_with_the_recorded_error", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "xml_canned::xml_canned_acl_is_refused_after_multipart_initiation", "xml_canned::xml_canned_acl_write_failure_publishes_nothing_on_derived_writes"]}, {"command": "cargo test --test auth_http --locked --offline uniform_access", "result": "PASS", "verified_at": "2026-10-27", "artifact": "docs/en/slices/sdk-ubla-predefined-acl.md", "test_ids": ["xml::uniform_access_metadata_and_predefined_acl_rejections"]}, {"command":"CARGO_BUILD_JOBS=4 cargo test --lib auth::","result":"PASS","verified_at":"2026-11-04","artifact":"docs/en/evidence/authentication-foundation.md","test_ids":["auth::acl_identity::tests::email_domains_match_without_folding_local_ids_or_local_parts"]}, {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention"]}],
       "sdk_evidence": [],
       "known_deviations": ["Real canned ACL grants remain pending; ACL CRUD and stored-entry preservation are separately scoped in json-acl. SPEC-UBLA-EDGES records local error reason/message/precedence; remaining ACL/UBLA/PAP interactions and initialization-file uniform access are excluded from this slice.", "SPEC-PRINCIPAL-EMAIL-CASE: ACL-entry duplicates retain byte-exact detection while user grants ignore only domain case; local-part matching and provider duplicate behavior remain unverified."],
       "implemented_in": "d17d6127202117aaf976aa5a2269f72aa928be41",
-      "last_verified": "2026-11-09"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-020",
@@ -64501,6 +64571,42 @@
           ]
         },
         {
+          "id": "DESIGN-105-BEHAVIOR-INPUT-WORDING",
+          "description": "Input and wording follow the owner's decisions of 2026-11-29 (docs/en/evidence/behavior-decisions.md): upload and custom metadata headers report repetition before reading a value; every route that accepts x-goog-gcs-idempotency-token requires one visible, nonblank text value, and XML copy keeps refusing it; every XML route names precondition headers in the precondition wording; XML names x-goog-acl alone in the anonymous canned ACL refusal, as JSON and gRPC name their fields; both Storage APIs answer a permission refused to the anonymous caller with UNAUTHENTICATED naming the permission and the caller, and a refusal that names no permission keeps Login Required; a refused JSON IAM policy input names the IAM policy in the gRPC wording; retention lock keeps accepting a leading +.",
+          "result": "PASS",
+          "test_ids": [
+            "service::object_headers::tests::a_repeated_resumable_header_wins_over_a_non_text_first_value",
+            "object::upload_headers::tests::custom_metadata_reports_repetition_before_a_non_text_first_value",
+            "service::resumable::session_headers::tests::a_repeated_final_metadata_header_wins_over_a_non_text_first_value",
+            "http_header::tests::text_reports_repetition_before_a_non_text_first_value_and_keeps_spelling",
+            "object::idempotency::tests::tokens_require_one_visible_text_value",
+            "object::idempotency::tests::tokens_refuse_empty_values_and_keep_nonempty_spelling",
+            "json::object_tests::json_get_header_validation_requires_a_text_token",
+            "xml::json_get_requires_a_text_token",
+            "xml::xml_get_requires_a_text_token",
+            "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording",
+            "xml::render_tests::xml_writes_refuse_precondition_headers_in_the_precondition_wording",
+            "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention",
+            "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details",
+            "grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status",
+            "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status",
+            "grpc::v2::status::domain_tests::the_object_naming_path_reports_object_errors_alike",
+            "grpc::v2::buckets::tests::delete_bucket_reports_authorization_existence_conditions_then_contents",
+            "grpc::v2::update_bucket::tests::grpc_retention_lock_requires_bucket_update_permission",
+            "grpc::v2::object_io::read::order_tests::a_missing_bucket_is_authorized_before_the_generation_and_the_conditions",
+            "grpc::v2::object_io::read::order_tests::read_object_reports_each_failure_before_the_ones_it_precedes",
+            "grpc::v2::object_io::read::mask_tests::an_invalid_read_mask_precedes_authorization_and_the_other_checks",
+            "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status",
+            "json::error::golden_tests::every_error_keeps_its_json_response",
+            "json::iam::tests::unsupported_policy_input_names_the_iam_policy",
+            "iam::iam_rejects_unsupported_policy_semantics",
+            "json::tests::bucket_and_default_acl_queries_share_conditions_and_failure_order",
+            "json::object_tests::obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditions",
+            "xml::xml_read_idempotency_tokens_require_one_nonempty_value",
+            "xml::xml_put_names_the_refused_token_header"
+          ]
+        },
+        {
           "id": "DESIGN-105-BEHAVIOR",
           "description": "The owner's behavior decisions ship with tests, ledger updates and a release note.",
           "result": "PENDING",
@@ -64508,6 +64614,33 @@
         }
       ],
       "test_ids": [
+        "service::object_headers::tests::a_repeated_resumable_header_wins_over_a_non_text_first_value",
+        "object::upload_headers::tests::custom_metadata_reports_repetition_before_a_non_text_first_value",
+        "service::resumable::session_headers::tests::a_repeated_final_metadata_header_wins_over_a_non_text_first_value",
+        "http_header::tests::text_reports_repetition_before_a_non_text_first_value_and_keeps_spelling",
+        "object::idempotency::tests::tokens_require_one_visible_text_value",
+        "object::idempotency::tests::tokens_refuse_empty_values_and_keep_nonempty_spelling",
+        "json::object_tests::json_get_header_validation_requires_a_text_token",
+        "xml::json_get_requires_a_text_token",
+        "xml::xml_get_requires_a_text_token",
+        "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording",
+        "xml::render_tests::xml_writes_refuse_precondition_headers_in_the_precondition_wording",
+        "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention",
+        "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details",
+        "grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status",
+        "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status",
+        "grpc::v2::status::domain_tests::the_object_naming_path_reports_object_errors_alike",
+        "grpc::v2::buckets::tests::delete_bucket_reports_authorization_existence_conditions_then_contents",
+        "grpc::v2::update_bucket::tests::grpc_retention_lock_requires_bucket_update_permission",
+        "grpc::v2::object_io::read::order_tests::a_missing_bucket_is_authorized_before_the_generation_and_the_conditions",
+        "grpc::v2::object_io::read::order_tests::read_object_reports_each_failure_before_the_ones_it_precedes",
+        "grpc::v2::object_io::read::mask_tests::an_invalid_read_mask_precedes_authorization_and_the_other_checks",
+        "json::iam::tests::unsupported_policy_input_names_the_iam_policy",
+        "iam::iam_rejects_unsupported_policy_semantics",
+        "json::tests::bucket_and_default_acl_queries_share_conditions_and_failure_order",
+        "json::object_tests::obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditions",
+        "xml::xml_read_idempotency_tokens_require_one_nonempty_value",
+        "xml::xml_put_names_the_refused_token_header",
         "json::multipart::tests::the_first_unsupported_field_in_request_order_is_named",
         "json::resumable::the_first_unsupported_field_in_request_order_is_named",
         "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named",
@@ -64830,7 +64963,8 @@
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["service::resumable::tests::json_completion_keeps_the_text_stored_in_sqlite", "json::error::golden_tests::every_error_keeps_its_json_response"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["lint::layers::tests::adapters_may_not_name_each_other", "lint::layers::tests::same_and_lower_layers_are_allowed_and_higher_layers_are_reported", "lint::layers::tests::super_and_self_resolve_from_the_file_path", "lint::layers::tests::dollar_crate_in_a_macro_is_reported_where_the_macro_is_written", "lint::layers::tests::only_the_top_level_members_of_a_crate_group_are_modules", "lint::layers::tests::re_exports_are_reported_where_they_are_written", "lint::layers::tests::tests_comments_strings_binary_files_and_the_library_root_are_skipped", "lint::layers::tests::every_library_module_has_exactly_one_layer", "lint::layers::tests::the_design_guide_shows_the_same_layer_table", "lint::layers::tests::both_rules_take_a_reasoned_suppression", "lint::tests::test_items_include_multi_line_attributes_after_the_cfg", "lint::ratchet::tests::the_layer_rules_take_no_baseline_row", "lint::tests::every_gate_rule_has_one_row_in_the_development_guide"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc::v2::stored::tests::completions_decode_alike_whatever_order_their_metadata_was_written_in", "grpc::v2::stored::tests::completion_text_is_a_bare_array_of_protobuf_bytes", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "lint::layers::tests::naming_the_generated_protobuf_crate_names_the_grpc_adapter"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable", "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable", "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["service::object_headers::tests::a_repeated_resumable_header_wins_over_a_non_text_first_value", "object::upload_headers::tests::custom_metadata_reports_repetition_before_a_non_text_first_value", "service::resumable::session_headers::tests::a_repeated_final_metadata_header_wins_over_a_non_text_first_value", "http_header::tests::text_reports_repetition_before_a_non_text_first_value_and_keeps_spelling", "object::idempotency::tests::tokens_require_one_visible_text_value", "object::idempotency::tests::tokens_refuse_empty_values_and_keep_nonempty_spelling", "json::object_tests::json_get_header_validation_requires_a_text_token", "xml::json_get_requires_a_text_token", "xml::xml_get_requires_a_text_token", "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording", "xml::render_tests::xml_writes_refuse_precondition_headers_in_the_precondition_wording", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details", "grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::the_object_naming_path_reports_object_errors_alike", "grpc::v2::buckets::tests::delete_bucket_reports_authorization_existence_conditions_then_contents", "grpc::v2::update_bucket::tests::grpc_retention_lock_requires_bucket_update_permission", "grpc::v2::object_io::read::order_tests::a_missing_bucket_is_authorized_before_the_generation_and_the_conditions", "grpc::v2::object_io::read::order_tests::read_object_reports_each_failure_before_the_ones_it_precedes", "grpc::v2::object_io::read::mask_tests::an_invalid_read_mask_precedes_authorization_and_the_other_checks", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "json::error::golden_tests::every_error_keeps_its_json_response", "json::iam::tests::unsupported_policy_input_names_the_iam_policy", "iam::iam_rejects_unsupported_policy_semantics", "json::tests::bucket_and_default_acl_queries_share_conditions_and_failure_order", "json::object_tests::obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditions", "xml::xml_read_idempotency_tokens_require_one_nonempty_value", "xml::xml_put_names_the_refused_token_header"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [],
