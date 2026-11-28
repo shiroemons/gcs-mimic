@@ -515,7 +515,7 @@ pub(crate) fn reject_predefined_acl(
         && target.publishes()
         && query.contains_key(key)
     {
-        refuse_anonymous_canned_acl(access, AnonymousCannedAcl::Parameter(key))?;
+        refuse_anonymous_canned_acl(access, AnonymousCannedAcl(key))?;
     }
     let present = [
         "predefinedAcl",
