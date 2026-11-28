@@ -1,4 +1,4 @@
-use super::{ConditionMessages, Error, HeaderKind, ReadRequest, XmlCode};
+use super::{Error, HeaderKind, ReadRequest, XmlCode};
 use crate::service::body::RequestBody as Incoming;
 use crate::service::upload_drive::{
     CatalogWait, DriveError, UploadEnd, drive_upload, stream_upload, upload_channel,
@@ -159,7 +159,7 @@ fn reject_unsupported_headers(headers: &HeaderMap, signing: Signing) -> Result<(
 }
 
 pub(super) fn conditions(headers: &HeaderMap) -> Result<ObjectConditions, Error> {
-    let conditions = super::conditions(headers, ConditionMessages::Upload)?;
+    let conditions = super::conditions(headers)?;
     let token = super::idempotency_token(headers)?;
     if token.is_some() && conditions.if_generation_match.is_none() {
         return Err(Error::unsupported(

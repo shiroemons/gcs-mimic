@@ -21,56 +21,73 @@ fn listing(query: &str, headers: &HeaderMap, page: &ObjectListPage) -> String {
 }
 
 #[test]
-fn xml_condition_grammars_agree_and_keep_both_error_messages() {
-    for (messages, repeated, invalid) in [
-        (
-            ConditionMessages::Object,
-            "Multiple precondition header values.",
-            "Invalid precondition header.",
-        ),
-        (
-            ConditionMessages::Upload,
-            "Expected one header value.",
-            "Header must be representable as ASCII.",
-        ),
-    ] {
-        let generation = "x-goog-if-generation-match";
-        let metageneration = "x-goog-if-metageneration-match";
-        let mut headers = HeaderMap::new();
-        headers.insert(generation, HeaderValue::from_static("0"));
-        headers.insert(
-            metageneration,
-            HeaderValue::from_static("9223372036854775807"),
-        );
-        let parsed = conditions(&headers, messages).unwrap();
-        assert_eq!(parsed.if_generation_match, Some(0));
-        assert_eq!(parsed.if_metageneration_match, Some(i64::MAX));
+fn xml_condition_headers_share_one_grammar_and_wording() {
+    let generation = "x-goog-if-generation-match";
+    let metageneration = "x-goog-if-metageneration-match";
+    let mut headers = HeaderMap::new();
+    headers.insert(generation, HeaderValue::from_static("0"));
+    headers.insert(
+        metageneration,
+        HeaderValue::from_static("9223372036854775807"),
+    );
+    let parsed = conditions(&headers).unwrap();
+    assert_eq!(parsed.if_generation_match, Some(0));
+    assert_eq!(parsed.if_metageneration_match, Some(i64::MAX));
 
-        for (name, input) in [
-            (generation, "-1"),
-            (generation, "+1"),
-            (metageneration, "0"),
-            (metageneration, "9223372036854775808"),
-        ] {
-            let mut bad = headers.clone();
-            bad.insert(name, HeaderValue::from_static(input));
-            let error = conditions(&bad, messages).unwrap_err();
-            assert_eq!(error.code, XmlCode::InvalidArgument);
-            assert_eq!(error.message, "Invalid generation or metageneration.");
-        }
-        headers.insert(generation, HeaderValue::from_bytes(&[0xff]).unwrap());
-        let error = conditions(&headers, messages).unwrap_err();
-        assert_eq!(
-            (error.code, error.message.as_str()),
-            (XmlCode::InvalidArgument, invalid)
-        );
-        headers.append(generation, HeaderValue::from_static("0"));
-        let error = conditions(&headers, messages).unwrap_err();
-        assert_eq!(
-            (error.code, error.message.as_str()),
-            (XmlCode::ExcessHeaderValues, repeated)
-        );
+    for (name, input) in [
+        (generation, "-1"),
+        (generation, "+1"),
+        (metageneration, "0"),
+        (metageneration, "9223372036854775808"),
+    ] {
+        let mut bad = headers.clone();
+        bad.insert(name, HeaderValue::from_static(input));
+        let error = conditions(&bad).unwrap_err();
+        assert_eq!(error.code, XmlCode::InvalidArgument);
+        assert_eq!(error.message, "Invalid generation or metageneration.");
     }
+    headers.insert(generation, HeaderValue::from_bytes(&[0xff]).unwrap());
+    let error = conditions(&headers).unwrap_err();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        (XmlCode::InvalidArgument, "Invalid precondition header.")
+    );
+    headers.append(generation, HeaderValue::from_static("0"));
+    let error = conditions(&headers).unwrap_err();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        (
+            XmlCode::ExcessHeaderValues,
+            "Multiple precondition header values."
+        )
+    );
+}
+
+/// A write reads its preconditions through the same rule as a read, so a malformed precondition
+/// header is refused in the precondition wording rather than the upload header wording.
+#[test]
+fn xml_writes_refuse_precondition_headers_in_the_precondition_wording() {
+    let mut headers = HeaderMap::new();
+    headers.append("x-goog-if-generation-match", HeaderValue::from_static("0"));
+    headers.append("x-goog-if-generation-match", HeaderValue::from_static("1"));
+    let error = put::conditions(&headers).unwrap_err();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        (
+            XmlCode::ExcessHeaderValues,
+            "Multiple precondition header values."
+        )
+    );
+    headers.insert(
+        "x-goog-if-metageneration-match",
+        HeaderValue::from_bytes(&[0xff]).unwrap(),
+    );
+    headers.insert("x-goog-if-generation-match", HeaderValue::from_static("0"));
+    let error = put::conditions(&headers).unwrap_err();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        (XmlCode::InvalidArgument, "Invalid precondition header.")
+    );
 }
 
 #[test]
