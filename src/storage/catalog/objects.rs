@@ -466,6 +466,36 @@ pub(super) fn open_selected_in(
     ))
 }
 
+/// The selected generation of a response made of its metadata alone, such as an XML HEAD.
+pub(super) struct SelectedMetadata {
+    pub(super) record: ObjectRecord,
+    pub(super) publicly_readable: bool,
+}
+
+/// Selects a generation as [`open_selected`] does, without opening its data. A response made of
+/// metadata alone does not depend on the blob, so it answers even when the blob is unreadable.
+pub(super) fn select_metadata(
+    connection: &Connection,
+    target: &ObjectTarget,
+    conditions: ObjectConditions,
+    access: &BucketAccess,
+) -> Result<SelectedMetadata, ObjectError> {
+    let snapshot = sql::read_snapshot(connection)?;
+    let StoredObject { record, .. } = selected(
+        &snapshot,
+        target.key(),
+        target.generation,
+        conditions,
+        RequestKind::Read,
+        access,
+    )?;
+    let publicly_readable = publicly_readable(&snapshot, target.key(), record.generation.get())?;
+    Ok(SelectedMetadata {
+        record,
+        publicly_readable,
+    })
+}
+
 /// Whether an anonymous caller could read this generation, which decides the response's caching
 /// headers. The read cache keeps the answer, so a repeated download does not decode the policy
 /// and the ACL again.
