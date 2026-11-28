@@ -19,12 +19,9 @@ use crate::{
     auth,
     bucket::{BucketAccess, CatalogError},
     csek::CustomerKey,
-    http_header::TextError,
     json::ApiError,
     json::{self, ObjectRequest, UploadRequest},
-    object::{
-        IdempotencyToken, ObjectConditions, ObjectError, ObjectRecord, ObjectTarget, TextTokenError,
-    },
+    object::{ObjectConditions, ObjectError, ObjectRecord, ObjectTarget},
     service::access::retention,
     storage::{MoveAccess, RestoreAccess, UploadAclSnapshot},
 };
@@ -252,16 +249,9 @@ async fn add_acl(
     Ok(())
 }
 
-/// The token as replay text, after the JSON header checks have validated its bytes.
+/// The token as replay text.
 fn idempotency_token(headers: &HeaderMap) -> Result<Option<String>, ApiError> {
-    let token = IdempotencyToken::from_text(headers).map_err(|error| match error {
-        TextTokenError::Header(TextError::Repeated(_)) => {
-            ApiError::invalid_parameter("Duplicate x-goog-gcs-idempotency-token")
-        }
-        TextTokenError::Header(TextError::Invalid(_)) | TextTokenError::Empty => {
-            ApiError::invalid_parameter("Invalid x-goog-gcs-idempotency-token")
-        }
-    })?;
+    let token = object_headers::idempotency_token(headers)?;
     Ok(token.map(|token| token.as_str().to_owned()))
 }
 

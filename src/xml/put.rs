@@ -9,9 +9,9 @@ use crate::{
     http_header::{TextError, sole},
     metadata_error::MetadataError,
     object::{
-        Checksum, ChecksumConflict, ExpectedHashes, HashAlgorithm, HashMismatch, IdempotencyToken,
-        MapPatch, ObjectConditions, ObjectError, ObjectMetadataUpdate, Patch, TextTokenError,
-        content_type, upload_headers::custom_metadata_headers,
+        Checksum, ChecksumConflict, ExpectedHashes, HashAlgorithm, HashMismatch, MapPatch,
+        ObjectConditions, ObjectError, ObjectMetadataUpdate, Patch, content_type,
+        upload_headers::custom_metadata_headers,
     },
     service::{
         body::{ResponseBody, boxed, empty_response},
@@ -160,10 +160,7 @@ fn reject_unsupported_headers(headers: &HeaderMap, signing: Signing) -> Result<(
 
 pub(super) fn conditions(headers: &HeaderMap) -> Result<ObjectConditions, Error> {
     let conditions = super::conditions(headers, ConditionMessages::Upload)?;
-    let token = IdempotencyToken::from_text(headers).map_err(|error| match error {
-        TextTokenError::Header(error) => header_error(&error),
-        TextTokenError::Empty => Error::invalid("Expected a non-empty retry token."),
-    })?;
+    let token = super::idempotency_token(headers)?;
     if token.is_some() && conditions.if_generation_match.is_none() {
         return Err(Error::unsupported(
             "x-goog-gcs-idempotency-token without x-goog-if-generation-match; add x-goog-if-generation-match: 0",
