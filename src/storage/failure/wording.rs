@@ -5,7 +5,10 @@
 
 use crate::cause::{BackendCause, BackendFailure, IoCause, MemoryBudget};
 // Catalog refusals and input parsing send the same wording for unsupported settings.
-pub(crate) use crate::input::{unsupported_bucket_setting, unsupported_object_setting};
+pub(crate) use crate::input::{
+    UNSUPPORTED_IAM_POLICY_REMEDY, unsupported_bucket_setting, unsupported_iam_policy,
+    unsupported_object_setting,
+};
 use crate::object::{HashMismatch, HeldObject, HoldKind, RetainedObject};
 use std::{borrow::Cow, io};
 

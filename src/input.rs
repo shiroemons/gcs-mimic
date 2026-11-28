@@ -90,3 +90,16 @@ pub(crate) fn unsupported_object_setting(name: &str) -> String {
         "gcs-mimic does not support object API setting {name}; omit this option or header (for example, use projection=noAcl)."
     )
 }
+
+/// A recognized IAM policy input the emulator cannot apply, such as a basic role, with the
+/// policy that avoids it. It names the policy input rather than a bucket setting, in the JSON
+/// and gRPC APIs alike.
+pub(crate) fn unsupported_iam_policy(input: &str) -> String {
+    format!(
+        "gcs-mimic does not support IAM policy {input}; omit it, for example use roles/storage.objectViewer with user: members"
+    )
+}
+
+/// The remedy that accompanies [`unsupported_iam_policy`] where an error carries one.
+pub(crate) const UNSUPPORTED_IAM_POLICY_REMEDY: &str =
+    "Omit the unsupported IAM policy input; use roles/storage.objectViewer with user: members";

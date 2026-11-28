@@ -333,12 +333,10 @@ impl From<crate::auth::policy_input::PolicyInputError> for Status {
             crate::auth::policy_input::PolicyInputError::InvalidInput(message) => {
                 Status::invalid_argument(message)
             }
-            crate::auth::policy_input::PolicyInputError::UnsupportedInput(message) => {
+            crate::auth::policy_input::PolicyInputError::UnsupportedInput(input) => {
                 unsupported_with_remedy(
-                    format!(
-                        "gcs-mimic does not support IAM policy {message}; omit it, for example use roles/storage.objectViewer with user: members"
-                    ),
-                    "Omit the unsupported IAM policy input; use roles/storage.objectViewer with user: members",
+                    wording::unsupported_iam_policy(&input),
+                    wording::UNSUPPORTED_IAM_POLICY_REMEDY,
                 )
             }
         }
