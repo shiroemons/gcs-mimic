@@ -723,16 +723,22 @@ fn obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditio
                 .iter()
                 .map(|&value| ("x-goog-gcs-idempotency-token", value)),
         );
+        // Uploads and reads word the refusal as other object headers do.
+        let message = if values.len() > 1 {
+            "Duplicate x-goog-gcs-idempotency-token"
+        } else {
+            "Invalid x-goog-gcs-idempotency-token"
+        };
         let error = ApiError::from(upload_content_type(&headers).unwrap_err());
         assert_eq!(
-            (error.status(), error.reason()),
-            (StatusCode::BAD_REQUEST, "invalidParameter"),
+            (error.status(), error.reason(), error.message()),
+            (StatusCode::BAD_REQUEST, "invalidParameter", message),
             "{values:?}"
         );
         let error = validate_object_get_headers(&headers).unwrap_err();
         assert_eq!(
-            (error.status(), error.reason()),
-            (StatusCode::BAD_REQUEST, "invalidParameter"),
+            (error.status(), error.reason(), error.message()),
+            (StatusCode::BAD_REQUEST, "invalidParameter", message),
             "{values:?}"
         );
     }
