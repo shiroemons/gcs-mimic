@@ -7,8 +7,7 @@ use crate::{
     http_header::{TextError, sole},
     net::{TrailingDot, normalized_host},
     object::{
-        CustomTime, IdempotencyToken, ObjectConditions, ObjectRecord, ObjectTarget,
-        OpaqueTokenError,
+        CustomTime, IdempotencyToken, ObjectConditions, ObjectRecord, ObjectTarget, TokenError,
         generation::{Generation, Metageneration},
         media_headers::CUSTOM_METADATA_PREFIX,
     },
@@ -869,6 +868,23 @@ fn custom_time(value: &str) -> Result<CustomTime, Error> {
     })
 }
 
+/// The request's idempotency token, refused in one wording on every XML route that accepts it,
+/// whether the route replays with the token or only checks it.
+fn idempotency_token(headers: &HeaderMap) -> Result<Option<IdempotencyToken<'_>>, Error> {
+    IdempotencyToken::from_headers(headers).map_err(|error| match error {
+        TokenError::Header(TextError::Repeated(_)) => Error::new(
+            XmlCode::ExcessHeaderValues,
+            "Expected a single x-goog-gcs-idempotency-token header.",
+        ),
+        TokenError::Header(TextError::Invalid(_)) => {
+            Error::invalid("Header must be representable as ASCII.")
+        }
+        TokenError::Empty => {
+            Error::invalid("Expected a non-empty x-goog-gcs-idempotency-token header.")
+        }
+    })
+}
+
 /// Validates an XML object request's headers and returns their preconditions.
 pub(crate) fn headers(
     headers: &HeaderMap,
@@ -884,15 +900,7 @@ pub(crate) fn headers(
             "The content hash does not match the empty read body.",
         ));
     }
-    IdempotencyToken::validate_opaque(headers).map_err(|error| match error {
-        OpaqueTokenError::Repeated(_) => Error::new(
-            XmlCode::ExcessHeaderValues,
-            "Expected a single x-goog-gcs-idempotency-token header.",
-        ),
-        OpaqueTokenError::Empty => {
-            Error::invalid("Expected a non-empty x-goog-gcs-idempotency-token header.")
-        }
-    })?;
+    idempotency_token(headers)?;
     // storage/v1.70.0 invoke.go:215-220 sends client telemetry and retry IDs;
     // http_client.go:1551-1587 uses them on idempotent reads, which need no token replay.
     for key in headers.keys() {

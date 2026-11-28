@@ -922,19 +922,29 @@ fn request_with_obs_text_token(server: &Server, method: &str, path: &str, header
     server.raw(&close_after_response(&request))
 }
 
+/// Every route that accepts a token requires visible text, including reads that only check it.
 #[test]
-fn xml_get_accepts_an_obs_text_token() {
+fn xml_get_requires_a_text_token() {
     let (_config, _data, server) = fixture();
     grant(&server, "allUsers", "roles/storage.objectViewer");
     let reply = request_with_obs_text_token(&server, "GET", OBJECT, "");
-    assert_eq!(reply.expect(200).body, b"hello world");
+    xml_error(&reply, 400, "InvalidArgument");
+    assert!(
+        std::str::from_utf8(&reply.body)
+            .unwrap()
+            .contains("<Message>Header must be representable as ASCII.</Message>")
+    );
 }
 
 #[test]
-fn json_get_accepts_an_obs_text_token() {
+fn json_get_requires_a_text_token() {
     let (_config, _data, server) = fixture();
     let reply = request_with_obs_text_token(&server, "GET", JSON_OBJECT, ADMIN);
-    assert_eq!(reply.json_ok()["name"], "object");
+    let value = reply.expect(400).json();
+    assert_eq!(
+        value["error"]["message"],
+        "Invalid x-goog-gcs-idempotency-token"
+    );
 }
 
 #[test]

@@ -694,13 +694,16 @@ fn obj_signed_int64_and_download_endpoint_regressions() {
 }
 
 #[test]
-fn json_get_header_validation_accepts_an_obs_text_token() {
+fn json_get_header_validation_requires_a_text_token() {
     let mut headers = HeaderMap::new();
     headers.insert(
         "x-goog-gcs-idempotency-token",
         hyper::header::HeaderValue::from_bytes(&[0xff]).unwrap(),
     );
-    assert!(validate_object_get_headers(&headers).is_ok());
+    assert_eq!(
+        validate_object_get_headers(&headers).unwrap_err(),
+        ApiError::invalid_parameter("Invalid x-goog-gcs-idempotency-token")
+    );
 }
 
 #[test]

@@ -20,7 +20,7 @@ mod patch;
 pub(crate) mod retention;
 pub(crate) mod unix_nanos;
 pub(crate) mod upload_headers;
-pub(crate) use idempotency::{IdempotencyToken, OpaqueTokenError, TextTokenError};
+pub(crate) use idempotency::{IdempotencyToken, TokenError};
 
 pub use custom_time::CustomTime;
 pub(crate) use generation::{Generation, Metageneration};

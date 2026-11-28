@@ -7,7 +7,7 @@ use crate::{
     decimal::Grammar,
     http_header::{TextError, sole},
     input::InputError,
-    object::{IdempotencyToken, media_headers::CUSTOM_METADATA_PREFIX},
+    object::{IdempotencyToken, TokenError, media_headers::CUSTOM_METADATA_PREFIX},
 };
 use hyper::HeaderMap;
 
@@ -19,6 +19,24 @@ pub(crate) fn single<'a>(
     sole(headers, name).text().map_err(|error| match error {
         TextError::Invalid(_) => InputError::parameter(format!("Invalid {name}")),
         TextError::Repeated(_) => InputError::parameter(format!("Duplicate {name}")),
+    })
+}
+
+/// The request's idempotency token, refused in the wording of the other JSON object headers.
+/// Routes that replay with it and routes that only check it share this one rule.
+pub(crate) fn idempotency_token(
+    headers: &HeaderMap,
+) -> Result<Option<IdempotencyToken<'_>>, InputError> {
+    IdempotencyToken::from_headers(headers).map_err(|error| {
+        let name = IdempotencyToken::HEADER;
+        match error {
+            TokenError::Header(TextError::Repeated(_)) => {
+                InputError::parameter(format!("Duplicate {name}"))
+            }
+            TokenError::Header(TextError::Invalid(_)) | TokenError::Empty => {
+                InputError::parameter(format!("Invalid {name}"))
+            }
+        }
     })
 }
 
@@ -39,9 +57,7 @@ pub(crate) fn validate_keyed_object_headers(
     headers: &HeaderMap,
     keys: &[&str],
 ) -> Result<(), InputError> {
-    IdempotencyToken::validate_opaque(headers).map_err(|_| {
-        InputError::parameter("Expected a single non-empty x-goog-gcs-idempotency-token header")
-    })?;
+    idempotency_token(headers)?;
     for key in headers.keys() {
         let name = key.as_str();
         if keys
