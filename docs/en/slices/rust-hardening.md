@@ -187,8 +187,12 @@ These change no documented behavior:
 
 These change an observable answer. They ship together, with a release note and
 ledger updates, in the last `0.x` minor release before the release candidate.
+The [behavior changes before 1.0](../releases/behavior-before-1.0.md) note
+collects those that have shipped, and the
+[behavior decisions evidence](../evidence/behavior-decisions.md) records what
+the pinned SDKs, the documentation and the protos say about each item.
 
-Decided by the owner on 2026-11-26:
+Decided by the owner on 2026-11-26, and done:
 
 - **Which field an input error names.**
   - With `serde_json`'s `preserve_order`, `Map::remove` is `swap_remove`: it
@@ -197,16 +201,27 @@ Decided by the owner on 2026-11-26:
     order (for example `json/derived_metadata.rs`).
   - Inputs use `shift_remove`, and `Map::remove` is disallowed, so errors name
     the first invalid field in request order.
-- **XML HEAD with a missing blob.** HEAD opens the blob it never reads.
+  - Done: every production removal uses `shift_remove`, and Clippy's
+    `disallowed-methods` rejects `Map::remove` and `Map::remove_entry`. The
+    JSON insert, resumable initiation, copy and rewrite, compose destination
+    and fixture parsers each have a test.
+- **XML HEAD with a missing blob.** HEAD opened the blob it never reads.
   - HEAD now answers from metadata, as the JSON metadata GET already does.
   - Only a blob missing at runtime changes the answer, from 503 to 200.
+  - Done: `Catalog::object_metadata_keyed` selects the generation without
+    opening its data.
 - **XML resumable completion headers.**
   - The completion sends one combined `x-goog-hash: crc32c=..,md5=..` field,
     while every other XML response sends one field per algorithm.
-  - It also omits the CSEK response headers.
+  - It also omitted the CSEK response headers.
   - Both follow Google's XML header reference and the pinned SDKs' hash
     parsers. If those do not settle the field format, the completion keeps
     its current format and shares only the ETag rule.
+  - Done: the reference documents both spellings as equivalent, and no pinned
+    SDK that completes an XML upload reads the completion's hashes, so the
+    field stays combined. The ETag rule was already shared. The completion now
+    sends both CSEK headers, which the customer-supplied keys guide lists for
+    XML responses.
 - **Per-part MD5 at XML multipart completion stays.**
   - Completion keeps verifying every part's stored MD5 and CRC32C.
   - AGENTS.md forbids weakening a checksum for speed without a documented
@@ -218,8 +233,50 @@ Decided by the coordinator on 2026-11-27:
 
 - **Lifecycle setup and close both failing.** Startup appends the close
   diagnostic after the storage diagnostic and still exits with code 1.
+  `close_diagnostics_follow_the_original_startup_failure` covers it, and the
+  release note lists it, because 0.28.1 dropped the close failure.
 
-Pending the evidence below:
+Decided by the owner on 2026-11-29 from the
+[evidence](../evidence/behavior-decisions.md), which took every
+recommendation. These are still to do; the items after this list describe the
+behavior before them.
+
+- **Input and wording.**
+  - Upload and custom metadata headers report repetition before reading a
+    value, as XML uploads and batch already do.
+  - Routes that accept an idempotency token require visible, nonblank text.
+    XML copy keeps refusing the field.
+  - Every XML route uses the precondition-specific wording for its
+    precondition headers.
+  - The three adapters name the field in the anonymous canned ACL refusal,
+    each keeping its error envelope and code.
+  - gRPC v2 names the denied permission and the anonymous caller, as the
+    other adapters do.
+  - A refused IAM role on JSON names the role, not a bucket setting.
+  - Retention lock keeps accepting a leading `+`: no pinned SDK sends one.
+- **Boundaries and defaults.**
+  - Import preflight refuses custom times that publication refuses: year
+    `0000` and fractions with ten or more digits.
+  - Every JSON object route refuses negative preconditions with 400 and
+    compose's wording, through one `PreconditionPolicy` shared by JSON and
+    XML.
+  - The trailing DNS root dot keeps its current handling.
+  - No upload gets a default content type at publication. gRPC uploads store
+    an empty type as JSON uploads do. XML uploads keep their default.
+- **Resumable sessions.**
+  - A status or cancellation request for a session that another adapter
+    completed fails with a typed error that clients do not retry, on JSON and
+    on gRPC.
+  - Every gRPC session call names an unknown or expired upload ID with
+    `NOT_FOUND`.
+  - A PUT to an invalidated XML session repeats the refusal that invalidated
+    it. A cancelled session keeps answering 204.
+  - An XML session URI that completes a session opened by a JSON initiation
+    answers from the stored resource, without the JSON response options.
+- **Found by the error goldens.** XML conditional reads and gRPC deletion of
+  a nonempty bucket already answer correctly, so they stay as they are.
+
+The items behind those decisions:
 
 - **Custom time in import preflight and publication.** Preflight accepts year
   `0000` (such as `0000-12-31T23:59:59Z`) and fractions with ten or more

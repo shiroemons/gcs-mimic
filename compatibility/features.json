@@ -41042,6 +41042,14 @@
           ]
         },
         {
+          "id": "EXT-XML-017-METADATA-ONLY",
+          "description": "HEAD answers from the catalog without opening the object's data, plain or gunzipped, so it answers 200 with the same headers when the data cannot be opened, while GET answers 503 (owner decision, 2026-11-26).",
+          "result": "PASS",
+          "test_ids": [
+            "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable"
+          ]
+        },
+        {
           "id": "XML-READ-VALIDATORS-LOCAL",
           "description": "Evaluate four HTTP validators on an authorized immutable XML GET/HEAD snapshot with RFC precedence, second precision, bodyless 304 cache headers, public/virtual-host routing and encrypted HEAD data-key boundaries; provider mixed-condition parity remains unverified.",
           "result": "PASS",
@@ -41112,6 +41120,7 @@
         }
       ],
       "test_ids": [
+        "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable",
         "xml-response-override-edges",
         "obj-range-head",
         "xml_response_overrides_reject_injection_and_duplicates_and_ignore_unknown_names",
@@ -41338,7 +41347,8 @@
             "TestXMLReadsStrict"
           ]
         },
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["server::xml_read_tests::xml_read_validators_wrap_routed_public_and_virtual_host_responses", "server::xml_read_tests::encrypted_head_validators_do_not_bypass_data_key_checks"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["server::xml_read_tests::xml_read_validators_wrap_routed_public_and_virtual_host_responses", "server::xml_read_tests::encrypted_head_validators_do_not_bypass_data_key_checks"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable"]}
       ],
       "sdk_evidence": [
         {
@@ -41425,7 +41435,7 @@
         "SPEC-XML-RESPONSE-OVERRIDES: public/permissive overrides, control-character 400, incomplete header grammar validation and duplicate decoded names are explicit local choices pending provider clarification; empty values, padded content types, non-ASCII dispositions, ignored S3-only and unknown response-* parameters and the authenticated HEAD override follow Cloud Storage (case xml-response-override-edges, recorded 2026-11-13)."
       ],
       "implemented_in": "80e3074801d9dd30865fe23bf054b999b951e996",
-      "last_verified": "2026-11-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-XML-018",
@@ -45328,6 +45338,15 @@
           ]
         },
         {
+          "id": "EXT-BEH-003-ENCRYPTED-COMPLETION",
+          "description": "A completion at the XML session URI of an object that a customer-supplied key encrypts sends x-goog-encryption-algorithm and x-goog-encryption-key-sha256 from the stored resource, with the revision ETag; a stored key without either field answers 503.",
+          "result": "PASS",
+          "test_ids": [
+            "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
+            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+          ]
+        },
+        {
           "id": "EXT-BEH-003-PROVIDER",
           "description": "Provider-exact XML error bodies and codes for session failures, behavior of XML-specific headers on chunk requests, and expiry of XML sessions.",
           "result": "PENDING",
@@ -45335,6 +45354,8 @@
         }
       ],
       "test_ids": [
+        "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
+        "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable",
         "signing::resumable::permissive_xml_resumable_initiation_needs_no_credentials",
         "signing::resumable::signed_resumable_initiation_opens_a_session_that_the_uri_alone_completes",
         "signing::resumable::signed_resumable_sessions_cancel_with_no_content"
@@ -45350,6 +45371,16 @@
             "signing::resumable::signed_resumable_initiation_opens_a_session_that_the_uri_alone_completes",
             "signing::resumable::signed_resumable_sessions_cancel_with_no_content"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
+            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+          ]
         }
       ],
       "sdk_evidence": [],
@@ -45360,7 +45391,7 @@
         "A 308 after data carries x-goog-running-hash and x-range-md5 of the persisted bytes, as Cloud Storage's JSON session URI does (SPEC-RESUMABLE-RUNNING-HASH); the XML session URI's reply is inferred, not recorded. An open-total chunk past the session's total is refused alone and the XML session stays usable, where the JSON session URI fails the session as recorded (SPEC-RESUMABLE-DECLARED-LENGTH-OVERRUN); Cloud Storage's XML answer is unrecorded."
       ],
       "implemented_in": null,
-      "last_verified": "2026-10-31"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-BEH-004",
@@ -64429,6 +64460,43 @@
           ]
         },
         {
+          "id": "DESIGN-105-BEHAVIOR-INPUT-ORDER",
+          "description": "Production code takes fields out of serde_json maps with shift_remove and Clippy rejects Map::remove, so the JSON insert, resumable initiation, copy and rewrite, compose destination and fixture parsers name the first unsupported field in request order (owner decision, 2026-11-26).",
+          "result": "PASS",
+          "test_ids": [
+            "json::multipart::tests::the_first_unsupported_field_in_request_order_is_named",
+            "json::resumable::the_first_unsupported_field_in_request_order_is_named",
+            "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named",
+            "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named",
+            "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named"
+          ]
+        },
+        {
+          "id": "DESIGN-105-BEHAVIOR-XML-HEAD",
+          "description": "XML HEAD answers from the catalog without opening the object's data, so only an object whose data cannot be opened changes its answer, from 503 to 200 (owner decision, 2026-11-26).",
+          "result": "PASS",
+          "test_ids": [
+            "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable"
+          ]
+        },
+        {
+          "id": "DESIGN-105-BEHAVIOR-XML-COMPLETION",
+          "description": "The XML resumable completion sends the customer-supplied key headers and keeps its combined x-goog-hash field, which neither the documentation nor the pinned SDKs settle (owner decision, 2026-11-26; docs/en/evidence/behavior-decisions.md).",
+          "result": "PASS",
+          "test_ids": [
+            "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
+            "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable"
+          ]
+        },
+        {
+          "id": "DESIGN-105-BEHAVIOR-STARTUP-CLOSE",
+          "description": "When the catalog fails to open at startup and its close fails too, the close diagnostic follows the setup diagnostic and the process exits with code 1 (coordinator decision, 2026-11-27).",
+          "result": "PASS",
+          "test_ids": [
+            "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"
+          ]
+        },
+        {
           "id": "DESIGN-105-BEHAVIOR",
           "description": "The owner's behavior decisions ship with tests, ledger updates and a release note.",
           "result": "PENDING",
@@ -64436,6 +64504,15 @@
         }
       ],
       "test_ids": [
+        "json::multipart::tests::the_first_unsupported_field_in_request_order_is_named",
+        "json::resumable::the_first_unsupported_field_in_request_order_is_named",
+        "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named",
+        "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named",
+        "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named",
+        "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable",
+        "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object",
+        "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable",
+        "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure",
         "storage::catalog::tests::close_fails_naming_the_job_that_synced_without_an_allowance",
         "storage::catalog::tests::a_job_under_the_exclusive_reclaim_allowance_may_sync_and_close_succeeds",
         "storage::catalog::tests::the_allowance_ends_with_its_guard",
@@ -64747,12 +64824,13 @@
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["service::media::error_text_and_sources", "service::copy::error_text_and_sources"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["service::resumable::tests::json_completion_keeps_the_text_stored_in_sqlite", "json::error::golden_tests::every_error_keeps_its_json_response"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["lint::layers::tests::adapters_may_not_name_each_other", "lint::layers::tests::same_and_lower_layers_are_allowed_and_higher_layers_are_reported", "lint::layers::tests::super_and_self_resolve_from_the_file_path", "lint::layers::tests::dollar_crate_in_a_macro_is_reported_where_the_macro_is_written", "lint::layers::tests::only_the_top_level_members_of_a_crate_group_are_modules", "lint::layers::tests::re_exports_are_reported_where_they_are_written", "lint::layers::tests::tests_comments_strings_binary_files_and_the_library_root_are_skipped", "lint::layers::tests::every_library_module_has_exactly_one_layer", "lint::layers::tests::the_design_guide_shows_the_same_layer_table", "lint::layers::tests::both_rules_take_a_reasoned_suppression", "lint::tests::test_items_include_multi_line_attributes_after_the_cfg", "lint::ratchet::tests::the_layer_rules_take_no_baseline_row", "lint::tests::every_gate_rule_has_one_row_in_the_development_guide"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc::v2::stored::tests::completions_decode_alike_whatever_order_their_metadata_was_written_in", "grpc::v2::stored::tests::completion_text_is_a_bare_array_of_protobuf_bytes", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "lint::layers::tests::naming_the_generated_protobuf_crate_names_the_grpc_adapter"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc::v2::stored::tests::completions_decode_alike_whatever_order_their_metadata_was_written_in", "grpc::v2::stored::tests::completion_text_is_a_bare_array_of_protobuf_bytes", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "lint::layers::tests::naming_the_generated_protobuf_crate_names_the_grpc_adapter"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_lacks_a_field_is_unavailable", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [],
       "implemented_in": null,
-      "last_verified": "2026-11-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "UX-001",
