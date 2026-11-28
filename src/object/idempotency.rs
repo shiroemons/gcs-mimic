@@ -1,6 +1,6 @@
 //! Retry identifiers are opaque and must retain their exact text when used for replay.
 
-use crate::http_header::{Repeated, TextError, TextOrder, sole};
+use crate::http_header::{Repeated, TextError, sole};
 use hyper::HeaderMap;
 
 pub(crate) struct IdempotencyToken<'a>(&'a str);
@@ -35,11 +35,8 @@ impl<'a> IdempotencyToken<'a> {
     }
 
     /// Replay and XML writes also require text, without trimming the accepted token.
-    pub(crate) fn from_text(
-        headers: &'a HeaderMap,
-        order: TextOrder,
-    ) -> Result<Option<Self>, TextTokenError> {
-        let Some(value) = sole(headers, Self::HEADER).text(order)? else {
+    pub(crate) fn from_text(headers: &'a HeaderMap) -> Result<Option<Self>, TextTokenError> {
+        let Some(value) = sole(headers, Self::HEADER).text()? else {
             return Ok(None);
         };
         if is_blank(value.as_bytes()) {

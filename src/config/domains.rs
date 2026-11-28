@@ -1,5 +1,5 @@
 use crate::{
-    http_header::{TextOrder, sole},
+    http_header::sole,
     net::{TrailingDot, normalized_host},
 };
 use hyper::HeaderMap;
@@ -86,7 +86,7 @@ pub(crate) fn virtual_host_api_authority(
 }
 
 pub(crate) fn request_authority(headers: &HeaderMap) -> Option<hyper::http::uri::Authority> {
-    let host = sole(headers, "host").text(TextOrder::ValueFirst).ok()??;
+    let host = sole(headers, "host").text().ok()??;
     let authority: hyper::http::uri::Authority = host.parse().ok()?;
     if authority.as_str().contains('@')
         || (authority.as_str() != authority.host() && authority.port_u16().is_none())

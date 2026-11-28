@@ -43,10 +43,8 @@ pub(crate) fn evaluate_read(
 }
 
 fn date_field(headers: &HeaderMap, name: &str) -> Option<SystemTime> {
-    use crate::http_header::{TextOrder, sole};
-    let value = sole(headers, name)
-        .text(TextOrder::RepetitionFirst)
-        .ok()??;
+    use crate::http_header::sole;
+    let value = sole(headers, name).text().ok()??;
     httpdate::parse_http_date(value).ok()
 }
 

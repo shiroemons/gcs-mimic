@@ -6,7 +6,7 @@ use crate::service::upload_drive::{
 use crate::{
     auth::{self, Caller},
     bucket::{InvalidStorageClass, StorageClass},
-    http_header::{TextError, TextOrder, sole},
+    http_header::{TextError, sole},
     metadata_error::MetadataError,
     object::{
         Checksum, ChecksumConflict, ExpectedHashes, HashAlgorithm, HashMismatch, IdempotencyToken,
@@ -44,7 +44,7 @@ pub(super) struct Headers {
 
 pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, Error> {
     sole(headers, name)
-        .text(TextOrder::RepetitionFirst)
+        .text()
         .map_err(|error| header_error(&error))
 }
 
@@ -160,13 +160,10 @@ fn reject_unsupported_headers(headers: &HeaderMap, signing: Signing) -> Result<(
 
 pub(super) fn conditions(headers: &HeaderMap) -> Result<ObjectConditions, Error> {
     let conditions = super::conditions(headers, ConditionMessages::Upload)?;
-    let token =
-        IdempotencyToken::from_text(headers, TextOrder::RepetitionFirst).map_err(|error| {
-            match error {
-                TextTokenError::Header(error) => header_error(&error),
-                TextTokenError::Empty => Error::invalid("Expected a non-empty retry token."),
-            }
-        })?;
+    let token = IdempotencyToken::from_text(headers).map_err(|error| match error {
+        TextTokenError::Header(error) => header_error(&error),
+        TextTokenError::Empty => Error::invalid("Expected a non-empty retry token."),
+    })?;
     if token.is_some() && conditions.if_generation_match.is_none() {
         return Err(Error::unsupported(
             "x-goog-gcs-idempotency-token without x-goog-if-generation-match; add x-goog-if-generation-match: 0",
@@ -280,7 +277,7 @@ pub(super) fn metadata(headers: &HeaderMap) -> Result<ObjectMetadataUpdate, Erro
         metadata.custom_time = Patch::Set(super::custom_time(value)?);
     }
     let mut custom = BTreeMap::new();
-    for field in custom_metadata_headers(headers, TextOrder::RepetitionFirst) {
+    for field in custom_metadata_headers(headers) {
         if let Some((key, value)) = field.metadata.transpose()? {
             custom.insert(key.to_owned(), Some(value.to_owned()));
         }

@@ -4,7 +4,7 @@
 
 use super::{Checksum, ExpectedHashes, HashAlgorithm, media_headers::CUSTOM_METADATA_PREFIX};
 use crate::hashing::{InvalidDigest, decode_hash};
-use crate::http_header::{TextError, TextOrder, sole};
+use crate::http_header::{TextError, sole};
 use hyper::{HeaderMap, header::HeaderName};
 
 #[derive(Clone, Copy, Debug)]
@@ -61,7 +61,6 @@ pub(crate) struct CustomMetadataHeader<'a> {
 /// A bare prefix names the empty key (recorded 2026-11-17). XML forms have their own grammar.
 pub(crate) fn custom_metadata_headers(
     headers: &HeaderMap,
-    order: TextOrder,
 ) -> impl Iterator<Item = CustomMetadataHeader<'_>> {
     headers.keys().map(move |name| {
         let metadata = name
@@ -69,7 +68,7 @@ pub(crate) fn custom_metadata_headers(
             .strip_prefix(CUSTOM_METADATA_PREFIX)
             .and_then(|key| {
                 sole(headers, name)
-                    .text(order)
+                    .text()
                     .map_err(|source| UploadHeaderError::CustomMetadata {
                         name: name.clone(),
                         source,
@@ -86,7 +85,7 @@ pub(crate) fn custom_metadata_headers(
 /// `type/subtype` made of token characters.
 pub(crate) fn content_type(headers: &HeaderMap) -> Result<String, UploadHeaderError> {
     let content_type = sole(headers, "content-type")
-        .text(TextOrder::RepetitionFirst)
+        .text()
         .map_err(|error| match error {
             TextError::Repeated(_) => UploadHeaderError::DuplicateContentType,
             TextError::Invalid(_) => UploadHeaderError::InvalidContentType,
@@ -181,7 +180,7 @@ mod tests {
             ("content-type", "text/plain"),
             ("x-goog-meta-value", " Mixed Case "),
         ]);
-        let fields = custom_metadata_headers(&headers, TextOrder::ValueFirst)
+        let fields = custom_metadata_headers(&headers)
             .filter_map(|field| field.metadata)
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
@@ -189,22 +188,17 @@ mod tests {
     }
 
     #[test]
-    fn custom_metadata_keeps_the_selected_header_error_precedence() {
+    fn custom_metadata_reports_repetition_before_a_non_text_first_value() {
         let mut headers = HeaderMap::new();
         headers.append(
             "x-goog-meta-key",
             hyper::header::HeaderValue::from_bytes(&[0xff]).unwrap(),
         );
         headers.append("x-goog-meta-key", "second".parse().unwrap());
-        for (order, message) in [
-            (TextOrder::ValueFirst, "Invalid x-goog-meta-key"),
-            (TextOrder::RepetitionFirst, "Duplicate x-goog-meta-key"),
-        ] {
-            let field = custom_metadata_headers(&headers, order).next().unwrap();
-            let error = field.metadata.unwrap().unwrap_err();
-            assert_eq!(error.to_string(), message);
-            assert!(std::error::Error::source(&error).is_some());
-        }
+        let field = custom_metadata_headers(&headers).next().unwrap();
+        let error = field.metadata.unwrap().unwrap_err();
+        assert_eq!(error.to_string(), "Duplicate x-goog-meta-key");
+        assert!(std::error::Error::source(&error).is_some());
     }
 
     #[test]

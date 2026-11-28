@@ -62,11 +62,8 @@ pub(crate) fn cors(
 ) -> HeaderMap {
     let mut result = HeaderMap::new();
     let one = |name: &str| {
-        use crate::http_header::{TextOrder, sole};
-        sole(headers, name)
-            .text(TextOrder::RepetitionFirst)
-            .ok()
-            .flatten()
+        use crate::http_header::sole;
+        sole(headers, name).text().ok().flatten()
     };
     let Some(origin_value) = crate::bucket::cors::origin(headers) else {
         return result;

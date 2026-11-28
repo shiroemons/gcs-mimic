@@ -7,7 +7,6 @@ use crate::service::{
 };
 use crate::{
     decimal::Grammar,
-    http_header::TextOrder,
     input::InputError,
     object::{
         ChecksumConflict, check_custom_metadata_size,
@@ -25,7 +24,7 @@ pub(crate) fn final_options(
     clean.remove("content-range");
     clean.remove("x-goog-hash");
     let mut custom = std::collections::BTreeMap::new();
-    for field in upload_headers::custom_metadata_headers(headers, TextOrder::ValueFirst) {
+    for field in upload_headers::custom_metadata_headers(headers) {
         if field.name.as_str().starts_with("x-goog-upload-") {
             return Err(InputError::unsupported_object(field.name.as_str()).into());
         }
@@ -164,5 +163,17 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn a_repeated_final_metadata_header_wins_over_a_non_text_first_value() {
+        let mut headers = HeaderMap::new();
+        headers.append("x-goog-meta-key", HeaderValue::from_bytes(&[0xff]).unwrap());
+        headers.append("x-goog-meta-key", HeaderValue::from_static("second"));
+        let options = ResumableOptions::new(BucketAccess::Permissive);
+        assert_eq!(
+            ApiError::from(final_options(&headers, options).unwrap_err()),
+            ApiError::invalid_parameter("Duplicate x-goog-meta-key")
+        );
     }
 }

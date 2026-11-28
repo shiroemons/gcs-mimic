@@ -333,9 +333,9 @@ impl Auth {
         if query.is_some_and(has_credential_parameter) {
             return Err(AuthFailure::InvalidCredentials);
         }
-        use crate::http_header::{TextOrder, sole};
+        use crate::http_header::sole;
         let Some(value) = sole(headers, AUTHORIZATION)
-            .text(TextOrder::RepetitionFirst)
+            .text()
             .map_err(|_| AuthFailure::InvalidCredentials)?
         else {
             return Ok(Presented::Anonymous);

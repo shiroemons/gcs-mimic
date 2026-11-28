@@ -4,7 +4,7 @@ use super::{Auth, Caller};
 use crate::{
     clock::Clock,
     hashing::encode_lower,
-    http_header::{TextOrder, sole},
+    http_header::sole,
     time_format::civil::{CivilDate, days_from_civil},
     url::{is_unreserved, push_percent_encoded},
 };
@@ -393,9 +393,7 @@ impl Resumable {
 
 /// One header's only value, refusing a repeated header or a value that is not visible text.
 fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, Failure> {
-    sole(headers, name)
-        .text(TextOrder::RepetitionFirst)
-        .map_err(|_| Failure::Malformed)
+    sole(headers, name).text().map_err(|_| Failure::Malformed)
 }
 
 /// The percent-decoded name of each query pair.
@@ -689,10 +687,7 @@ impl PayloadHash {
         } else {
             "x-goog-content-sha256"
         };
-        let Some(value) = sole(headers, name)
-            .text(TextOrder::ValueFirst)
-            .map_err(|_| Failure::Malformed)?
-        else {
+        let Some(value) = sole(headers, name).text().map_err(|_| Failure::Malformed)? else {
             return Ok(Self::Absent);
         };
         if value == UNSIGNED_PAYLOAD {

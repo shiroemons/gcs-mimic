@@ -45,7 +45,7 @@ pub(super) fn validate(
         return Ok(PayloadFraming::Plain);
     }
     let length = sole(headers, "x-amz-decoded-content-length")
-        .text(TextOrder::ValueFirst)
+        .text()
         .map_err(|_| Failure::Malformed)?
         .ok_or(Failure::Malformed)?;
     if !header
