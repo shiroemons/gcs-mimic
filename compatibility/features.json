@@ -20612,7 +20612,7 @@
         },
         {
           "id": "grpc_bucket_delete_local_precedence",
-          "description": "The adapter authorizes first, so an anonymous caller gets UNAUTHENTICATED 'Login Required' and a caller without storage.buckets.delete gets PERMISSION_DENIED for a missing and for an existing bucket alike; the catalog's deletion transaction then answers NOT_FOUND for a missing bucket, FAILED_PRECONDITION with the shared precondition message for a failed condition, and FAILED_PRECONDITION 'The bucket you tried to delete is not empty.' for remaining objects, in that order, and a failure deletes nothing. Cloud Storage was recorded answering a missing bucket before a failing condition and a failing match before the remaining objects (case grpc-probe-bucket-conditions, recorded 2026-11-18); no recorded step varies the caller, so authorization coming first is a scoped difference under SPEC-GRPC-LOCAL-CHOICES.",
+          "description": "The adapter authorizes first, so an anonymous caller gets UNAUTHENTICATED naming storage.buckets.delete and the anonymous caller, and a caller without the permission gets PERMISSION_DENIED for a missing and for an existing bucket alike; the catalog's deletion transaction then answers NOT_FOUND for a missing bucket, FAILED_PRECONDITION with the shared precondition message for a failed condition, and FAILED_PRECONDITION 'The bucket you tried to delete is not empty.' for remaining objects, in that order, and a failure deletes nothing. Cloud Storage was recorded answering a missing bucket before a failing condition and a failing match before the remaining objects (case grpc-probe-bucket-conditions, recorded 2026-11-18); no recorded step varies the caller, so authorization coming first is a scoped difference under SPEC-GRPC-LOCAL-CHOICES.",
           "result": "PASS",
           "test_ids": ["delete_bucket_reports_authorization_existence_conditions_then_contents", "grpc-probe-bucket-conditions"]
         }
@@ -21446,7 +21446,7 @@
         },
         {
           "id": "grpc_lock_strict_authorization",
-          "description": "Strict LockBucketRetentionPolicy checks storage.buckets.update on the bucket before the lookup (lock_bucket_retention_policy in src/grpc/v2/update_bucket.rs): an anonymous caller gets UNAUTHENTICATED 'Login Required' and callers without the permission (no role, or roles/storage.objectViewer) get PERMISSION_DENIED naming storage.buckets.update, for an existing and a missing bucket alike, and the policy stays unlocked; roles/storage.admin gets NOT_FOUND for a missing bucket and locks an existing one.",
+          "description": "Strict LockBucketRetentionPolicy checks storage.buckets.update on the bucket before the lookup (lock_bucket_retention_policy in src/grpc/v2/update_bucket.rs): an anonymous caller gets UNAUTHENTICATED naming storage.buckets.update and the anonymous caller, and callers without the permission (no role, or roles/storage.objectViewer) get PERMISSION_DENIED naming storage.buckets.update, for an existing and a missing bucket alike, and the policy stays unlocked; roles/storage.admin gets NOT_FOUND for a missing bucket and locks an existing one.",
           "result": "PASS",
           "test_ids": ["grpc_retention_lock_requires_bucket_update_permission"]
         }

@@ -96,7 +96,7 @@ async fn read_object_reports_each_failure_before_the_ones_it_precedes() {
             anonymous,
         )
         .await,
-        tonic::Code::PermissionDenied,
+        tonic::Code::Unauthenticated,
     );
     // Authorization with the lookup precedes the conditions, the offset and the limit, and
     // reveals nothing about a missing object.
@@ -109,7 +109,7 @@ async fn read_object_reports_each_failure_before_the_ones_it_precedes() {
     for object in ["object", "missing"] {
         assert_code(
             open(&storage, out_of_range(object), anonymous).await,
-            tonic::Code::PermissionDenied,
+            tonic::Code::Unauthenticated,
         );
     }
     // The lookup precedes the conditions, which precede the offset.
@@ -153,7 +153,7 @@ async fn a_missing_bucket_is_authorized_before_the_generation_and_the_conditions
     assert_status(
         open(&storage, missing(-1, Some(-1)), Some(Caller::Anonymous)).await,
         tonic::Code::Unauthenticated,
-        "Login Required",
+        "Anonymous caller does not have storage.objects.get access to the Google Cloud Storage object. Permission 'storage.objects.get' denied on resource (or it may not exist).",
     );
     let reader = crate::grpc::test_support::caller(&storage, "reader").await;
     assert_status(

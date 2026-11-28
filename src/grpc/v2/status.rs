@@ -142,7 +142,7 @@ impl From<ObjectError> for Status {
                 Status::failed_precondition(wording::DERIVED_TRANSFER_EXPIRED)
             }
             ObjectError::OverwriteForbidden(denied) | ObjectError::Denied(denied) => {
-                Status::permission_denied(denied.to_string())
+                refused(&denied)
             }
             ObjectError::Forbidden => Status::permission_denied(wording::FORBIDDEN),
             ObjectError::ActiveHold(held) => Status::permission_denied(wording::held_object(&held)),
@@ -212,7 +212,7 @@ impl From<CatalogError> for Status {
             CatalogError::PublicAccessPrevention => {
                 Status::failed_precondition(wording::PUBLIC_ACCESS_PREVENTED)
             }
-            CatalogError::Denied(denied) => Status::permission_denied(denied.to_string()),
+            CatalogError::Denied(denied) => refused(&denied),
             CatalogError::Forbidden => Status::permission_denied(wording::FORBIDDEN),
             error @ (CatalogError::RetentionPolicyLocked(_)
             | CatalogError::RetentionPolicyNotSet) => Status::invalid_argument(error.to_string()),
@@ -321,7 +321,7 @@ impl From<crate::auth::AuthFailure> for Status {
             AuthFailure::InvalidCredentials => {
                 Status::unauthenticated(wording::INVALID_CREDENTIALS)
             }
-            AuthFailure::Denied(denied) => Status::permission_denied(denied.to_string()),
+            AuthFailure::Denied(denied) => refused(&denied),
             AuthFailure::Forbidden => Status::permission_denied(wording::FORBIDDEN),
         }
     }
@@ -381,8 +381,23 @@ impl From<crate::csek::CsekError> for Status {
     }
 }
 
+/// A refused permission. A refusal of the anonymous caller is a missing credential, so, as in
+/// the JSON and XML APIs, it is unauthenticated and still names the permission and the caller
+/// rather than answering `Login Required`. Only a caller without an identity is refused this way.
+fn refused(denied: &crate::auth::Denied) -> Status {
+    let message = denied.to_string();
+    if denied.is_anonymous() {
+        Status::unauthenticated(message)
+    } else {
+        Status::permission_denied(message)
+    }
+}
+
 /// Object-level permissions are decided only after the catalog selects a generation and its
 /// ACL, past the handlers' bucket-stage anonymous mapping; apply JSON's rule to the whole RPC.
+/// A refused permission is already unauthenticated for the anonymous caller ([`refused`]), so
+/// what remains denied here, such as a hold or a refusal that names a session's stored
+/// identity, answers `Login Required`, as JSON answers it.
 pub(crate) fn anonymous(status: Status, caller: Option<crate::auth::Caller<'_>>) -> Status {
     if matches!(caller, Some(crate::auth::Caller::Anonymous))
         && status.code() == Code::PermissionDenied

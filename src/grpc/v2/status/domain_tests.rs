@@ -242,7 +242,7 @@ fn object_cases() -> Vec<Case<ObjectError>> {
             ("Denied", plain(Code::PermissionDenied, DENIED)),
             (
                 "Denied(anonymous)",
-                plain(Code::PermissionDenied, ANONYMOUS_DENIED),
+                plain(Code::Unauthenticated, ANONYMOUS_DENIED),
             ),
             ("Forbidden", plain(Code::PermissionDenied, "Forbidden")),
             (
@@ -471,7 +471,7 @@ fn catalog_cases() -> Vec<Case<CatalogError>> {
             ("Denied", plain(Code::PermissionDenied, DENIED)),
             (
                 "Denied(anonymous)",
-                plain(Code::PermissionDenied, ANONYMOUS_DENIED),
+                plain(Code::Unauthenticated, ANONYMOUS_DENIED),
             ),
             ("Forbidden", plain(Code::PermissionDenied, "Forbidden")),
             (
@@ -657,11 +657,7 @@ fn authentication_failures_preserve_their_codes_messages_and_empty_details() {
             Code::Unauthenticated,
             wording::INVALID_CREDENTIALS,
         ),
-        (
-            AuthFailure::Denied(denied),
-            Code::PermissionDenied,
-            &message,
-        ),
+        (AuthFailure::Denied(denied), Code::Unauthenticated, &message),
         (
             AuthFailure::Forbidden,
             Code::PermissionDenied,

@@ -331,11 +331,11 @@ async fn an_invalid_read_mask_precedes_authorization_and_the_other_checks() {
         .await,
     );
     assert_unknown_list_field(list(&storage, list_request(&["noSuchField"]), anonymous).await);
-    // Without the mask, the same anonymous requests are refused: the object reads with
-    // PERMISSION_DENIED and the listing with UNAUTHENTICATED.
+    // Without the mask, the same anonymous requests are refused with UNAUTHENTICATED, which
+    // names the refused permission.
     assert_code(
         get(&storage, get_request("object", &[]), anonymous).await,
-        tonic::Code::PermissionDenied,
+        tonic::Code::Unauthenticated,
     );
     assert_code(
         read_as(
@@ -344,7 +344,7 @@ async fn an_invalid_read_mask_precedes_authorization_and_the_other_checks() {
             anonymous,
         )
         .await,
-        tonic::Code::PermissionDenied,
+        tonic::Code::Unauthenticated,
     );
     assert_code(
         list(&storage, list_request(&[]), anonymous).await,

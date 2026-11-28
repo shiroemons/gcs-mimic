@@ -47,13 +47,6 @@ pub(crate) fn service(
 pub(crate) const SERVICE_PREFIX: &str = "/google.storage.v1.Storage/";
 
 fn access_status(error: CatalogError, caller: Option<Caller<'_>>) -> Status {
-    // The legacy API names the denied permission even for an anonymous caller.
-    if matches!(caller, Some(Caller::Anonymous))
-        && let CatalogError::Denied(denied) = &error
-        && denied.is_anonymous()
-    {
-        return Status::unauthenticated(denied.to_string());
-    }
     crate::grpc::v2::status::anonymous(error.into(), caller)
 }
 

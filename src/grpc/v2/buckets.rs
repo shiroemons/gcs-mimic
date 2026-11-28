@@ -1217,6 +1217,7 @@ mod tests {
             if_metageneration_match: matching,
             ..Default::default()
         };
+        const ANONYMOUS: &str = "Anonymous caller does not have storage.buckets.delete access to the Google Cloud Storage bucket. Permission 'storage.buckets.delete' denied on resource (or it may not exist).";
         const DENIED: &str = "reader@example.invalid does not have storage.buckets.delete access to the Google Cloud Storage bucket. Permission 'storage.buckets.delete' denied on resource (or it may not exist).";
         const NOT_EMPTY: &str = "The bucket you tried to delete is not empty.";
         let precondition = Status::from(CatalogError::PreconditionFailed);
@@ -1231,7 +1232,7 @@ mod tests {
                 anonymous,
                 Some(2),
                 Code::Unauthenticated,
-                "Login Required",
+                ANONYMOUS,
             ),
             (
                 "missing-bucket",
@@ -1247,13 +1248,7 @@ mod tests {
                 Code::NotFound,
                 missing.message(),
             ),
-            (
-                "held",
-                anonymous,
-                Some(2),
-                Code::Unauthenticated,
-                "Login Required",
-            ),
+            ("held", anonymous, Some(2), Code::Unauthenticated, ANONYMOUS),
             ("held", reader, Some(2), Code::PermissionDenied, DENIED),
             (
                 "held",

@@ -206,16 +206,13 @@ details: none
 
 == ObjectError::Denied(anonymous)
 -- direct
-code: PermissionDenied (7)
+code: Unauthenticated (16)
 message: "Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist)."
 details: none
 -- named object: same as direct
 -- object status: same as direct
 -- named object status: same as direct
--- anonymous caller
-code: Unauthenticated (16)
-message: "Login Required"
-details: none
+-- anonymous caller: same as direct
 
 == ObjectError::Forbidden
 -- direct
@@ -651,18 +648,12 @@ details: none
 
 == CatalogError::Denied(anonymous)
 -- direct
-code: PermissionDenied (7)
+code: Unauthenticated (16)
 message: "Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist)."
 details: none
--- anonymous caller
-code: Unauthenticated (16)
-message: "Login Required"
-details: none
+-- anonymous caller: same as direct
 -- legacy v1: same as direct
--- anonymous caller, legacy v1
-code: Unauthenticated (16)
-message: "Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist)."
-details: none
+-- anonymous caller, legacy v1: same as direct
 
 == CatalogError::Forbidden
 -- direct
@@ -837,13 +828,10 @@ details: none
 
 == AuthFailure::Denied(anonymous)
 -- direct
-code: PermissionDenied (7)
+code: Unauthenticated (16)
 message: "Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist)."
 details: none
--- anonymous caller
-code: Unauthenticated (16)
-message: "Login Required"
-details: none
+-- anonymous caller: same as direct
 
 == AuthFailure::Forbidden
 -- direct
