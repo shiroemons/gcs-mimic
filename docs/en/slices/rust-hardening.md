@@ -238,23 +238,44 @@ Decided by the coordinator on 2026-11-27:
 
 Decided by the owner on 2026-11-29 from the
 [evidence](../evidence/behavior-decisions.md), which took every
-recommendation. These are still to do; the items after this list describe the
-behavior before them.
+recommendation. The items after this list describe the behavior before them,
+with the tests of that time; the Done notes name the tests that replaced them.
 
-- **Input and wording.**
+- **Input and wording.** Done:
   - Upload and custom metadata headers report repetition before reading a
-    value, as XML uploads and batch already do.
-  - Routes that accept an idempotency token require visible, nonblank text.
-    XML copy keeps refusing the field.
-  - Every XML route uses the precondition-specific wording for its
-    precondition headers.
+    value, as XML uploads and batch already do. `http_header::Sole::text`
+    has one order, and
+    `a_repeated_resumable_header_wins_over_a_non_text_first_value`,
+    `custom_metadata_reports_repetition_before_a_non_text_first_value` and
+    `a_repeated_final_metadata_header_wins_over_a_non_text_first_value`
+    cover it.
+  - Routes that accept an idempotency token require visible, nonblank text,
+    through `IdempotencyToken::from_headers`. JSON and XML reads now refuse a
+    `0xff` byte (`json_get_requires_a_text_token`,
+    `xml_get_requires_a_text_token`), and `tokens_require_one_visible_text_value`
+    covers the rule. XML copy keeps refusing the field. The XML API's own
+    routes name the header in their refusal, and resumable session URIs, which
+    the shared session engine reads, use the JSON wording
+    (`xml_put_names_the_refused_token_header`,
+    `xml_read_idempotency_tokens_require_one_nonempty_value`).
+  - Every XML route that reads precondition headers uses the
+    precondition-specific wording for them
+    (`xml_writes_refuse_precondition_headers_in_the_precondition_wording`).
+    Multipart uploads keep refusing every precondition header.
   - The three adapters name the field in the anonymous canned ACL refusal,
-    each keeping its error envelope and code.
+    each keeping its error envelope and code. XML now says
+    `Anonymous callers cannot specify x-goog-acl; authenticate or omit x-goog-acl`.
   - gRPC v2 names the denied permission and the anonymous caller, as the
-    other adapters do.
-  - A refused IAM role on JSON names the role, not a bucket setting.
+    other adapters do. A refused permission of the anonymous caller converts
+    to `UNAUTHENTICATED` with that message in both Storage APIs; a refusal
+    that names no permission, such as a hold, keeps `Login Required`. The
+    anonymous caller already received `UNAUTHENTICATED`, so only the message
+    changes. The status goldens record it.
+  - A refused IAM policy input on JSON names the IAM policy, in the gRPC
+    API's words, not a bucket setting
+    (`unsupported_policy_input_names_the_iam_policy`).
   - Retention lock keeps accepting a leading `+`: no pinned SDK sends one.
-- **Boundaries and defaults.**
+- **Boundaries and defaults.** Still to do:
   - Import preflight refuses custom times that publication refuses: year
     `0000` and fractions with ten or more digits.
   - Every JSON object route refuses negative preconditions with 400 and
@@ -263,7 +284,7 @@ behavior before them.
   - The trailing DNS root dot keeps its current handling.
   - No upload gets a default content type at publication. gRPC uploads store
     an empty type as JSON uploads do. XML uploads keep their default.
-- **Resumable sessions.**
+- **Resumable sessions.** Still to do:
   - A status or cancellation request for a session that another adapter
     completed fails with a typed error that clients do not retry, on JSON and
     on gRPC.
@@ -1245,7 +1266,7 @@ literal object-name spelling in
 | CSEK hash visibility | `csek::StoredHashes::for_key`, used by the JSON resource |
 | Default content type | `object::content_type::{DEFAULT, or_default}` |
 | Calendar math | `time_format::civil`, including weekday calculation and checked against an independent day-by-day test. The standalone `xtask` keeps its ledger date implementation so it can validate ledgers without depending on the server. |
-| XML precondition headers | `xml::conditions(headers, messages)`, keeping both message sets |
+| XML precondition headers | `xml::conditions(headers)`, with one wording on every route |
 | Bucket conditions from the query | `json::query::bucket_conditions` and one table of parameter names |
 | Host lowercase and trailing-dot removal | `net::normalized_host` |
 | List page cap of 1,000 | `page_token::MAX_PAGE`, only where it is the list cap |
