@@ -184,16 +184,27 @@ pub(crate) fn response(
     headers: HeaderMap,
     method: &Method,
 ) -> Response<ResponseBody> {
-    let mut response = if method == Method::HEAD {
-        boxed(empty_response(StatusCode::OK))
-    } else {
-        Response::new(body(
-            reader,
-            record.size,
-            ctx.config.max_object_bytes(),
-            ctx.activity,
-        ))
-    };
+    if method == Method::HEAD {
+        let mut response = boxed(empty_response(StatusCode::OK));
+        *response.headers_mut() = headers;
+        return response;
+    }
+    expanded_response(ctx, record, reader, headers)
+}
+
+/// A gunzipped GET, whose body the bounded worker expands as it is sent.
+pub(crate) fn expanded_response(
+    ctx: ObjectCtx<'_>,
+    record: &ObjectRecord,
+    reader: ObjectReader,
+    headers: HeaderMap,
+) -> Response<ResponseBody> {
+    let mut response = Response::new(body(
+        reader,
+        record.size,
+        ctx.config.max_object_bytes(),
+        ctx.activity,
+    ));
     *response.headers_mut() = headers;
     response
 }

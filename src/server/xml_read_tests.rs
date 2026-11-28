@@ -207,3 +207,83 @@ async fn encrypted_head_validators_do_not_bypass_data_key_checks() {
     }
     state.catalog.close().await.unwrap();
 }
+
+/// HEAD answers from the object's metadata, so it still answers once the object's data is gone,
+/// plain or gunzipped, while GET, which needs the data, fails.
+#[tokio::test]
+async fn head_answers_from_metadata_when_the_data_is_unreadable() {
+    let dir = crate::test_support::TestDir::new();
+    let state = std::sync::Arc::new(State::for_test(
+        Catalog::open(&dir.0).await.unwrap(),
+        Auth::permissive(),
+    ));
+    let config = std::sync::Arc::new(Config::default());
+    let endpoints = config
+        .runtime_endpoints()
+        .snapshot(&config, "http://localhost")
+        .unwrap()
+        .without_request();
+    let (activity, _) = tokio::sync::watch::channel(ObjectActivity::default());
+    let ctx = RequestCtx {
+        uri: &crate::percent::EMPTY_REQUEST_URI,
+        state: &state,
+        config: &config,
+        endpoints: &endpoints,
+        activity: &activity,
+        listener: crate::auth::ListenerRole::Public,
+    };
+    let respond = |method: &str, uri: &str, body: &'static [u8]| {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(Incoming::Buffered(Full::new(bytes::Bytes::from_static(
+                body,
+            ))))
+            .unwrap();
+        crate::server::routing::respond(request, ctx)
+    };
+    for (uri, body) in [
+        (
+            "/storage/v1/b?project=local",
+            br#"{"name":"bucket"}"#.as_slice(),
+        ),
+        (
+            "/upload/storage/v1/b/bucket/o?uploadType=media&name=plain",
+            b"body",
+        ),
+        (
+            "/upload/storage/v1/b/bucket/o?uploadType=media&name=gzipped&contentEncoding=gzip",
+            b"stored as gzip",
+        ),
+    ] {
+        assert_eq!(respond("POST", uri, body).await.status(), StatusCode::OK);
+    }
+    for shard in std::fs::read_dir(dir.0.join("blobs")).unwrap() {
+        for blob in std::fs::read_dir(shard.unwrap().path()).unwrap() {
+            std::fs::remove_file(blob.unwrap().path()).unwrap();
+        }
+    }
+    for (object, length) in [("/bucket/plain", Some("4")), ("/bucket/gzipped", None)] {
+        let head = respond("HEAD", object, b"").await;
+        assert_eq!(head.status(), StatusCode::OK, "{object}");
+        assert!(head.headers().contains_key("etag"), "{object}");
+        assert_eq!(
+            head.headers().get_all("x-goog-hash").iter().count(),
+            2,
+            "{object}"
+        );
+        assert_eq!(
+            head.headers()
+                .get("content-length")
+                .map(|value| value.to_str().unwrap()),
+            length,
+            "{object}"
+        );
+        assert_eq!(
+            respond("GET", object, b"").await.status(),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "{object}"
+        );
+    }
+    state.catalog.close().await.unwrap();
+}

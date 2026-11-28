@@ -18,10 +18,11 @@ use crate::{
     object::{ObjectConditions, ObjectError, ObjectRecord, ObjectTarget, ReadAhead},
 };
 
-/// An object opened for its metadata alone.
+/// An object read for its metadata alone. Its data is never opened.
 pub(crate) struct KeyedMetadata {
     pub(crate) record: ObjectRecord,
-    pub(crate) reader: ObjectReader,
+    /// Whether an anonymous caller could read this generation, which decides the caching headers.
+    pub(crate) publicly_readable: bool,
     pub(crate) hashes: StoredHashes,
 }
 
@@ -95,25 +96,26 @@ impl Catalog {
         .await
     }
 
-    /// Open for a metadata-only response (XML HEAD): no key is needed, a supplied key must
-    /// match.
-    pub(crate) async fn open_object_metadata_keyed(
+    /// Reads a generation for a metadata-only response (XML HEAD) without opening its data: no
+    /// key is needed, a supplied key must match.
+    pub(crate) async fn object_metadata_keyed(
         &self,
         target: ObjectTarget,
         conditions: ObjectConditions,
         access: &BucketAccess,
         key: Option<CustomerKey>,
     ) -> Result<KeyedMetadata, ObjectError> {
-        let catalog = self.clone();
         let access = access.clone();
         self.run_read(move |connection| {
-            let (record, reader) =
-                objects::open_selected(connection, &catalog, &target, conditions, &access)?;
+            let objects::SelectedMetadata {
+                record,
+                publicly_readable,
+            } = objects::select_metadata(connection, &target, conditions, &access)?;
             let hashes = crate::csek::check_metadata(record.customer_key_sha256, key)
                 .map_err(ObjectError::CustomerEncryption)?;
             Ok(KeyedMetadata {
                 record,
-                reader,
+                publicly_readable,
                 hashes,
             })
         })
@@ -239,7 +241,7 @@ mod tests {
             ))
         );
         let opened = catalog
-            .open_object_metadata_keyed(
+            .object_metadata_keyed(
                 live("bucket", "secret"),
                 Default::default(),
                 PERMISSIVE,

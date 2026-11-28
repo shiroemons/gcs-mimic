@@ -5,7 +5,7 @@ use crate::{
     auth,
     bucket::BucketAccess,
     csek::{CsekError, CustomerKey, StoredHashes},
-    object::{ObjectConditions, ObjectError, ObjectRecord},
+    object::{ObjectConditions, ObjectError, ObjectRecord, ObjectTarget},
     service::{
         body::{ResponseBody, boxed, empty_response},
         context::ObjectCtx,
@@ -103,29 +103,21 @@ async fn read(
         target,
         response_overrides,
     } = operation;
-    let target = target.into_signed_target();
-    let catalog = &ctx.state.catalog;
-    let head = request.method() == Method::HEAD;
-    let (record, mut reader) = if head {
-        catalog
-            .open_object_metadata_keyed(target, conditions, access, key)
-            .await
-            .and_then(|opened| match opened.hashes {
-                StoredHashes::Revealed => Ok((opened.record, opened.reader)),
-                // Unlike the JSON API, which serves this metadata without the key, the XML API
-                // refuses a keyless HEAD of an encrypted object as it refuses the GET (case
-                // xml-gaps-objects).
-                StoredHashes::Withheld => Err(ObjectError::CustomerEncryption(
-                    CsekError::ResourceIsEncrypted,
-                )),
-            })
-    } else {
-        catalog
-            .open_object_keyed(target, conditions, access, key, body_read_ahead(request))
-            .await
-    }
-    .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
-    let scope = if reader.publicly_readable {
+    let Opened {
+        record,
+        publicly_readable,
+        mut payload,
+    } = open(
+        request,
+        target.into_signed_target(),
+        conditions,
+        ctx,
+        access,
+        key,
+    )
+    .await?;
+    let head = matches!(payload, Payload::Head);
+    let scope = if publicly_readable {
         xml::CacheScope::Public
     } else {
         xml::CacheScope::Private
@@ -162,7 +154,7 @@ async fn read(
             overrides: response_overrides,
             reason,
         };
-        return gunzipped(ctx, &record, reader, representation, request.method()).await;
+        return gunzipped(ctx, &record, payload, representation).await;
     }
     headers.extend(response_overrides);
     let requested = request
@@ -192,7 +184,7 @@ async fn read(
         }
     };
     if let Some((offset, length)) = range {
-        if !head {
+        if let Payload::Data(reader) = &mut payload {
             reader
                 .set_range(offset, length)
                 .map_err(|_| xml::Error::service_unavailable("Cannot seek object data"))?;
@@ -203,10 +195,9 @@ async fn read(
         }
         insert_content_range(&mut headers, offset, length, record.size);
     }
-    let mut response = if head {
-        boxed(empty_response(StatusCode::OK))
-    } else {
-        Response::new(object_body(reader, ctx.activity))
+    let mut response = match payload {
+        Payload::Head => boxed(empty_response(StatusCode::OK)),
+        Payload::Data(reader) => Response::new(object_body(reader, ctx.activity)),
     };
     if range.is_some() {
         *response.status_mut() = StatusCode::PARTIAL_CONTENT;
@@ -215,23 +206,78 @@ async fn read(
     Ok(response)
 }
 
+/// What a read sends after its headers. A HEAD answers from the object's metadata, as the JSON
+/// metadata GET does, so it never opens the object's data and answers while that is unreadable.
+enum Payload {
+    Head,
+    Data(ObjectReader),
+}
+
+/// The generation a read selected, whether an anonymous caller could read it, which decides the
+/// caching headers, and what follows the headers.
+struct Opened {
+    record: ObjectRecord,
+    publicly_readable: bool,
+    payload: Payload,
+}
+
+async fn open(
+    request: &Request<Incoming>,
+    target: ObjectTarget,
+    conditions: ObjectConditions,
+    ctx: ObjectCtx<'_>,
+    access: &BucketAccess,
+    key: Option<CustomerKey>,
+) -> Result<Opened, xml::Error> {
+    let catalog = &ctx.state.catalog;
+    if request.method() == Method::HEAD {
+        let metadata = catalog
+            .object_metadata_keyed(target, conditions, access, key)
+            .await
+            .and_then(|metadata| match metadata.hashes {
+                StoredHashes::Revealed => Ok(metadata),
+                // Unlike the JSON API, which serves this metadata without the key, the XML API
+                // refuses a keyless HEAD of an encrypted object as it refuses the GET (case
+                // xml-gaps-objects).
+                StoredHashes::Withheld => Err(ObjectError::CustomerEncryption(
+                    CsekError::ResourceIsEncrypted,
+                )),
+            })
+            .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
+        return Ok(Opened {
+            record: metadata.record,
+            publicly_readable: metadata.publicly_readable,
+            payload: Payload::Head,
+        });
+    }
+    let (record, reader) = catalog
+        .open_object_keyed(target, conditions, access, key, body_read_ahead(request))
+        .await
+        .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
+    Ok(Opened {
+        record,
+        publicly_readable: reader.publicly_readable,
+        payload: Payload::Data(reader),
+    })
+}
+
 /// A gunzipped read ignores Range and sends the whole expanded object with 200, unless the
 /// stored bytes are not gzip, which fails before any header is sent. The response-header
 /// overrides apply only to the successful representation.
 async fn gunzipped(
     ctx: ObjectCtx<'_>,
     record: &ObjectRecord,
-    mut reader: ObjectReader,
+    mut payload: Payload,
     representation: Gunzipped,
-    method: &Method,
 ) -> Result<Response<ResponseBody>, xml::Error> {
     let Gunzipped {
         mut headers,
         overrides,
         reason,
     } = representation;
-    let head = method == Method::HEAD;
-    if !head && gzip::is_plain(&mut reader, record.size).await? {
+    if let Payload::Data(reader) = &mut payload
+        && gzip::is_plain(reader, record.size).await?
+    {
         // The rejection is private whatever the object's own Cache-Control says.
         let mut response = gzip::plain_body_rejection(headers);
         let rejection = response.headers_mut();
@@ -250,7 +296,12 @@ async fn gunzipped(
         media::Gunzip::DespiteAccept => gzip::insert_gunzipped_despite_accept_headers(&mut headers),
     }
     headers.extend(overrides);
-    Ok(gzip::response(ctx, record, reader, headers, method))
+    let Payload::Data(reader) = payload else {
+        let mut response = boxed(empty_response(StatusCode::OK));
+        *response.headers_mut() = headers;
+        return Ok(response);
+    };
+    Ok(gzip::expanded_response(ctx, record, reader, headers))
 }
 
 /// The headers a gunzipped XML read starts from, the response-header overrides that apply only
