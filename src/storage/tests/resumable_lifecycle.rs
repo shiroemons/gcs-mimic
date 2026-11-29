@@ -799,10 +799,17 @@ async fn scheduler_retries_failed_cleanup_and_clears_its_error_after_repair() {
     let stage = session.blob_id.staging_path(&dir.0);
     std::fs::remove_file(&stage).unwrap();
     std::fs::create_dir(&stage).unwrap();
+    // Only the scheduler runs passes here. A pass run by hand while the scheduler's pass holds
+    // the session would skip the session as busy and succeed;
+    // `cleanup_failure_is_visible_durable_and_retryable_without_losing_the_slot` covers a failing
+    // pass run by hand.
     clock.set(session.deadline);
-    assert!(catalog.maintain_resumable_sessions().await.is_err());
-    assert!(catalog.resumable_maintenance_error().is_some());
-    // The failure is repaired without explicitly invoking maintenance a second time.
+    eventually_async("the scheduler to record the failed cleanup", || async {
+        catalog.resumable_maintenance_error().is_some()
+    })
+    .await;
+    assert!(stage.is_dir());
+    // The failure is repaired without invoking maintenance by hand.
     std::fs::remove_dir(&stage).unwrap();
     eventually_async("the scheduler to retry and expire the session", || async {
         let count: i64 = rusqlite::Connection::open(dir.0.join("catalog.sqlite3"))
