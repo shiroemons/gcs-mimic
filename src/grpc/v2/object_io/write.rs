@@ -2,7 +2,6 @@ use super::step::AdmittedStep;
 use super::*;
 use crate::csek::{CsekError, CustomerKey};
 use crate::grpc::v2::routing;
-use crate::object::content_type;
 
 /// A caller the write task can own: [`Caller`] borrows its identity from the request.
 enum TaskCaller {
@@ -148,7 +147,10 @@ impl Storage {
         let access = self
             .access(caller, target.bucket.as_str(), OBJECTS_CREATE)
             .await?;
-        let content_type = content_type::or_default(std::mem::take(&mut resource.content_type));
+        // An omitted or empty type is stored empty, as a JSON media or multipart upload stores
+        // it, and a media read serves the default. The pinned Go SDK's own integration test
+        // expects the empty type back from a gRPC write with ForceEmptyContentType.
+        let content_type = std::mem::take(&mut resource.content_type);
         let mut metadata = super::super::object_update::for_write(&resource);
         metadata.write = crate::object::WriteMode::Patch;
         let storage_class = std::mem::take(&mut resource.storage_class);

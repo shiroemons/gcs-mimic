@@ -64,11 +64,15 @@ fail immediately with UNIMPLEMENTED. See the [update/copy contract](../../docs/e
 `grpc_object_io_test.go` verifies ordinary Storage v2 Writer with its default
 chunk size (5-byte and 5-MiB payloads), readers, ranges, metadata, deletion and
 prefix/delimiter/paged iteration. JSON and gRPC read each other's objects.
-Strict tests exercise admin/viewer/anonymous callers. Wire tests use the SDK's
-registered pinned protobuf descriptors to verify WriteObject, resumable offsets,
-QueryWriteStatus, CancelResumableWrite, CRC32C/MD5 rejection and negative-offset reads without copying
-the schema or adding dependencies. Deletion checks share JSON holds, retention
-and soft-delete behavior. See the [object I/O contract](../../docs/en/slices/grpc-v2-object-io.md).
+A Writer with `ForceEmptyContentType`, over JSON and over a one-shot and a
+resumable gRPC write, stores no content type, as the pinned SDK's own
+integration test expects; both transports report it empty and a JSON media read
+serves `application/octet-stream`. Strict tests exercise admin/viewer/anonymous
+callers. Wire tests use the SDK's registered pinned protobuf descriptors to
+verify WriteObject, resumable offsets, QueryWriteStatus, CancelResumableWrite,
+CRC32C/MD5 rejection and negative-offset reads without copying the schema or
+adding dependencies. Deletion checks share JSON holds, retention and
+soft-delete behavior. See the [object I/O contract](../../docs/en/slices/grpc-v2-object-io.md).
 
 `cross_protocol_objects_test.go` writes objects through raw JSON, raw XML and the
 Storage v2 Writer and observes them through the other transports and legacy v1:

@@ -1578,6 +1578,101 @@ async fn grpc_io_write_spec_storage_class() {
     storage.state.catalog.close().await.unwrap();
 }
 
+/// No gRPC upload gives an object a default content type: an empty one, which is also how
+/// proto3 sends an omitted one, is stored empty as JSON media and multipart uploads store it,
+/// and a media read serves the default. The pinned Go SDK's own integration test expects the
+/// empty type back from a write with ForceEmptyContentType.
+#[tokio::test]
+async fn grpc_uploads_store_an_omitted_content_type_empty() {
+    let (_dir, storage) = setup(false).await;
+    let typed = |name: &str, content_type: &str| {
+        let mut spec = spec(name);
+        spec.resource.as_mut().unwrap().content_type = content_type.into();
+        spec
+    };
+    let opening = |name: &str, content_type: &str| {
+        let mut request = message(name, b"hello");
+        request.first_message = Some(
+            pb::bidi_write_object_request::FirstMessage::WriteObjectSpec(typed(name, content_type)),
+        );
+        request
+    };
+    for (content_type, served) in [
+        ("", "application/octet-stream"),
+        ("text/plain", "text/plain"),
+    ] {
+        let single = format!("write-object-{content_type}");
+        let single_status = write(&storage, vec![opening(&single, content_type)])
+            .await
+            .unwrap();
+
+        let bidi = format!("bidi-write-object-{content_type}");
+        let (tx, _rx) = mpsc::channel(2);
+        let bidi_status = storage
+            .receive_write(
+                &mut tonic::codegen::tokio_stream::iter([Ok(opening(&bidi, content_type))]),
+                None,
+                WriteRpc::Bidi(&tx),
+                UNDISPATCHED,
+            )
+            .await
+            .unwrap()
+            .write_status
+            .unwrap();
+
+        let resumable = format!("resumable-{content_type}");
+        let upload = storage
+            .start_resumable_write(
+                Request::new(pb::StartResumableWriteRequest {
+                    write_object_spec: Some(typed(&resumable, content_type)),
+                    ..Default::default()
+                }),
+                None,
+            )
+            .await
+            .unwrap()
+            .into_inner()
+            .upload_id;
+        let resumable_status = write(&storage, vec![resume(&upload, 0, b"hello", true)])
+            .await
+            .unwrap();
+
+        for (name, status) in [
+            (single, single_status),
+            (bidi, bidi_status),
+            (resumable, resumable_status),
+        ] {
+            let pb::bidi_write_object_response::WriteStatus::Resource(written) = status else {
+                panic!("{name}: the write did not finish");
+            };
+            assert_eq!(written.content_type, content_type, "{name}");
+            let fetched = storage
+                .get_object(
+                    Request::new(pb::GetObjectRequest {
+                        bucket: "projects/_/buckets/grpc-io".into(),
+                        object: name.clone(),
+                        ..Default::default()
+                    }),
+                    None,
+                )
+                .await
+                .unwrap()
+                .into_inner();
+            assert_eq!(fetched.content_type, content_type, "{name}");
+            let stored = storage
+                .state
+                .catalog
+                .get_object(live("grpc-io", &name), Default::default(), PERMISSIVE)
+                .await
+                .unwrap();
+            assert_eq!(stored.content_type, content_type, "{name}");
+            let headers = crate::object::media_headers::object_media_headers(&stored).unwrap();
+            assert_eq!(headers["content-type"], served, "{name}");
+        }
+    }
+    storage.state.catalog.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn grpc_class_and_stale_conditions_keep_error_precedence() {
     let (_dir, storage) = setup(false).await;
