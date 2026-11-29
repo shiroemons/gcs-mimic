@@ -22,14 +22,16 @@ use serde_json::{Map, Value, json};
 
 /// A requested CORS rule. proto3 cannot omit `max_age_seconds`, so 0 is stored as a set value,
 /// unlike JSON, where the field may be absent.
-impl From<&pb::bucket::Cors> for CorsRule {
-    fn from(rule: &pb::bucket::Cors) -> Self {
-        Self {
-            origin: rule.origin.clone(),
-            method: rule.method.clone(),
-            response_header: rule.response_header.clone(),
-            max_age_seconds: Some(rule.max_age_seconds),
-        }
+impl TryFrom<&pb::bucket::Cors> for CorsRule {
+    type Error = crate::bucket::InvalidMetadata;
+
+    fn try_from(rule: &pb::bucket::Cors) -> Result<Self, Self::Error> {
+        Self::new(
+            rule.origin.clone(),
+            rule.method.clone(),
+            rule.response_header.clone(),
+            Some(rule.max_age_seconds),
+        )
     }
 }
 
@@ -37,10 +39,10 @@ impl From<&pb::bucket::Cors> for CorsRule {
 impl From<&CorsRule> for pb::bucket::Cors {
     fn from(rule: &CorsRule) -> Self {
         Self {
-            origin: rule.origin.clone(),
-            method: rule.method.clone(),
-            response_header: rule.response_header.clone(),
-            max_age_seconds: rule.max_age_seconds.unwrap_or_default(),
+            origin: rule.origin().to_vec(),
+            method: rule.method().to_vec(),
+            response_header: rule.response_header().to_vec(),
+            max_age_seconds: rule.max_age_seconds().unwrap_or_default(),
         }
     }
 }
@@ -974,16 +976,19 @@ mod tests {
             response_header: vec!["Content-Type".into()],
             max_age_seconds: 0,
         };
-        let rule = CorsRule::from(&proto);
-        assert_eq!(rule.origin, proto.origin);
-        assert_eq!(rule.method, proto.method);
-        assert_eq!(rule.response_header, proto.response_header);
-        assert_eq!(rule.max_age_seconds, Some(0));
+        let rule = CorsRule::try_from(&proto).unwrap();
+        assert_eq!(rule.origin(), proto.origin);
+        assert_eq!(rule.method(), proto.method);
+        assert_eq!(rule.response_header(), proto.response_header);
+        assert_eq!(rule.max_age_seconds(), Some(0));
         assert_eq!(pb::bucket::Cors::from(&rule), proto);
-        let unset = CorsRule {
-            max_age_seconds: None,
-            ..rule
-        };
+        let unset = CorsRule::new(
+            rule.origin().to_vec(),
+            rule.method().to_vec(),
+            rule.response_header().to_vec(),
+            None,
+        )
+        .unwrap();
         assert_eq!(pb::bucket::Cors::from(&unset), proto);
     }
 
@@ -1068,12 +1073,15 @@ mod tests {
             storage_class: crate::bucket::StorageClass::Standard,
             autoclass: None,
             labels: BTreeMap::from([("team".into(), "dev".into())]),
-            cors: vec![crate::bucket::CorsRule {
-                origin: vec!["https://example.invalid".into()],
-                method: vec!["GET".into()],
-                response_header: vec!["Content-Type".into()],
-                max_age_seconds: Some(300),
-            }],
+            cors: vec![
+                crate::bucket::CorsRule::new(
+                    vec!["https://example.invalid".into()],
+                    vec!["GET".into()],
+                    vec!["Content-Type".into()],
+                    Some(300),
+                )
+                .unwrap(),
+            ],
             lifecycle: Default::default(),
             retention_policy: Some(crate::bucket::RetentionPolicy {
                 retention_period: 60,

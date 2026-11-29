@@ -1691,10 +1691,8 @@ async fn grpc_bucket_lists_keep_a_large_bucket_on_its_own_page() {
         1024,
     );
     let origin = format!("https://{}.invalid", "o".repeat(5 * 1024 * 1024));
-    let cors = vec![crate::bucket::CorsRule {
-        origin: vec![origin],
-        ..Default::default()
-    }];
+    let cors =
+        vec![crate::bucket::CorsRule::new(vec![origin], Vec::new(), Vec::new(), None).unwrap()];
     for (name, cors) in [
         ("a-small", Vec::new()),
         ("m-large", cors),
