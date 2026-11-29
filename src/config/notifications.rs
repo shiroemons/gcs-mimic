@@ -2,7 +2,7 @@ use super::{ConfigDraft, Diagnostic, DiagnosticSource, Setting, SettingFix, Sett
 use crate::bucket::name::MAX_BUCKET_NAME_BYTES;
 use crate::notification::{
     self, Endpoint, Event, EventTypes, GlobalConfig, NotificationConfig, NotificationError,
-    PayloadFormat, Runtime, Topic, publisher::InvalidEndpoint,
+    PayloadFormat, Runtime, Topic,
 };
 use std::{collections::BTreeMap, fmt};
 
@@ -11,19 +11,17 @@ use std::{collections::BTreeMap, fmt};
 pub(super) const DEFAULT_EVENT_LIST: &str = "finalize";
 
 /// An empty value disables delivery; anything else must name a local emulator.
-pub(super) fn emulator_host(value: &str) -> Result<Option<String>, SettingFix> {
+pub(super) fn emulator_host(value: &str) -> Result<Option<Endpoint>, SettingFix> {
     if value.is_empty() {
         return Ok(None);
     }
-    value.parse::<Endpoint>()?;
-    Ok(Some(value.to_owned()))
+    Ok(Some(value.parse()?))
 }
 
 /// Why the event settings select no usable global notification rule. `Display` is the
 /// configuration diagnostic.
 #[derive(Debug)]
 pub(crate) enum EventSettingsError {
-    Endpoint(InvalidEndpoint),
     /// Filters without the project and topic they would filter for.
     FiltersWithoutTopic,
     /// Publishing needs the project, the topic and an explicit local emulator.
@@ -40,7 +38,6 @@ impl EventSettingsError {
     /// The settings a diagnostic names, most specific first; it names the first one given.
     fn settings(&self) -> &'static [Setting] {
         match self {
-            Self::Endpoint(_) => &[Setting::PubsubEmulatorHost],
             Self::FiltersWithoutTopic => &[
                 Setting::EventBucket,
                 Setting::EventObjectPrefix,
@@ -59,12 +56,11 @@ impl EventSettingsError {
     }
 }
 
-// The endpoint and notification errors are both displayed and exposed as concrete sources.
-// Keep those identities until the diagnostic contract is revisited.
+// The notification errors are both displayed and exposed as concrete sources. Keep those
+// identities until the diagnostic contract is revisited.
 impl fmt::Display for EventSettingsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Endpoint(error) => error.fmt(f),
             Self::FiltersWithoutTopic => f.write_str(
                 "Event filters require event_pubsub_project_id and event_pubsub_topic; remove the filters or configure a local Pub/Sub emulator",
             ),
@@ -85,7 +81,6 @@ impl fmt::Display for EventSettingsError {
 impl std::error::Error for EventSettingsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Endpoint(error) => Some(error),
             Self::Topic(error) | Self::ObjectPrefix(error) => Some(error),
             Self::FiltersWithoutTopic
             | Self::Incomplete
@@ -126,12 +121,7 @@ fn event_list(list: &str) -> Result<Option<EventTypes>, EventSettingsError> {
 
 impl ConfigDraft {
     pub(crate) fn notification_runtime(&self) -> Result<Runtime, EventSettingsError> {
-        let endpoint = self
-            .pubsub_emulator_host
-            .as_deref()
-            .map(str::parse::<Endpoint>)
-            .transpose()
-            .map_err(EventSettingsError::Endpoint)?;
+        let endpoint = self.pubsub_emulator_host.clone();
         let enabled =
             !self.event_pubsub_project_id.is_empty() || !self.event_pubsub_topic.is_empty();
         if !enabled {
@@ -228,12 +218,11 @@ mod tests;
 #[test]
 fn error_text_and_sources() {
     for error in [
-        EventSettingsError::Endpoint(InvalidEndpoint),
         EventSettingsError::Topic(NotificationError::BucketLimit),
         EventSettingsError::ObjectPrefix(NotificationError::ObjectNamePrefixTooLong),
     ] {
         let source = std::error::Error::source(&error).unwrap();
-        assert!(source.is::<InvalidEndpoint>() || source.is::<NotificationError>());
+        assert!(source.is::<NotificationError>());
         assert_eq!(error.to_string(), source.to_string());
         assert_eq!(
             crate::error::Report::chain(&error).to_string(),

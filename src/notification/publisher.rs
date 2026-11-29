@@ -98,6 +98,12 @@ impl FromStr for Endpoint {
 }
 
 impl Endpoint {
+    /// The `host:port` the endpoint sends as `Host`, which names the configured emulator.
+    #[cfg(test)]
+    pub(crate) fn authority(&self) -> &str {
+        &self.authority
+    }
+
     async fn address(&self) -> io::Result<SocketAddr> {
         let mut addresses = lookup_host((self.host.as_str(), self.port)).await?;
         let first = addresses.next().ok_or(InvalidEndpoint)?;
