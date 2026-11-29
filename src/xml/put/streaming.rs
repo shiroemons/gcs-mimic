@@ -1,7 +1,10 @@
 //! Incremental signed-chunk decoding keeps unverified bytes in the existing staging upload.
 
 use super::*;
-use crate::{auth::signature::Streaming, service::upload_drive::Streamed};
+use crate::{
+    auth::signature::Streaming,
+    service::upload_drive::{Sha256Check, Streamed},
+};
 use crate::{object::UploadChunk, service::upload_drive::UploadSender};
 use http_body_util::BodyExt;
 use ring::digest;
@@ -119,23 +122,25 @@ async fn plain(
         ctx,
     };
     let mut size = 0;
-    let mut hash = digest::Context::new(&digest::SHA256);
+    // Only a declared digest is compared, so an undeclared body is not hashed at all.
+    let mut sha256 = expected.map(Sha256Check::new);
     while reader.fill().await? {
         let bytes = reader.take(u64::MAX);
         size += bytes.len() as u64;
-        if deliver(sender, &mut hash, bytes).await == Delivery::Stopped {
+        if let Some(check) = &mut sha256 {
+            check.update(&bytes);
+        }
+        if deliver(sender, bytes).await == Delivery::Stopped {
             return Ok(());
         }
     }
     if size != length {
         return Err(malformed());
     }
-    if expected.is_some_and(|expected| hash.finish().as_ref() != expected) {
-        return Err(storage_error(
-            ObjectError::ChecksumMismatch,
-            reader.ctx.caller,
-        ));
-    }
+    sha256
+        .map(Sha256Check::verify)
+        .transpose()
+        .map_err(|error| storage_error(error, reader.ctx.caller))?;
     Ok(())
 }
 
@@ -150,9 +155,8 @@ enum Delivery {
     Stopped,
 }
 
-/// Hashes `bytes` into the body digest and passes them to the catalog.
-async fn deliver(sender: &UploadSender, hash: &mut digest::Context, bytes: Bytes) -> Delivery {
-    hash.update(&bytes);
+/// Passes `bytes` to the catalog.
+async fn deliver(sender: &UploadSender, bytes: Bytes) -> Delivery {
     if sender.send(Ok(UploadChunk::Data(bytes))).await.is_err() {
         Delivery::Stopped
     } else {
@@ -272,7 +276,8 @@ async fn signed(
             }
             let bytes = reader.take(remaining);
             remaining -= bytes.len() as u64;
-            if deliver(sender, &mut hash, bytes).await == Delivery::Stopped {
+            hash.update(&bytes);
+            if deliver(sender, bytes).await == Delivery::Stopped {
                 return Ok(());
             }
         }
