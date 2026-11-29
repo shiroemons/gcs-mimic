@@ -416,6 +416,43 @@ pub(crate) fn object(
     record: &ObjectRecord,
     hashes: StoredHashes,
 ) -> Result<pb::Object, ObjectConversionError> {
+    Ok(pb::Object {
+        name: record.name.clone(),
+        content_type: record.content_type.clone(),
+        content_encoding: record.content_encoding.clone().unwrap_or_default(),
+        content_disposition: record.content_disposition.clone().unwrap_or_default(),
+        content_language: record.content_language.clone().unwrap_or_default(),
+        cache_control: record.cache_control.clone().unwrap_or_default(),
+        metadata: record.metadata.clone(),
+        ..derived_fields(record, hashes)?
+    })
+}
+
+/// [`object`] for a record the caller has no further use for, such as a listed one: its name,
+/// content fields and custom metadata move into the resource instead of being copied.
+pub(crate) fn into_object(
+    record: ObjectRecord,
+    hashes: StoredHashes,
+) -> Result<pb::Object, ObjectConversionError> {
+    let derived = derived_fields(&record, hashes)?;
+    Ok(pb::Object {
+        name: record.name,
+        content_type: record.content_type,
+        content_encoding: record.content_encoding.unwrap_or_default(),
+        content_disposition: record.content_disposition.unwrap_or_default(),
+        content_language: record.content_language.unwrap_or_default(),
+        cache_control: record.cache_control.unwrap_or_default(),
+        metadata: record.metadata,
+        ..derived
+    })
+}
+
+/// Every field of an object's resource except the ones its record holds as they are, which
+/// [`object`] copies and [`into_object`] moves.
+fn derived_fields(
+    record: &ObjectRecord,
+    hashes: StoredHashes,
+) -> Result<pb::Object, ObjectConversionError> {
     let custom_time = record
         .custom_time
         .as_ref()
@@ -424,7 +461,6 @@ pub(crate) fn object(
         .map_err(ObjectConversionError::InvalidCustomTime)?
         .map(unix_nanos_timestamp);
     Ok(pb::Object {
-        name: record.name.clone(),
         bucket: format!("projects/_/buckets/{}", record.bucket),
         // The same validator as the JSON resource, so either API's value names one version.
         etag: crate::etag::object_etag(record),
@@ -432,12 +468,6 @@ pub(crate) fn object(
         metageneration: record.metageneration.get(),
         size: crate::grpc::convert::signed(record.size, "size")?,
         storage_class: record.storage_class.as_str().into(),
-        content_type: record.content_type.clone(),
-        content_encoding: record.content_encoding.clone().unwrap_or_default(),
-        content_disposition: record.content_disposition.clone().unwrap_or_default(),
-        content_language: record.content_language.clone().unwrap_or_default(),
-        cache_control: record.cache_control.clone().unwrap_or_default(),
-        metadata: record.metadata.clone(),
         // Cloud Storage returned these three at millisecond precision over gRPC while
         // `finalize_time` kept its microseconds (observed 2026-11-01).
         create_time: Some(millis(record.time_created)),
@@ -549,6 +579,20 @@ mod tests {
         collections::BTreeMap,
         time::{Duration as StdDuration, UNIX_EPOCH},
     };
+
+    /// A listed record moves into its resource; the result is the resource a borrowed record
+    /// converts to.
+    #[test]
+    fn a_moved_record_converts_as_a_borrowed_one_does() {
+        let record = ObjectRecord {
+            content_disposition: Some("attachment".into()),
+            ..crate::grpc::test_support::object_record("bucket", UNIX_EPOCH)
+        };
+        let hashes = StoredHashes::keyless(record.customer_key_sha256);
+        let borrowed = object(&record, hashes).unwrap();
+        assert_eq!(borrowed.content_disposition, "attachment");
+        assert_eq!(into_object(record, hashes).unwrap(), borrowed);
+    }
 
     #[test]
     fn grpc_lifecycle_roundtrips_every_condition_through_shared_rules() {

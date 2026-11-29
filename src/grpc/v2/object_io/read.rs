@@ -484,12 +484,10 @@ impl Storage {
             .map_or_default(crate::page_token::encode_object_page_token);
         let mut objects = page
             .items
-            .iter()
+            .into_iter()
             .map(|record| {
-                convert::object(
-                    record,
-                    crate::csek::StoredHashes::keyless(record.customer_key_sha256),
-                )
+                let hashes = crate::csek::StoredHashes::keyless(record.customer_key_sha256);
+                convert::into_object(record, hashes)
             })
             .collect::<Result<Vec<_>, _>>()?;
         self.add_owner_fields(
