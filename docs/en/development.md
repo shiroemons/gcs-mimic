@@ -373,12 +373,15 @@ per rule, and fails on any invalid or stale comment; the compiler checks
 
 The gate covers only server production code: files under `src/` except
 the `src/grpc/generated/` protobuf crate, the `src/grpc/codegen/` build
-tool, `*_tests.rs`, `tests.rs`, `test_support.rs` and files inside a
-`tests/` or `*_tests/` module directory. Clippy runs on the `gcs-mimic` library and binary only
+tool, `tests.rs`, `test_support.rs` and files inside a `tests/` module
+directory. Clippy runs on the `gcs-mimic` library and binary only
 (`--lib --bins`), so `cfg(test)` code is not compiled; the text rules skip
 each item marked `#[cfg(test)]` or `#[cfg(all(test, ...))]`, including
 attributes stacked before that `cfg`, and files whose first attribute is
-`#![cfg(test)]`. Tests may unwrap and expect.
+`#![cfg(test)]`. Tests may unwrap and expect. The text rules still scan a
+test-only module that `#[cfg(test)] mod name;` declares outside a `tests/`
+directory under another name, such as
+`src/grpc/v2/update_copy/request_refusals.rs`, as production code.
 
 `cargo xtask lint --target <triple>` runs only the Clippy pass for another
 target, so code behind that target's `cfg` (for example Windows-only file
@@ -440,6 +443,7 @@ and `cargo::unused_dependencies`.
 | `text::adapter_dependency` | One adapter (`src/json`, `src/xml`, `src/grpc`) naming another: `crate::` or `$crate::` paths, top-level members of `use crate::{..}` groups, and `super::` or `self::` paths resolved from the file's module path. Adapters that depend on each other cannot be reasoned about or replaced separately; move the shared piece to a lower module in the same change. |
 | `text::layer_dependency` | A module naming a module in a higher layer of the [module layer table](design.md#implemented-foundation-and-extension-boundaries), found the same way; a re-export counts where it is written. An upward reference ties a lower module to everything above it, and a cycle through it keeps either side from being changed or tested alone. The gate also fails when `src/lib.rs` declares a module outside `#[cfg(test)]` that `xtask/src/lint/layers.rs` gives no layer, or a layer names an undeclared module. |
 | `text::sync_without_flush` | `.sync_all().await` or `.sync_data().await` after an awaited write in the same function with no `.flush().await` or `.shutdown().await` in between. |
+| `layout::test_files` | A `*_tests.rs` file or a `*_tests/` directory under `src/`. The error names where it goes in the test layout: `foo/tests/bar.rs` for `foo/bar_tests.rs`, `foo/tests/bar/` for a directory, and the name without its suffix inside a `tests/` directory. Inline modules and test-only modules under other names are not checked. With one layout, a test's ID follows from the module it tests. |
 
 Drop guards use `#[must_use = "..."]` to explain what ends when the guard is
 dropped. Bind a guard for the lifetime of the operation it protects.

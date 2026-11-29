@@ -179,9 +179,22 @@ These change no documented behavior:
 - **Test layout.** Tests move to the repository's majority layout, a
   `#[cfg(test)] mod tests;` declaration with the tests in `foo/tests.rs` (a
   `foo/tests/` directory when large), with an inline module allowed under
-  about 200 lines. The 39 `*_tests.rs` files and 3 `*_tests/` directories move
-  in one mechanical slice at the end, renaming their ledger test IDs.
-  An `xtask` check then refuses new ones.
+  about 200 lines. Done in one mechanical slice at the end:
+  - The 44 `*_tests.rs` files and 7 `*_tests/` directories, golden data
+    included, moved under `foo/tests/`, and their ledger test IDs were
+    renamed. A module with no other tests took its one test file as
+    `foo/tests.rs`. Eleven inline `tests` modules that gained children moved
+    to `foo/tests.rs` first.
+  - `layout::test_files` in `cargo xtask lint` refuses new ones and names
+    where each goes. The gate no longer reads a `*_tests` name as test code.
+  - The check covers only `*_tests` files and directories, so these stay in
+    place:
+    - inline modules named `*_tests`, such as `object::custom_time_tests`;
+    - ten test-only modules declared under other names outside a `tests/`
+      directory, such as `grpc/v2/update_copy/request_refusals.rs`, which
+      the text rules scan as production code;
+    - 46 inline `tests` modules over 200 lines, the largest in
+      `grpc/v2/buckets.rs` and `bucket_init.rs`.
 
 ### Behavior decisions
 

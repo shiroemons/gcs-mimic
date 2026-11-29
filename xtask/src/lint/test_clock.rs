@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn covers_test_files_but_not_production_or_the_shared_helpers() {
         assert!(test_file("tests/it_protocol/object_http.rs"));
-        assert!(test_file("src/storage/resumable_http_tests.rs"));
+        assert!(test_file("src/storage/tests/resumable_http.rs"));
         assert!(test_file("src/server/admin/sync/tests.rs"));
         assert!(!test_file("src/server.rs"));
         assert!(!test_file("src/test_support.rs"));

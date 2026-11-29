@@ -16,9 +16,12 @@ mod error_format;
 mod layers;
 mod ratchet;
 mod test_clock;
+mod test_layout;
+#[cfg(test)]
+mod test_support;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fs,
+    env, fmt, fs,
     ops::Range,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -354,7 +357,8 @@ fn gate(root: &Path) -> Result<Verdict> {
     ratchet_problems.extend(ratchet::report(problems, ratchet::StaleCounts::Reject));
     let test_clock_problems = test_clock_gate(root)?;
     let layer_problems = layers::check(root)?;
-    for problem in &layer_problems {
+    let layout_problems = test_layout::check(root)?;
+    for problem in layer_problems.iter().chain(&layout_problems) {
         eprintln!("error: {problem}");
     }
     findings.extend(scan.findings);
@@ -386,7 +390,8 @@ fn gate(root: &Path) -> Result<Verdict> {
         && scan.problems.is_empty()
         && ratchet_problems.is_empty()
         && test_clock_problems.is_empty()
-        && layer_problems.is_empty();
+        && layer_problems.is_empty()
+        && layout_problems.is_empty();
     if passed {
         println!(
             "lint: 0 new production violations; {ratcheted_count} ratcheted findings; {suppressions}; test wall-clock calls within {}",
@@ -394,11 +399,12 @@ fn gate(root: &Path) -> Result<Verdict> {
         );
     } else {
         eprintln!(
-            "lint failed: {} production violations, {} suppression problems, {} test wall-clock problems, {} module layer table problems; {suppressions}",
+            "lint failed: {} production violations, {} suppression problems, {} test wall-clock problems, {} module layer table problems, {} test layout problems; {suppressions}",
             violations.len() + usize::from(missing_helper.is_some()) + ratchet_problems.len(),
             scan.problems.len(),
             test_clock_problems.len(),
-            layer_problems.len()
+            layer_problems.len(),
+            layout_problems.len()
         );
         eprintln!(
             "Fix each finding, or justify it with `#[expect(<lint>, reason = \"...\")]` or `{SUPPRESSION_SYNTAX}`."
@@ -562,48 +568,92 @@ fn normalize(path: &str) -> String {
 
 /// Whether a repository-relative path is server production code.
 pub fn production_file(path: &str) -> bool {
-    let mut parts: Vec<&str> = path.split('/').collect();
-    let name = parts.pop().unwrap_or(path);
-    // Children of a `tests` or `*_tests` module directory belong to that test module.
-    let test_directory = parts
-        .iter()
-        .any(|part| *part == "tests" || part.ends_with("_tests"));
+    let (directory, name) = path.rsplit_once('/').unwrap_or(("", path));
+    // Children of a `tests` module directory belong to that test module. A test-only module
+    // declared under another name, such as `src/grpc/v2/update_copy/request_refusals.rs`,
+    // counts as production code.
     path.starts_with("src/")
         && path.ends_with(".rs")
         && !path.starts_with("src/grpc/generated/")
         && !path.starts_with("src/grpc/codegen/")
-        && !test_directory
-        && !name.ends_with("_tests.rs")
+        && !in_test_directory(directory)
         && name != "tests.rs"
         && name != "test_support.rs"
 }
 
-/// Every `.rs` file under the given repository directories, as sorted
-/// (repository-relative `/`-separated path, filesystem path) pairs.
-fn rust_files(root: &Path, directories: &[&str]) -> Result<Vec<(String, PathBuf)>> {
-    let mut files = Vec::new();
+/// Whether a repository-relative `/`-separated directory lies inside a `tests` module directory.
+fn in_test_directory(directory: &str) -> bool {
+    directory.split('/').any(|part| part == "tests")
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EntryKind {
+    File,
+    Directory,
+}
+
+/// A file or directory under the scanned repository directories.
+struct SourceEntry {
+    /// Repository-relative and `/`-separated.
+    relative: String,
+    path: PathBuf,
+    kind: EntryKind,
+}
+
+/// Shows a directory with a trailing `/`.
+impl fmt::Display for SourceEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.kind {
+            EntryKind::File => f.write_str(&self.relative),
+            EntryKind::Directory => write!(f, "{}/", self.relative),
+        }
+    }
+}
+
+/// Every file and directory under the given repository directories, sorted by relative path.
+fn source_entries(root: &Path, directories: &[&str]) -> Result<Vec<SourceEntry>> {
+    let mut entries = Vec::new();
     let mut pending: Vec<PathBuf> = directories.iter().map(|dir| root.join(dir)).collect();
     while let Some(directory) = pending.pop() {
         for entry in
             fs::read_dir(&directory).map_err(|e| format!("{}: {e}", directory.display()))?
         {
             let path = entry.map_err(|e| e.to_string())?.path();
-            if path.is_dir() {
-                pending.push(path);
-            } else if let Ok(relative) = path.strip_prefix(root) {
-                let relative = relative
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                if relative.ends_with(".rs") {
-                    files.push((relative, path));
-                }
+            let Ok(relative) = path.strip_prefix(root) else {
+                continue;
+            };
+            let relative = relative
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            let kind = if path.is_dir() {
+                EntryKind::Directory
+            } else {
+                EntryKind::File
+            };
+            if kind == EntryKind::Directory {
+                pending.push(path.clone());
             }
+            entries.push(SourceEntry {
+                relative,
+                path,
+                kind,
+            });
         }
     }
-    files.sort();
-    Ok(files)
+    entries.sort_by(|a, b| a.relative.cmp(&b.relative));
+    Ok(entries)
+}
+
+/// Every `.rs` file under the given repository directories, as sorted
+/// (repository-relative `/`-separated path, filesystem path) pairs.
+fn rust_files(root: &Path, directories: &[&str]) -> Result<Vec<(String, PathBuf)>> {
+    Ok(source_entries(root, directories)?
+        .into_iter()
+        .filter(|entry| entry.kind == EntryKind::File && entry.relative.ends_with(".rs"))
+        .map(|entry| (entry.relative, entry.path))
+        .collect())
 }
 
 fn scan_tree(root: &Path) -> Result<Scan> {
@@ -2037,9 +2087,9 @@ struct ParseError(String);
         for path in [
             "src/grpc/generated/google.storage.v2.rs",
             "src/grpc/codegen/src/main.rs",
-            "src/storage/catalog_tests.rs",
+            "src/storage/tests/catalog.rs",
             "src/json/tests.rs",
-            "src/storage/resumable_http_tests/upload_replay.rs",
+            "src/storage/tests/resumable_http/upload_replay.rs",
             "src/storage/catalog/change_journal/tests/observation.rs",
             "src/test_support.rs",
             "tests/common/mod.rs",
@@ -2070,7 +2120,7 @@ struct ParseError(String);
             message("clippy::panic", "src/grpc/generated/x.rs", 1),
             message("clippy::panic", "src/grpc/v1/../generated/x.rs", 1),
             message("clippy::panic", "src/grpc/./v2/../mod.rs", 2),
-            message("clippy::too_many_lines", "src/storage/catalog_tests.rs", 1),
+            message("clippy::too_many_lines", "src/storage/tests/catalog.rs", 1),
             message("clippy::unwrap_used", "/registry/src/lib.rs", 1),
             r#"{"reason":"build-finished","success":true}"#.to_owned(),
             "not json".to_owned(),
@@ -2506,6 +2556,7 @@ let s = \"// xtask-lint: allow(text::nope)\";
             .into_iter()
             .chain(RATCHETED_CLIPPY_LINTS)
             .chain(TEXT_RULES)
+            .chain([test_layout::RULE])
             .chain(DOCUMENTED_WORKSPACE_LINTS)
             .collect();
         for rule in &rules {
