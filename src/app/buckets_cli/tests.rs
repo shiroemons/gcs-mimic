@@ -13,7 +13,7 @@ fn fix(values: &[&str]) -> (String, String) {
 }
 
 fn expected(name: &str, settings: impl IntoIterator<Item = Setting>) -> Bucket {
-    let mut bucket = Bucket::new(name).unwrap();
+    let mut bucket = Bucket::try_from(name).unwrap();
     for setting in settings {
         bucket.apply(setting).unwrap();
     }

@@ -507,7 +507,9 @@ fn api_base_url(value: &str) -> Result<String, SettingFix> {
 }
 
 fn public_base_url(value: &str) -> Result<PublicOrigin, SettingFix> {
-    PublicOrigin::parse(value).map_err(|error| format!("public_base_url: {error}").into())
+    value
+        .parse::<PublicOrigin>()
+        .map_err(|error| format!("public_base_url: {error}").into())
 }
 
 /// The comma-separated base domains; unlike `public_base_url`, the setting may not repeat one.

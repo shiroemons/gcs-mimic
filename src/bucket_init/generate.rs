@@ -417,10 +417,12 @@ struct Binding {
     members: Vec<String>,
 }
 
-impl Bucket {
+impl TryFrom<&str> for Bucket {
+    type Error = GenerateError;
+
     /// A name-only entry. The name is checked here so that a prompt can ask again at once; the
     /// startup parser checks it again with the whole document.
-    pub(crate) fn new(name: &str) -> Result<Self, GenerateError> {
+    fn try_from(name: &str) -> Result<Self, Self::Error> {
         crate::bucket::name::validate(name).map_err(|_| GenerateError::InvalidName)?;
         Ok(Self {
             name: name.to_owned(),
@@ -437,15 +439,18 @@ impl Bucket {
             public_read: false,
         })
     }
+}
 
+impl Bucket {
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
     /// The same answers for a bucket named `name`, so that several buckets can share them.
     pub(crate) fn with_name(&self, name: &str) -> Result<Self, GenerateError> {
+        crate::bucket::name::validate(name).map_err(|_| GenerateError::InvalidName)?;
         Ok(Self {
-            name: Self::new(name)?.name,
+            name: name.to_owned(),
             ..self.clone()
         })
     }

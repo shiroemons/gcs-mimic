@@ -76,7 +76,7 @@ fn seconds(picks: &[SecondsPick]) -> Vec<u64> {
 /// the last question and lose the answers.
 #[test]
 fn every_offered_value_passes_the_startup_parser() {
-    let mut rule = Bucket::new("every-offer").unwrap();
+    let mut rule = Bucket::try_from("every-offer").unwrap();
     for method in METHODS.map(|method| method.parse::<CorsMethod>().unwrap()) {
         rule.apply(Setting::CorsMethod(method)).unwrap();
     }
@@ -101,7 +101,7 @@ fn every_offered_value_passes_the_startup_parser() {
     }
     let mut buckets = vec![rule];
     for (index, seconds) in seconds(&MAX_AGES).into_iter().enumerate() {
-        let mut bucket = Bucket::new(&format!("max-age-{index}")).unwrap();
+        let mut bucket = Bucket::try_from(format!("max-age-{index}").as_str()).unwrap();
         for setting in [
             Setting::CorsOrigin("http://localhost:3000".parse().unwrap()),
             Setting::CorsMethod("GET".parse().unwrap()),
@@ -112,7 +112,7 @@ fn every_offered_value_passes_the_startup_parser() {
         buckets.push(bucket);
     }
     for (index, seconds) in seconds(&SOFT_DELETE_RETENTIONS).into_iter().enumerate() {
-        let mut bucket = Bucket::new(&format!("soft-delete-{index}")).unwrap();
+        let mut bucket = Bucket::try_from(format!("soft-delete-{index}").as_str()).unwrap();
         bucket
             .apply(Setting::SoftDeleteRetentionSeconds(seconds))
             .unwrap();
@@ -171,7 +171,7 @@ fn browser_goals_give_rules_browsers_can_use() {
     ] {
         let needs = Needs::from(access);
         assert_eq!(needs.methods, methods, "{access:?}");
-        let mut bucket = Bucket::new("app-uploads").unwrap();
+        let mut bucket = Bucket::try_from("app-uploads").unwrap();
         let settings = std::iter::once(Setting::CorsOrigin(
             "http://localhost:3000".parse().unwrap(),
         ))
@@ -240,7 +240,7 @@ fn esc_goes_back_and_other_errors_still_end_the_questions() {
 
 fn asked(name: &str, origins: &[&str]) -> Asked {
     Asked {
-        bucket: Bucket::new(name).unwrap(),
+        bucket: Bucket::try_from(name).unwrap(),
         readers: Readers::Public,
         goals: Vec::new(),
         details: Vec::new(),
