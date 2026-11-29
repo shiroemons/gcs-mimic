@@ -309,16 +309,46 @@ with the tests of that time; the Done notes name the tests that replaced them.
     `json::integer::admitted` words the refusal for every JSON route, and
     `UploadType` reads `uploadType` once for the policy and the upload name.
     Bucket metageneration conditions and gRPC compare as before.
-- **Resumable sessions.** Still to do:
+- **Resumable sessions.** Done:
   - A status or cancellation request for a session that another adapter
-    completed fails with a typed error that clients do not retry, on JSON and
-    on gRPC.
-  - Every gRPC session call names an unknown or expired upload ID with
-    `NOT_FOUND`.
-  - A PUT to an invalidated XML session repeats the refusal that invalidated
-    it. A cancelled session keeps answering 204.
-  - An XML session URI that completes a session opened by a JSON initiation
-    answers from the stored resource, without the JSON response options.
+    completed fails with the typed `ResumableError::CompletedElsewhere`: 400
+    on the JSON and XML session URIs and `FAILED_PRECONDITION` on gRPC, which
+    clients do not retry
+    (`completed_resumable_sessions_refuse_status_requests_from_another_api`,
+    `a_json_completion_is_refused_as_completed_elsewhere`,
+    `only_a_grpc_completion_is_refused_as_a_json_resource`). A completed row
+    without a stored response fails as catalog corruption before it reaches
+    an adapter (`a_completed_session_without_a_stored_response_is_corrupt`),
+    so `StoredCompletion::Missing` and `BackendFailure::MissingCompletion`
+    are gone. gRPC CancelResumableWrite and the XML DELETE, which read no
+    completion, answer as before.
+  - Every gRPC session call answers an unreadable, unknown, foreign-bucket or
+    expired upload ID with `NOT_FOUND` through `object_io::unknown_upload`,
+    departing from the recorded `INTERNAL`
+    (`grpc_io_upload_ids_are_looked_up_after_the_permission_check`,
+    `grpc_io_resumable_sessions_expire_seven_days_after_start`,
+    `grpc_resumable_write_message_errors`, Go `TestGRPCCancelResumableWrite`).
+  - A PUT to an XML session that a refused final request ended repeats the
+    refusal, a 304 included, kept in `terminal_error` as `{"refused": ...}` in
+    the transaction that ends the session, with no schema change. The XML
+    adapter reads it back through `RecordedRefusal`, and one that does not
+    decode is corrupt stored data. A refusal too long for the options column
+    ends the session as aborted, a session ended without a kept refusal
+    answers 410, and a cancelled session keeps answering 204. The catalog
+    compares the object that an XML session URI names before the session's
+    state, so another object's URI answers 404 for an ended session too
+    (`a_put_to_an_ended_xml_session_repeats_the_refusal_that_ended_it`,
+    `a_not_modified_final_request_is_repeated_as_not_modified`,
+    `an_ended_session_is_unknown_at_the_uri_of_another_object`,
+    `a_put_to_a_session_ended_without_a_kept_refusal_answers_gone`,
+    `xml_session_refusal_survives_crash_and_power_loss`,
+    `xml_session_refusal_commit_failure_preserves_the_acknowledged_prefix`,
+    `a_refusal_too_long_for_the_options_column_ends_the_session_as_aborted`,
+    `unknown_and_invalidated_sessions_keep_their_wire_responses`).
+  - The XML session URI answers from the stored resource without the JSON
+    response options, which the JSON session URI keeps applying
+    (`the_xml_session_uri_answers_without_the_json_response_options`,
+    `csek_json_session_completed_at_its_xml_uri_names_the_key`).
 - **Found by the error goldens.** XML conditional reads and gRPC deletion of
   a nonempty bucket already answer correctly, so they stay as they are.
 
@@ -1232,12 +1262,12 @@ try_from = "i64")]`.
   replaces the separate `completion` field.
   - The stored text distinguishes JSON objects from arrays of protobuf bytes.
     These decode to `Json(Map)` and `Proto(Vec<u8>)`, respectively.
-    `Unrecognized(Value)` preserves other valid JSON and `Missing` keeps the
-    previous error for a complete row that violates the schema's non-null
-    payload constraint. Malformed JSON remains a catalog corruption error.
-  - Each adapter preserves its cross-adapter reply pending the owner's
-    decision in [Behavior decisions](#behavior-decisions), which can also
-    revisit the compatibility variants.
+    `Unrecognized(Value)` preserves other valid JSON. Malformed JSON, and a
+    complete row without the payload that the schema requires, are catalog
+    corruption errors.
+  - Each adapter refuses a session that another adapter completed through
+    `CompletedThrough`, as the owner decided under
+    [Behavior decisions](#behavior-decisions).
 
 #### Bucket and object key verification
 

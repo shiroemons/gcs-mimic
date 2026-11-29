@@ -276,13 +276,15 @@ from initiation; terminal sessions return **404** at or after that deadline;
 an unknown token returns 404. The XML session URI answers a cancelled session
 with **204**. A final request it refuses (final metadata or checksum headers,
 or a completion that cannot be published) ends the session with that refusal,
-and every later PUT, status requests included, repeats the same status, code and
-message, also after a restart; a DELETE of that session answers 204 and keeps
-the refusal. These PUTs answered 204 before, which a client can take for a
-completed upload (owner decision of 2026-11-29). A session that ended without a
-kept refusal, through the JSON session URI or an earlier release, answers a PUT
-on the XML session URI with 410 `InvalidArgument` "Upload session is no longer
-active". Cancellation changes no live object. Serialize
+a 304 of a not-match precondition included, and every later PUT, status
+requests included, repeats the same status, code and message, also after a
+restart; a DELETE of that session answers 204 and keeps the refusal. These PUTs
+answered 204 before, which a client can take for a completed upload (owner
+decision of 2026-11-29). A session that ended without a kept refusal, through
+the JSON session URI or an earlier release, answers a PUT on the XML session
+URI with 410 `InvalidArgument` "Upload session is no longer active". The XML
+session URI of another object than the session's answers 404 `NoSuchUpload`
+whatever state the session is in. Cancellation changes no live object. Serialize
 cancel/finalize races: exactly one terminal transition wins, and cancel cannot
 delete a completed object. A DELETE of a completed JSON session returns
 **200** with the stored completion resource, as a status request does, and
