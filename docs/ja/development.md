@@ -156,9 +156,11 @@ Windowsのテストは一時ディレクトリに`RUNNER_TEMP`を使います。
 さらにデバッグとクロスチェックのビルド出力を削除します。CargoはCIを検出すると、既定でインクリメンタル
 コンパイルを無効にします。
 
-Markdownファイルと`docs/`だけを変えた場合は、Foundation checksを実行せず、Documentation checksワークフローを実行します。
-このワークフローは`scripts/check.sh`と同じ`scripts/check-docs.sh`を使い、機能台帳と生成した機能表、
-リリースノートのリンク、Docker Hubの説明文を検査します。コミット済みのドキュメントを読む検査を追加するときは、
+Markdownファイル、`docs/`、機能台帳（`compatibility/features.json`）だけを変えた場合は、Foundation checksを実行せず、Documentation checksワークフローを実行します。
+このワークフローは`scripts/check.sh`と同じ`scripts/check-docs.sh`を使い、機能台帳、台帳のテストIDがコードにあること、生成した機能表、
+リリースノートのリンク、Docker Hubの説明文を検査します。機能台帳はサーバーが読まないため、ドキュメントとして扱います。
+`compatibility/`のほかのファイルは、サーバーに組み込むupstreamのJSONなどコードが読むため、Foundation checksを実行します。
+コミット済みのドキュメントを読む検査を追加するときは、
 両方のワークフローで実行されるよう、このスクリプトに加えます。ほかのファイルも変えた場合は通常どおりFoundation checksを実行し、
 リリースのワークフローは常にすべての検査を実行します。ドキュメントだけのコミットでFoundation checksを実行したいときは、手動実行を使います。
 

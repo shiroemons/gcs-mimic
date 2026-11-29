@@ -196,13 +196,17 @@ removes incremental crate directories no build touched for
 and cross-check outputs. Cargo turns incremental compilation off by default
 when it detects CI.
 
-Changes that touch only Markdown files or `docs/` skip Foundation checks and
-run the Documentation checks workflow instead. It runs `scripts/check-docs.sh`,
-the same documentation checks that `scripts/check.sh` runs: the feature ledger
-and generated matrices, release-note links and the Docker Hub overview. Add any
-new check that reads committed documentation to that script so both workflows
-run it. A change that also touches other files runs Foundation checks as usual,
-and release workflows always run the full checks. Use manual dispatch to run
+Changes that touch only Markdown files, `docs/` or the feature ledger
+(`compatibility/features.json`) skip Foundation checks and run the
+Documentation checks workflow instead. It runs `scripts/check-docs.sh`, the
+same documentation checks that `scripts/check.sh` runs: the feature ledger,
+its test IDs against the code and the generated matrices, release-note links
+and the Docker Hub overview. The ledger counts as documentation because the
+server never reads it; the rest of `compatibility/` runs Foundation checks,
+since code reads it, such as the upstream JSON the server embeds. Add any new
+check that reads committed documentation to that script so both workflows run
+it. A change that also touches other files runs Foundation checks as usual, and
+release workflows always run the full checks. Use manual dispatch to run
 Foundation checks for a documentation-only commit.
 
 Markdown paragraphs are not hard-wrapped: write one paragraph or list item per line, which is why the root `.markdownlint-cli2.jsonc` disables MD013 (line length).
