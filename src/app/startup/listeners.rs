@@ -1,11 +1,12 @@
 //! Binding of the sockets a server accepts on, with the diagnostics a failed bind reports.
 
+#[cfg(unix)]
+use crate::server;
 use crate::{
     bucket_init::InitOutcome,
     config::{Config, GrpcScheme},
-    diagnostics::{DiagnosticSource, Diagnostics, Event},
+    diagnostics::{DiagnosticSource, Diagnostics},
     seed::SeedOutcome,
-    server,
 };
 use std::{io, net::SocketAddr};
 
@@ -205,6 +206,7 @@ pub(super) async fn bind_after_time_wait(
     address: SocketAddr,
     original: io::Error,
 ) -> io::Result<()> {
+    use crate::diagnostics::Event;
     use std::time::Duration;
 
     if original.kind() != io::ErrorKind::AddrInUse {
