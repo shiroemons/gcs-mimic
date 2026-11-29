@@ -754,12 +754,15 @@ fn filesystem_import_preflight_blocks_custom_times_that_publication_refuses() {
         let summary = import::inspect(options.clone(), &mut output, Vec::new()).unwrap();
         assert!(summary.complete && !summary.eligible, "{custom_time}");
         assert_eq!(summary.blocking_findings, 1, "{custom_time}");
+        // A host that cannot read extended attributes, such as Windows, also reports findings
+        // that do not block, so only the blocking ones are compared.
         let findings: Vec<Value> = std::str::from_utf8(&output)
             .unwrap()
             .lines()
             .map(|line| serde_json::from_str::<Value>(line).unwrap())
             .filter_map(|page| page["page"]["findings"].as_array().cloned())
             .flatten()
+            .filter(|finding| finding["blocking"] == true)
             .collect();
         assert_eq!(findings.len(), 1, "{custom_time}: {findings:?}");
         assert_eq!(findings[0]["diagnostic"]["key"], "bucket-one/a:CustomTime");
