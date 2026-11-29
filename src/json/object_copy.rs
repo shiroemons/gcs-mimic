@@ -10,7 +10,7 @@ use super::{
 use crate::{
     acl::PredefinedObjectAcl,
     bucket::name::BucketKey,
-    object::{ObjectConditions, generation::Generation},
+    object::{ObjectConditions, generation::Generation, precondition::PreconditionPolicy},
     percent::{Decoding, RequestUri, decode},
     profile::CompatProfile,
 };
@@ -74,8 +74,16 @@ fn parse(
     let projection = projection(&mut query)?;
     let source_generation =
         take_source_generation(&mut query, "sourceGeneration must be positive")?;
-    let source_conditions = take_conditions(&mut query, ConditionKeys::Source)?;
-    let conditions = take_conditions(&mut query, ConditionKeys::Plain)?;
+    let source_conditions = take_conditions(
+        &mut query,
+        ConditionKeys::Source,
+        PreconditionPolicy::NonNegative,
+    )?;
+    let conditions = take_conditions(
+        &mut query,
+        ConditionKeys::Plain,
+        PreconditionPolicy::NonNegative,
+    )?;
     // Cloud Storage copied an object whose request carried an undeclared `gcsmimicUnknown=1`
     // (case obj-undeclared-query-writes), and fake-gcs-server reads only the parameters it
     // knows, so what remains in `query` is ignored.

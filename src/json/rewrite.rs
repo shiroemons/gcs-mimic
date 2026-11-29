@@ -8,7 +8,9 @@ use crate::percent::{Decoding, RequestUri, decode};
 use crate::{
     acl::PredefinedObjectAcl,
     bucket::name::BucketKey,
-    object::{ObjectConditions, ObjectTarget, generation::Generation},
+    object::{
+        ObjectConditions, ObjectTarget, generation::Generation, precondition::PreconditionPolicy,
+    },
     profile::CompatProfile,
     storage::rewrite::{RewriteNames, RewriteProgress},
 };
@@ -116,8 +118,16 @@ fn parse(
         }
     }
     let source_generation = take_source_generation(&mut remaining, "Invalid sourceGeneration")?;
-    let source_conditions = take_conditions(&mut remaining, ConditionKeys::Source)?;
-    let conditions = take_conditions(&mut remaining, ConditionKeys::Plain)?;
+    let source_conditions = take_conditions(
+        &mut remaining,
+        ConditionKeys::Source,
+        PreconditionPolicy::NonNegative,
+    )?;
+    let conditions = take_conditions(
+        &mut remaining,
+        ConditionKeys::Plain,
+        PreconditionPolicy::NonNegative,
+    )?;
     let max_bytes = take_long(&mut remaining, "maxBytesRewrittenPerCall")?;
     let max_bytes_per_call = max_bytes.map(byte_budget).transpose()?;
     // The binding spells each number in canonical decimal, so `007` binds as `7`.
@@ -269,7 +279,7 @@ mod tests {
     /// The numbers a rewrite reads keep their side: `ifSource*` guards the source.
     #[test]
     fn rewrite_numbers_are_parsed_once_into_typed_fields() {
-        let uri = "/storage/v1/b/source-bucket/o/a/rewriteTo/b/destination-bucket/o/c?sourceGeneration=5&ifSourceGenerationMatch=6&ifSourceGenerationNotMatch=7&ifSourceMetagenerationMatch=8&ifSourceMetagenerationNotMatch=-0&ifGenerationMatch=007&ifGenerationNotMatch=-3&ifMetagenerationMatch=10&ifMetagenerationNotMatch=11&maxBytesRewrittenPerCall=2097152";
+        let uri = "/storage/v1/b/source-bucket/o/a/rewriteTo/b/destination-bucket/o/c?sourceGeneration=5&ifSourceGenerationMatch=6&ifSourceGenerationNotMatch=7&ifSourceMetagenerationMatch=8&ifSourceMetagenerationNotMatch=-0&ifGenerationMatch=007&ifGenerationNotMatch=3&ifMetagenerationMatch=10&ifMetagenerationNotMatch=11&maxBytesRewrittenPerCall=2097152";
         let request = route(&Method::POST, &uri.parse().unwrap(), CompatProfile::Native)
             .unwrap()
             .unwrap();
@@ -287,7 +297,7 @@ mod tests {
             request.conditions,
             ObjectConditions {
                 if_generation_match: Some(7),
-                if_generation_not_match: Some(-3),
+                if_generation_not_match: Some(3),
                 if_metageneration_match: Some(10),
                 if_metageneration_not_match: Some(11),
             }

@@ -8,8 +8,9 @@ use crate::{
     net::{TrailingDot, normalized_host},
     object::{
         CustomTime, IdempotencyToken, ObjectConditions, ObjectRecord, ObjectTarget, TokenError,
-        generation::{Generation, Metageneration},
+        generation::Generation,
         media_headers::CUSTOM_METADATA_PREFIX,
+        precondition::{PreconditionPolicy, Revision},
     },
 };
 use http_body_util::{BodyExt, Full};
@@ -840,7 +841,12 @@ fn number<T: TryFrom<i64>>(raw: &str) -> Result<T, Error> {
     crate::decimal::Grammar::Digits
         .parse::<i64>(raw)
         .and_then(|value| T::try_from(value).ok())
-        .ok_or_else(|| Error::invalid("Invalid generation or metageneration."))
+        .ok_or_else(invalid_revision)
+}
+
+/// A revision field or precondition header that is malformed or out of range.
+fn invalid_revision() -> Error {
+    Error::invalid("Invalid generation or metageneration.")
 }
 
 /// `x-goog-` headers with defined meaning that this adapter does not implement. An object read
@@ -932,26 +938,41 @@ pub(crate) fn headers(
 /// The precondition headers of every XML object route, reads, deletes and writes alike, so a
 /// repeated or non-ASCII precondition is refused in the same words wherever it is sent.
 fn conditions(headers: &HeaderMap) -> Result<ObjectConditions, Error> {
-    let read = |key| {
-        sole(headers, key).text().map_err(|error| match error {
-            TextError::Repeated(_) => Error::new(
-                XmlCode::ExcessHeaderValues,
-                "Multiple precondition header values.",
-            ),
-            TextError::Invalid(_) => Error::invalid("Invalid precondition header."),
-        })
-    };
     Ok(ObjectConditions {
         // A match on generation 0 requires that no live object exists.
-        if_generation_match: read("x-goog-if-generation-match")?
-            .map(number::<i64>)
-            .transpose()?,
-        if_metageneration_match: read("x-goog-if-metageneration-match")?
-            .map(number)
-            .transpose()?
-            .map(Metageneration::get),
+        if_generation_match: condition(
+            headers,
+            "x-goog-if-generation-match",
+            Revision::Generation,
+        )?,
+        if_metageneration_match: condition(
+            headers,
+            "x-goog-if-metageneration-match",
+            Revision::Metageneration,
+        )?,
         ..Default::default()
     })
+}
+
+/// One precondition header: a decimal value in the range the reference documents, "Zero or any
+/// positive number" for a generation and "Any positive number" for a metageneration.
+fn condition(headers: &HeaderMap, key: &str, revision: Revision) -> Result<Option<i64>, Error> {
+    let raw = sole(headers, key).text().map_err(|error| match error {
+        TextError::Repeated(_) => Error::new(
+            XmlCode::ExcessHeaderValues,
+            "Multiple precondition header values.",
+        ),
+        TextError::Invalid(_) => Error::invalid("Invalid precondition header."),
+    })?;
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    let value = number::<i64>(raw)?;
+    if PreconditionPolicy::PositiveMetageneration.admits(revision, value) {
+        Ok(Some(value))
+    } else {
+        Err(invalid_revision())
+    }
 }
 
 /// Whether a signed SHA-256 declaration exists and differs from `body`'s digest. Each caller

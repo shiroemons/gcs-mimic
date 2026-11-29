@@ -1,7 +1,7 @@
 use super::{
     ApiError, FieldSelection, Projection, ResponseCache, Schema, WriteMode,
     buckets::{PredefinedAclTarget, encode_segment},
-    integer::take_long,
+    integer::{take_long, take_precondition},
     query::{BUCKET_PATH, BucketCheck, MAX_OBJECT_SEGMENT_BYTES, boolean, path_bucket, projection},
 };
 use crate::etag::object_etag;
@@ -11,7 +11,11 @@ use crate::{
     auth,
     bucket::name::BucketKey,
     csek::CustomerKey,
-    object::{ObjectConditions, ObjectRecord, ObjectTarget, retention::UnlockedOverride},
+    object::{
+        ObjectConditions, ObjectRecord, ObjectTarget,
+        precondition::{PreconditionPolicy, Revision},
+        retention::UnlockedOverride,
+    },
     profile::CompatProfile,
     service::{media::UnsatisfiableRange, object_headers::EtagConditions},
 };
@@ -481,12 +485,22 @@ fn parse_object_query(
             .at_parameter("alt"));
         }
     };
-    let conditions =
-        take_conditions(&mut query, ConditionKeys::Plain).map_err(|error| match object {
+    let policy = match object {
+        // An unknown type is refused after the preconditions, by `UploadName::take`.
+        QueryObject::Upload => UploadType::named(query.get("uploadType").map(String::as_str))
+            .map_or(
+                PreconditionPolicy::NonNegative,
+                UploadType::precondition_policy,
+            ),
+        QueryObject::Named(_) => PreconditionPolicy::NonNegative,
+    };
+    let conditions = take_conditions(&mut query, ConditionKeys::Plain, policy).map_err(
+        |error| match object {
             // The upload front end labelled its query problems `text/html`.
             QueryObject::Upload => error.html_typed(),
             QueryObject::Named(_) => error,
-        })?;
+        },
+    )?;
     match object {
         QueryObject::Upload => {
             let upload = UploadQuery {
@@ -619,16 +633,50 @@ fn parse_upload_query(
             params,
             content_encoding,
         }),
-        UploadName::Resumable(name) => {
-            validate_session_preconditions(&conditions)?;
-            ObjectRequest::Resumable(UploadRequest {
-                bucket,
-                name,
-                params,
-                content_encoding,
-            })
-        }
+        UploadName::Resumable(name) => ObjectRequest::Resumable(UploadRequest {
+            bucket,
+            name,
+            params,
+            content_encoding,
+        }),
     })
+}
+
+/// The `uploadType` of an upload request.
+#[derive(Clone, Copy)]
+enum UploadType {
+    Media,
+    Multipart,
+    Resumable,
+}
+
+impl std::str::FromStr for UploadType {
+    type Err = ApiError;
+
+    fn from_str(text: &str) -> Result<Self, ApiError> {
+        match text {
+            "media" => Ok(Self::Media),
+            "multipart" => Ok(Self::Multipart),
+            "resumable" => Ok(Self::Resumable),
+            _ => Err(unsupported_upload_type()),
+        }
+    }
+}
+
+impl UploadType {
+    /// The type an upload names. An upload that names no type was stored as a media upload
+    /// (recorded 200).
+    fn named(kind: Option<&str>) -> Result<Self, ApiError> {
+        kind.map_or(Ok(Self::Media), str::parse)
+    }
+
+    /// A resumable session opens under no metageneration that no object has.
+    const fn precondition_policy(self) -> PreconditionPolicy {
+        match self {
+            Self::Resumable => PreconditionPolicy::PositiveMetageneration,
+            Self::Media | Self::Multipart => PreconditionPolicy::NonNegative,
+        }
+    }
 }
 
 /// The name an upload gives, by its `uploadType`. Only a media upload must name its object in
@@ -644,15 +692,13 @@ impl UploadName {
     /// name, then a media upload without one.
     fn take(query: &mut BTreeMap<String, String>) -> Result<Self, ApiError> {
         let named: fn(Option<String>) -> Result<Self, ApiError> =
-            match query.remove("uploadType").as_deref() {
-                // An upload that names no type was stored as a media upload (recorded 200).
-                None | Some("media") => |name| {
+            match UploadType::named(query.remove("uploadType").as_deref())? {
+                UploadType::Media => |name| {
                     name.map(Self::Media)
                         .ok_or_else(ApiError::missing_object_name)
                 },
-                Some("multipart") => |name| Ok(Self::Multipart(name)),
-                Some("resumable") => |name| Ok(Self::Resumable(name)),
-                Some(_) => return Err(unsupported_upload_type()),
+                UploadType::Multipart => |name| Ok(Self::Multipart(name)),
+                UploadType::Resumable => |name| Ok(Self::Resumable(name)),
             };
         let name = query.remove("name");
         if let Some(name) = &name {
@@ -660,21 +706,6 @@ impl UploadName {
         }
         named(name)
     }
-}
-
-/// A resumable session cannot start under a generation below zero or a metageneration below
-/// one, which no object can have.
-fn validate_session_preconditions(conditions: &ObjectConditions) -> Result<(), ApiError> {
-    if conditions.if_generation_match.is_some_and(|n| n < 0)
-        || conditions.if_generation_not_match.is_some_and(|n| n < 0)
-        || conditions.if_metageneration_match.is_some_and(|n| n <= 0)
-        || conditions
-            .if_metageneration_not_match
-            .is_some_and(|n| n <= 0)
-    {
-        return Err(ApiError::invalid_parameter("Invalid upload precondition"));
-    }
-    Ok(())
 }
 
 /// The object a non-upload request names, with the options already parsed from its query.
@@ -773,10 +804,12 @@ impl ConditionKeys {
     }
 }
 
-/// Removes and parses the four preconditions, in the order the names are listed.
+/// Removes and parses the four preconditions, in the order the names are listed, so an error
+/// names the first invalid one. Each must be a value `policy` admits.
 pub(super) fn take_conditions(
     query: &mut BTreeMap<String, String>,
     keys: ConditionKeys,
+    policy: PreconditionPolicy,
 ) -> Result<ObjectConditions, ApiError> {
     let [
         generation_match,
@@ -784,11 +817,12 @@ pub(super) fn take_conditions(
         metageneration_match,
         metageneration_not_match,
     ] = keys.names();
+    let mut take = |key, revision| take_precondition(query, key, revision, policy);
     Ok(ObjectConditions {
-        if_generation_match: take_long(query, generation_match)?,
-        if_generation_not_match: take_long(query, generation_not_match)?,
-        if_metageneration_match: take_long(query, metageneration_match)?,
-        if_metageneration_not_match: take_long(query, metageneration_not_match)?,
+        if_generation_match: take(generation_match, Revision::Generation)?,
+        if_generation_not_match: take(generation_not_match, Revision::Generation)?,
+        if_metageneration_match: take(metageneration_match, Revision::Metageneration)?,
+        if_metageneration_not_match: take(metageneration_not_match, Revision::Metageneration)?,
     })
 }
 

@@ -17,6 +17,7 @@ pub(crate) mod media_headers;
 pub(crate) mod name;
 pub(crate) mod owner;
 mod patch;
+pub(crate) mod precondition;
 pub(crate) mod retention;
 pub(crate) mod unix_nanos;
 pub(crate) mod upload_headers;

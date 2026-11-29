@@ -2,7 +2,10 @@
 
 use super::ApiError;
 use crate::decimal::Grammar;
-use crate::object::generation::Generation;
+use crate::object::{
+    generation::Generation,
+    precondition::{PreconditionPolicy, Revision},
+};
 use std::collections::BTreeMap;
 
 /// A signed 64-bit object parameter, refused with Cloud Storage's `Invalid long value` wording.
@@ -18,6 +21,34 @@ pub(super) fn take_long(
                 .ok_or_else(|| ApiError::invalid_long(&value).at_parameter(key))
         })
         .transpose()
+}
+
+/// An object precondition on `revision` named `key`: a signed 64-bit value, as [`take_long`]
+/// reads it, that `policy` admits.
+pub(super) fn take_precondition(
+    query: &mut BTreeMap<String, String>,
+    key: &str,
+    revision: Revision,
+    policy: PreconditionPolicy,
+) -> Result<Option<i64>, ApiError> {
+    take_long(query, key)?
+        .map(|value| admitted(key, revision, policy, value))
+        .transpose()
+}
+
+/// The parsed `value` of the precondition `key` on `revision`, if `policy` admits it; every
+/// object route words the refusal alike, whatever wording it gives a malformed value.
+pub(super) fn admitted(
+    key: &str,
+    revision: Revision,
+    policy: PreconditionPolicy,
+    value: i64,
+) -> Result<i64, ApiError> {
+    if policy.admits(revision, value) {
+        Ok(value)
+    } else {
+        Err(ApiError::invalid_precondition(key))
+    }
 }
 
 /// A copy or rewrite source selector, which must name a concrete generation when present.

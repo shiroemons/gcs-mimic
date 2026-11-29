@@ -1,8 +1,13 @@
 use crate::{
     bucket::{StorageClass, name::BucketKey},
     decimal::Grammar,
-    json::{ApiError, WriteMode, object_metadata_from_map, validate_object_name},
-    object::{ComposeSource, ObjectMetadataUpdate},
+    json::{
+        ApiError, WriteMode, integer::admitted, object_metadata_from_map, validate_object_name,
+    },
+    object::{
+        ComposeSource, ObjectMetadataUpdate,
+        precondition::{PreconditionPolicy, Revision},
+    },
 };
 use serde_json::{Map, Value};
 
@@ -59,19 +64,22 @@ fn parse(
         None | Some("json") => {}
         Some(_) => return Err(ApiError::invalid_parameter("Compose requires alt=json")),
     }
-    let mut condition = |key: &str| {
+    // Compose refuses a malformed value in the same words as one the policy does not admit,
+    // where the other routes name a malformed value as an invalid long.
+    let mut condition = |key: &str, revision| {
         query
             .remove(key)
             .map(|value| {
-                Grammar::Digits
+                let value = Grammar::SignedNoPlus
                     .parse::<i64>(&value)
-                    .ok_or_else(|| ApiError::invalid_parameter(format!("Invalid {key}")))
+                    .ok_or_else(|| ApiError::invalid_precondition(key))?;
+                admitted(key, revision, PreconditionPolicy::NonNegative, value)
             })
             .transpose()
     };
     let conditions = crate::object::ObjectConditions {
-        if_generation_match: condition("ifGenerationMatch")?,
-        if_metageneration_match: condition("ifMetagenerationMatch")?,
+        if_generation_match: condition("ifGenerationMatch", Revision::Generation)?,
+        if_metageneration_match: condition("ifMetagenerationMatch", Revision::Metageneration)?,
         ..Default::default()
     };
     // `projection` is a defined parameter this route does not implement.

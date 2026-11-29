@@ -5606,6 +5606,36 @@ pragma: no-cache
 body: 160 bytes
 {"error":{"code":400,"message":"Invalid long value: 'abc'.","errors":[{"message":"Invalid long value: 'abc'.","domain":"global","reason":"invalidParameter"}]}}
 
+== ApiError::invalid_precondition()
+-- response
+400 Bad Request
+content-type: application/json; charset=UTF-8
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+pragma: no-cache
+body: 232 bytes, no final newline
+{
+  "error": {
+    "code": 400,
+    "message": "Invalid ifGenerationMatch",
+    "errors": [
+      {
+        "message": "Invalid ifGenerationMatch",
+        "domain": "global",
+        "reason": "invalidParameter"
+      }
+    ]
+  }
+}
+-- media download: same as response
+-- anonymous caller: same as response
+-- fake-gcs-server bucket route
+400 Bad Request
+content-type: application/json
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+pragma: no-cache
+body: 158 bytes
+{"error":{"code":400,"message":"Invalid ifGenerationMatch","errors":[{"message":"Invalid ifGenerationMatch","domain":"global","reason":"invalidParameter"}]}}
+
 == ApiError::invalid_unsigned()
 -- response
 400 Bad Request

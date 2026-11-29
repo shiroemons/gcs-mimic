@@ -157,6 +157,20 @@ impl Reply {
         let error = self.json_fields_error(412);
         assert_eq!(error["error"]["errors"][0]["reason"], "conditionNotMet");
     }
+
+    /// A precondition refused before any object is compared, in the words objects.compose
+    /// used. The upload front end labels the JSON envelope `text/html`.
+    fn refused_precondition(&self, key: &str, content_type: &str, context: &str) {
+        self.expect_with(400, context);
+        assert_eq!(self.headers["content-type"], content_type, "{context}");
+        let value: Value = serde_json::from_slice(&self.body).unwrap();
+        let message = format!("Invalid {key}");
+        assert_eq!(value["error"]["message"], message.as_str(), "{context}");
+        assert_eq!(
+            value["error"]["errors"][0]["reason"], "invalidParameter",
+            "{context}"
+        );
+    }
 }
 
 fn object_condition_matrix(condition: &str, field: &str, not_match: bool) {
@@ -378,6 +392,97 @@ fn basic_contract_generation_match_zero_rejects_live_reads_and_metadata_mutation
             .mutate_object(method, "existing", "ifGenerationMatch=0")
             .condition_failed();
         assert_eq!(server.snapshot("existing"), before, "{method}");
+    }
+    server.stop();
+}
+
+/// As the owner decided on 2026-11-29, every JSON object route refuses a negative precondition
+/// with 400 in the words objects.compose used, where it used to compare the value and answer
+/// 412, and nothing is written.
+#[test]
+fn basic_contract_negative_object_preconditions_are_refused_on_every_json_route() {
+    const PLAIN: [&str; 4] = [
+        "ifGenerationMatch",
+        "ifGenerationNotMatch",
+        "ifMetagenerationMatch",
+        "ifMetagenerationNotMatch",
+    ];
+    const SOURCE: [&str; 4] = [
+        "ifSourceGenerationMatch",
+        "ifSourceGenerationNotMatch",
+        "ifSourceMetagenerationMatch",
+        "ifSourceMetagenerationNotMatch",
+    ];
+    const JSON: &str = "application/json; charset=UTF-8";
+    const HTML: &str = "text/html; charset=UTF-8";
+    let dir = TestDir::new();
+    let mut server = Server::start(&dir, &[]);
+    server.bucket("test-bucket");
+    let before = server.seed_object("existing");
+    let object = "/storage/v1/b/test-bucket/o/existing";
+    for key in PLAIN {
+        for value in ["-1", "-9223372036854775808"] {
+            let condition = format!("{key}={value}");
+            for method in OBJECT_METHODS {
+                let content_type = if matches!(method, "media" | "multipart") {
+                    HTML
+                } else {
+                    JSON
+                };
+                server
+                    .mutate_object(method, "existing", &condition)
+                    .refused_precondition(key, content_type, &format!("{method} {condition}"));
+            }
+            for path in [
+                format!("{object}?{condition}"),
+                format!("{object}?alt=media&{condition}"),
+            ] {
+                server.get(&path).refused_precondition(key, JSON, &path);
+            }
+            let resumable = server.request(
+                "POST",
+                &format!("/upload/storage/v1/b/test-bucket/o?uploadType=resumable&name=existing&{condition}"),
+                "",
+                b"",
+            );
+            resumable.refused_precondition(key, HTML, &format!("resumable {condition}"));
+            assert!(!resumable.headers.contains_key("location"));
+            let generation = before.0["generation"].as_str().unwrap();
+            let restore = format!("{object}/restore?generation={generation}&{condition}");
+            server
+                .request("POST", &restore, "", b"")
+                .refused_precondition(key, JSON, &restore);
+            // objects.compose declares only the two match conditions.
+            if matches!(key, "ifGenerationMatch" | "ifMetagenerationMatch") {
+                let compose = format!("/storage/v1/b/test-bucket/o/composed/compose?{condition}");
+                server
+                    .request(
+                        "POST",
+                        &compose,
+                        "Content-Type: application/json\r\n",
+                        br#"{"sourceObjects":[{"name":"existing"}]}"#,
+                    )
+                    .refused_precondition(key, JSON, &compose);
+            }
+        }
+    }
+    for key in PLAIN.into_iter().chain(SOURCE) {
+        let condition = format!("{key}=-1");
+        for path in [
+            format!("{object}/copyTo/b/test-bucket/o/derived?{condition}"),
+            format!("{object}/rewriteTo/b/test-bucket/o/derived?{condition}"),
+            format!("{object}/moveTo/o/derived?{condition}"),
+        ] {
+            server
+                .request("POST", &path, "", b"")
+                .refused_precondition(key, JSON, &path);
+        }
+    }
+    assert_eq!(server.snapshot("existing"), before);
+    for name in ["derived", "composed"] {
+        server
+            .get(&format!("/storage/v1/b/test-bucket/o/{name}"))
+            .json_fields_error(404);
     }
     server.stop();
 }
