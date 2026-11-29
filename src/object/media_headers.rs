@@ -2,8 +2,13 @@
 
 use super::{ObjectRecord, content_type};
 use crate::base64::encode as base64;
-use crate::etag::object_etag;
-use hyper::{HeaderMap, header::HeaderValue};
+use hyper::{
+    HeaderMap,
+    header::{
+        CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LENGTH,
+        CONTENT_TYPE, ETAG, HeaderName, HeaderValue,
+    },
+};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{}", Self::MESSAGE)]
@@ -19,54 +24,76 @@ pub(crate) const NO_STORE_CACHE_CONTROL: &str = "no-cache, no-store, max-age=0, 
 /// Wire prefix for custom metadata on uploads and XML media responses.
 pub(crate) const CUSTOM_METADATA_PREFIX: &str = "x-goog-meta-";
 
-/// Representation headers for an untranscoded media download.
+const X_GOOG_GENERATION: HeaderName = HeaderName::from_static("x-goog-generation");
+const X_GOOG_METAGENERATION: HeaderName = HeaderName::from_static("x-goog-metageneration");
+const X_GOOG_HASH: HeaderName = HeaderName::from_static("x-goog-hash");
+const X_GOOG_STORED_CONTENT_LENGTH: HeaderName =
+    HeaderName::from_static("x-goog-stored-content-length");
+const X_GOOG_STORED_CONTENT_ENCODING: HeaderName =
+    HeaderName::from_static("x-goog-stored-content-encoding");
+
+/// Representation headers for an untranscoded media download, deriving the entity tag itself.
+#[cfg(test)]
 pub(crate) fn object_media_headers(object: &ObjectRecord) -> Result<HeaderMap, StoredHeaderError> {
-    let mut headers = HeaderMap::new();
+    object_media_headers_with_etag(object, &crate::etag::object_etag(object))
+}
+
+/// Representation headers carrying an entity tag the caller already computed, so a response
+/// that also needs the tag for a conditional read derives it once.
+pub(crate) fn object_media_headers_with_etag(
+    object: &ObjectRecord,
+    etag: &str,
+) -> Result<HeaderMap, StoredHeaderError> {
+    let mut headers = HeaderMap::with_capacity(12);
+    // The transport substitutes stored/default cache metadata only for an allUsers read grant.
+    headers.insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static(NO_STORE_CACHE_CONTROL),
+    );
+    let content_type = if object.content_type.is_empty() {
+        content_type::DEFAULT
+    } else {
+        &object.content_type
+    };
+    headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type)?);
+    headers.insert(CONTENT_LENGTH, HeaderValue::from(object.size));
+    headers.insert(
+        X_GOOG_GENERATION,
+        HeaderValue::from(object.generation.get()),
+    );
+    headers.insert(
+        X_GOOG_METAGENERATION,
+        HeaderValue::from(object.metageneration.get()),
+    );
+    headers.insert(X_GOOG_HASH, hash_header(object)?);
+    headers.insert(X_GOOG_STORED_CONTENT_LENGTH, HeaderValue::from(object.size));
+    headers.insert(
+        X_GOOG_STORED_CONTENT_ENCODING,
+        HeaderValue::from_str(object.content_encoding.as_deref().unwrap_or("identity"))?,
+    );
+    headers.insert(ETAG, HeaderValue::from_str(etag)?);
     for (key, value) in [
-        // The transport substitutes stored/default cache metadata only for an allUsers read grant.
-        ("cache-control", NO_STORE_CACHE_CONTROL.to_owned()),
-        (
-            "content-type",
-            content_type::or_default(object.content_type.clone()),
-        ),
-        ("content-length", object.size.to_string()),
-        ("x-goog-generation", object.generation.to_string()),
-        ("x-goog-metageneration", object.metageneration.to_string()),
-        (
-            "x-goog-hash",
-            if object.has_md5() {
-                format!(
-                    "crc32c={},md5={}",
-                    base64(&object.crc32c.to_be_bytes()),
-                    base64(&object.md5)
-                )
-            } else {
-                format!("crc32c={}", base64(&object.crc32c.to_be_bytes()))
-            },
-        ),
-        ("x-goog-stored-content-length", object.size.to_string()),
-        (
-            "x-goog-stored-content-encoding",
-            object
-                .content_encoding
-                .as_deref()
-                .unwrap_or("identity")
-                .to_owned(),
-        ),
-        ("etag", object_etag(object)),
-    ] {
-        headers.insert(key, HeaderValue::from_str(&value)?);
-    }
-    for (key, value) in [
-        ("content-encoding", &object.content_encoding),
-        ("content-disposition", &object.content_disposition),
-        ("content-language", &object.content_language),
+        (CONTENT_ENCODING, &object.content_encoding),
+        (CONTENT_DISPOSITION, &object.content_disposition),
+        (CONTENT_LANGUAGE, &object.content_language),
     ] {
         if let Some(value) = value {
             headers.insert(key, HeaderValue::from_str(value)?);
         }
     }
     Ok(headers)
+}
+
+fn hash_header(object: &ObjectRecord) -> Result<HeaderValue, StoredHeaderError> {
+    // "crc32c=" and "md5=" plus two padded base64 values.
+    let mut value = String::with_capacity(48);
+    value.push_str("crc32c=");
+    value.push_str(&base64(&object.crc32c.to_be_bytes()));
+    if object.has_md5() {
+        value.push_str(",md5=");
+        value.push_str(&base64(&object.md5));
+    }
+    Ok(HeaderValue::try_from(value)?)
 }
 
 #[cfg(test)]

@@ -90,7 +90,8 @@ async fn media(
         request.headers(),
         &[crate::csek::DESTINATION_PREFIX],
     )?;
-    let mut headers = crate::object::media_headers::object_media_headers(&record)?;
+    let etag = crate::etag::object_etag(&record);
+    let mut headers = crate::object::media_headers::object_media_headers_with_etag(&record, &etag)?;
     insert_provider_headers(&record, &mut headers)?;
     crate::csek::insert_response_headers(&record, &mut headers);
     if reader.publicly_readable {
@@ -111,10 +112,7 @@ async fn media(
         );
     }
     let transcode = media::object_media_transcoding(request.headers(), &record)?;
-    let etag_outcome = crate::http_conditions::etag_not_modified_first(
-        request.headers(),
-        &crate::etag::object_etag(&record),
-    );
+    let etag_outcome = crate::http_conditions::etag_not_modified_first(request.headers(), &etag);
     let conditional = match etag_outcome {
         Err(crate::http_conditions::EtagError::PreconditionFailed) => {
             return Ok(boxed(precondition_failed(&headers)));

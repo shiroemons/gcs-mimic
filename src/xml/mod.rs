@@ -1076,7 +1076,9 @@ impl Validators {
 }
 
 pub(crate) fn media_headers(record: &ObjectRecord, scope: CacheScope) -> Result<HeaderMap, Error> {
-    let mut headers = crate::object::media_headers::object_media_headers(record)?;
+    // The XML tag replaces the JSON one, so it is the only tag computed for this response.
+    let etag = object_etag(record);
+    let mut headers = crate::object::media_headers::object_media_headers_with_etag(record, &etag)?;
     insert_hashes(&mut headers, record);
     // Only the XML API advertises ranges; the JSON media response omits the field.
     headers.insert("accept-ranges", HeaderValue::from_static("bytes"));
@@ -1084,12 +1086,10 @@ pub(crate) fn media_headers(record: &ObjectRecord, scope: CacheScope) -> Result<
         CacheScope::Public => "public, max-age=3600",
         CacheScope::Private => PRIVATE_CACHE_CONTROL,
     });
-    let etag = object_etag(record);
     let date = crate::time_format::http_date(record.updated)
         .map_err(|_| Error::new(XmlCode::ServiceUnavailable, "Invalid stored timestamp."))?;
     for (key, value) in [
         ("cache-control", cache),
-        ("etag", &etag),
         ("last-modified", &date),
         ("x-goog-storage-class", record.storage_class.as_str()),
     ] {
