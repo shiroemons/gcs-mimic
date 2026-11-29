@@ -224,14 +224,42 @@ pub(crate) async fn routed_rpc_status<M: prost::Message, R: prost::Message + Def
     exchange(path, token, Some(routing), messages, send).await
 }
 
-async fn exchange<M: prost::Message, R: prost::Message + Default>(
+/// A Storage v2 call routed by `routing` whose request body panics when it is read past
+/// `messages`, so a handler task that reads more input panics there.
+pub(crate) async fn routed_rpc_status_panicking_after<
+    M: prost::Message,
+    R: prost::Message + Default,
+>(
     path: &str,
-    token: Option<&str>,
-    routing: Option<&str>,
+    routing: &str,
     messages: &[M],
     send: impl AsyncFnOnce(hyper::Request<tonic::body::Body>) -> hyper::Response<tonic::body::Body>,
 ) -> (Status, Vec<R>) {
-    use http_body_util::BodyExt;
+    let body = tonic::body::Body::new(PanicsAfter(Some(encode(messages))));
+    exchange_body(path, None, Some(routing), body, send).await
+}
+
+/// The message a [`PanicsAfter`] body panics with.
+pub(crate) const REQUEST_BODY_PANIC: &str = "injected request body panic";
+
+/// A request body that yields its bytes once and panics when it is read again.
+struct PanicsAfter(Option<bytes::Bytes>);
+
+impl hyper::body::Body for PanicsAfter {
+    type Data = bytes::Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<hyper::body::Frame<bytes::Bytes>, Self::Error>>> {
+        let data = self.0.take().expect(REQUEST_BODY_PANIC);
+        std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(data))))
+    }
+}
+
+/// `messages` framed as a gRPC request body.
+pub(super) fn encode<M: prost::Message>(messages: &[M]) -> bytes::Bytes {
     let mut body = Vec::new();
     for message in messages {
         let encoded = message.encode_to_vec();
@@ -239,6 +267,28 @@ async fn exchange<M: prost::Message, R: prost::Message + Default>(
         body.extend_from_slice(&u32::try_from(encoded.len()).unwrap().to_be_bytes());
         body.extend_from_slice(&encoded);
     }
+    body.into()
+}
+
+async fn exchange<M: prost::Message, R: prost::Message + Default>(
+    path: &str,
+    token: Option<&str>,
+    routing: Option<&str>,
+    messages: &[M],
+    send: impl AsyncFnOnce(hyper::Request<tonic::body::Body>) -> hyper::Response<tonic::body::Body>,
+) -> (Status, Vec<R>) {
+    let body = tonic::body::Body::new(http_body_util::Full::new(encode(messages)));
+    exchange_body(path, token, routing, body, send).await
+}
+
+async fn exchange_body<R: prost::Message + Default>(
+    path: &str,
+    token: Option<&str>,
+    routing: Option<&str>,
+    body: tonic::body::Body,
+    send: impl AsyncFnOnce(hyper::Request<tonic::body::Body>) -> hyper::Response<tonic::body::Body>,
+) -> (Status, Vec<R>) {
+    use http_body_util::BodyExt;
     let mut request = hyper::Request::builder()
         .method("POST")
         .uri(path)
@@ -250,11 +300,7 @@ async fn exchange<M: prost::Message, R: prost::Message + Default>(
     if let Some(routing) = routing {
         request = request.header("x-goog-request-params", routing);
     }
-    let request = request
-        .body(tonic::body::Body::new(http_body_util::Full::new(
-            bytes::Bytes::from(body),
-        )))
-        .unwrap();
+    let request = request.body(body).unwrap();
     let response = send(request).await;
     let mut status = Status::from_header_map(response.headers());
     let mut body = response.into_body();

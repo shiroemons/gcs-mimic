@@ -1,10 +1,11 @@
 use super::{
-    ResponseStream, Storage,
+    Storage,
     mask::ReadMask,
     object_io::naming_object,
     pb,
     routing::{Admitted, Route},
     status::unsupported,
+    task_responses::TaskResponses,
 };
 use crate::{
     auth::{self, Caller},
@@ -209,7 +210,7 @@ impl Storage {
         &self,
         request: Request<Streaming<pb::BidiReadObjectRequest>>,
         caller: Option<Caller<'_>>,
-    ) -> Result<Response<ResponseStream<pb::BidiReadObjectResponse>>, Status> {
+    ) -> Result<Response<TaskResponses<pb::BidiReadObjectResponse>>, Status> {
         let header_fields = header_fields(request.metadata())?;
         let (_, extensions, mut input) = request.into_parts();
         let first = input.message().await?.ok_or_else(|| {
@@ -293,8 +294,7 @@ impl Storage {
             }),
             ..Default::default()
         };
-        let (tx, rx) = mpsc::channel(2);
-        crate::task::spawn_supervised("grpc-bidi-read", async move {
+        let responses = TaskResponses::spawn("grpc-bidi-read", 2, READ_FAILED, |tx| async move {
             let work = async {
                 tx.send(Ok(initial))
                     .await
@@ -304,14 +304,20 @@ impl Storage {
             };
             tokio::select! {
                 _ = tx.closed() => {},
-                result = work => { if let Err(error) = result { let _ = tx.send(Err(error)).await; } }
+                result = work => {
+                    if let Err(error) = result {
+                        let _ = tx.send(Err(error)).await;
+                    }
+                }
             }
         });
-        Ok(Response::new(Box::pin(
-            tonic::codegen::tokio_stream::wrappers::ReceiverStream::new(rx),
-        )))
+        Ok(Response::new(responses))
     }
 }
+
+/// The message of a read whose task panicked. It names no ranges, because the queue of
+/// unfinished ones ended with the task.
+const READ_FAILED: &str = "Read stream failed before it completed; retry the read";
 
 const RANGE_ERROR: &str = "Range exceeds object size or has negative read_length; use offset 0 and read_length 0 to read the object";
 

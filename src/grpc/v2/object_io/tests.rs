@@ -19,6 +19,7 @@ use prost::Message;
 use serde_json::json;
 use std::assert_matches;
 use std::sync::Arc;
+use tonic::codegen::tokio_stream::wrappers::ReceiverStream;
 
 pub(in crate::grpc::v2) fn ended_session_replies() -> [(&'static str, Status, Status); 3] {
     use ResumableError::{Cancelled, Gone, NotFound};

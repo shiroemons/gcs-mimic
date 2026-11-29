@@ -16,7 +16,7 @@
 
 ## 書き込みストリーム
 
-WriteObject と BidiWriteObject は同じ処理を使い、チェックサムを確認してから共有カタログで確定します。StartResumableWrite の upload_id で再開でき、QueryWriteStatus は永続化済みのオフセットまたは確定したメタデータを返します。オフセット不一致、CRC32C・MD5 不一致、世代条件の失敗で既存の本文を置き換えません。
+WriteObject と BidiWriteObject は同じ処理を使い、チェックサムを確認してから共有カタログで確定します。StartResumableWrite の upload_id で再開でき、QueryWriteStatus は永続化済みのオフセットまたは確定したメタデータを返します。オフセット不一致、CRC32C・MD5 不一致、世代条件の失敗で既存の本文を置き換えません。BidiWriteObject のストリームを処理するタスクが panic した場合は INTERNAL「Write stream failed before it completed; retry the write」で終わり、何も確定しません。最終リソースのない OK のトレーラーでは終わりません（`a_panicking_write_task_ends_the_call_with_internal`）。
 
 - 両 RPC は`finish_write`で応答し、それ以降のメッセージは無視します。後続のメッセージで繰り返された`write_object_spec`や`upload_id`は無視し、`object_checksums`はどのメッセージでも受け付けます（2026-11-18 に記録）。WriteObject は終了メッセージより先を読まないため、ストリームを開いたままにするクライアントがセッションを占有しません（`grpc_io_write_object_answers_at_finish_write_without_reading_further`）。
 - アップロードは`finish_write`まで 256 KiB 単位でだけ永続化します。最後の単位を超えたバイトは次のメッセージを待ちます。再開可能なストリームがそのバイトを残して閉じると失敗し、バイトは捨てられます。再開可能なストリームの flush と state_lookup は、永続化済みの単位を`persisted_data_checksums`付きで報告します。書き込みの応答は永続化済みバイトの CRC32C だけを返し、QueryWriteStatus は MD5 も返します（BidiWriteObject は 2026-11-18 に記録し、WriteObject はケース `grpc-probe-inferred-session-states` と `grpc-probe-inferred-granules` で記録。`grpc_resumable_persisted_sizes_carry_the_persisted_checksums`）。再開しない BidiWriteObject のストリームの flush と state_lookup は、永続化済みサイズを常に 0、CRC32C を空のバイト列のものとして報告します。upload ID で再開できない書き込みは、終了するまで何も保持しないためです。3 バイトのあとと 256 KiB 1 単位のあと（ケース `grpc-probe-inferred-granules` のステップ `bidi-single-granule-lookups`）で記録し、複数単位のあとは推測です。
