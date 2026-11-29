@@ -223,7 +223,9 @@ fn protocol_upload(
     } else {
         ProtocolUpload::Other
     };
-    target_uri.rewrite_path(format!("{UPLOAD_PREFIX}{bucket}/o"))?;
+    target_uri
+        .rewrite_path(format!("{UPLOAD_PREFIX}{bucket}/o"))
+        .ok()?;
     Some(kind)
 }
 

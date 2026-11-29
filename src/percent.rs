@@ -34,20 +34,32 @@ impl RequestUri {
             .map_err(Clone::clone)
     }
 
-    /// The Discovery upload alias changes the path and keeps the query byte-for-byte.
-    pub(crate) fn rewrite_path(&mut self, mut path: String) -> Option<()> {
+    /// The Discovery upload alias changes the path and keeps the query byte-for-byte. A refused
+    /// path leaves the target unchanged.
+    pub(crate) fn rewrite_path(&mut self, mut path: String) -> Result<(), PathRewriteError> {
         if path.contains(['?', '#']) {
-            return None;
+            return Err(PathRewriteError::QueryOrFragment);
         }
         if let Some(query) = self.uri.query() {
             path.push('?');
             path.push_str(query);
         }
         let mut parts = self.uri.clone().into_parts();
-        parts.path_and_query = Some(path.parse().ok()?);
-        self.uri = hyper::Uri::from_parts(parts).ok()?;
-        Some(())
+        parts.path_and_query = Some(path.parse().map_err(PathRewriteError::Path)?);
+        self.uri = hyper::Uri::from_parts(parts).map_err(PathRewriteError::Target)?;
+        Ok(())
     }
+}
+
+/// Why `RequestUri::rewrite_path` refused a path.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum PathRewriteError {
+    #[error("a rewritten path cannot carry a query or fragment")]
+    QueryOrFragment,
+    #[error("the rewritten path is not a valid request path")]
+    Path(#[source] hyper::http::uri::InvalidUri),
+    #[error("the rewritten target is not a valid URI")]
+    Target(#[source] hyper::http::uri::InvalidUriParts),
 }
 
 #[cfg(test)]
@@ -174,7 +186,10 @@ mod tests {
         let mut uri: RequestUri = "/storage/v1/b/bucket/o?name=a%2Fb".parse().unwrap();
         assert!(uri.parameters.get().is_none());
         let address = std::ptr::from_ref(&uri.parameters().unwrap()["name"]);
-        assert!(uri.rewrite_path("/other?name=different".into()).is_none());
+        assert!(matches!(
+            uri.rewrite_path("/other?name=different".into()),
+            Err(PathRewriteError::QueryOrFragment)
+        ));
         uri.rewrite_path("/upload/storage/v1/b/bucket/o".into())
             .unwrap();
         assert_eq!(uri.as_uri().query(), Some("name=a%2Fb"));
