@@ -477,7 +477,7 @@ async fn object_acl_rows(
         .collect();
     Ok(object_acls(state, reader, bucket, generations)
         .await?
-        .map_or_else(Vec::new, |acl| acl.objects))
+        .map_or_default(|acl| acl.objects))
 }
 
 /// Add `acl`, and `owner` when the object has an owner entity, to a rendered object resource.
