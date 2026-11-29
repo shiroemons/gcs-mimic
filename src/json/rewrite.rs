@@ -190,7 +190,7 @@ fn byte_budget(number: i64) -> Result<NonZeroU64, ApiError> {
             "maxBytesRewrittenPerCall must be a positive value",
         ));
     };
-    if budget.get() % 1_048_576 != 0 {
+    if !budget.get().is_multiple_of(1_048_576) {
         return Err(ApiError::invalid(
             "maxBytesRewrittenPerCall must be an integral multiple of 1 MiB (1048576)",
         ));

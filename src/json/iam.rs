@@ -194,8 +194,7 @@ fn parse_etag(raw: &str) -> Result<Option<String>, ApiError> {
     // Google.Apis replaces a fetched policy's body etag with the response's HTTP ETag, which
     // getIamPolicy sends quoted, and sends that value back; one pair of quotes names the same tag.
     let tag = raw
-        .strip_prefix('"')
-        .and_then(|tag| tag.strip_suffix('"'))
+        .strip_circumfix('"', '"')
         .filter(|tag| !tag.is_empty())
         .unwrap_or(raw);
     if tag.is_empty() {
