@@ -468,6 +468,10 @@ pub(super) fn admit(metadata: &MetadataMap, routes: Routes<'_>) -> Result<Admitt
     }
 }
 
+/// The bucket resource an IAM request names, for the routing comparison alone: the resource up
+/// to a managed folder or object child, or the whole resource. It refuses nothing. The handler
+/// parses the resource again (`bucket_iam::iam_bucket`) and refuses a malformed name or a child
+/// resource; parsing it here instead would answer those refusals before a routing mismatch.
 pub(super) fn iam_bucket(resource: &str) -> &str {
     resource
         .split_once("/managedFolders/")
