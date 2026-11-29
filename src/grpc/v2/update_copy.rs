@@ -207,7 +207,7 @@ fn check_rewrite_request(r: &pb::RewriteObjectRequest) -> Result<RewriteOptions,
         .map_err(|NegativeGeneration| invalid())?;
     let max_bytes_per_call = u64::try_from(r.max_bytes_rewritten_per_call)
         .ok()
-        .filter(|bytes| bytes % 1_048_576 == 0)
+        .filter(|bytes| bytes.is_multiple_of(1_048_576))
         .ok_or_else(invalid)?;
     Ok(RewriteOptions {
         source_generation,
@@ -309,22 +309,22 @@ impl<'a> RewriteTarget<'a> {
         profile: crate::profile::CompatProfile,
     ) -> Result<Self, Status> {
         let sb = if r.source_bucket.is_empty() {
-            binding.map_or("", |b| b.source.bucket.as_str())
+            binding.map_or_default(|b| b.source.bucket.as_str())
         } else {
             names::bucket_name(&r.source_bucket)?
         };
         let sn = if r.source_object.is_empty() {
-            binding.map_or("", |b| b.source.name.as_str())
+            binding.map_or_default(|b| b.source.name.as_str())
         } else {
             &r.source_object
         };
         let db = if r.destination_bucket.is_empty() {
-            binding.map_or("", |b| b.destination.bucket.as_str())
+            binding.map_or_default(|b| b.destination.bucket.as_str())
         } else {
             names::bucket_name(&r.destination_bucket)?
         };
         let dn = if r.destination_name.is_empty() {
-            binding.map_or("", |b| b.destination.name.as_str())
+            binding.map_or_default(|b| b.destination.name.as_str())
         } else {
             &r.destination_name
         };
