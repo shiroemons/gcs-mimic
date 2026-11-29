@@ -66,24 +66,16 @@ impl TryFrom<&[String]> for HealthcheckArgs {
                 "--ca-cert" => &mut ca_cert,
                 _ => return Err(HealthcheckUsage::Unknown(name.to_owned())),
             };
-            if value.is_empty() {
-                return Err(HealthcheckUsage::Empty(name.to_owned()));
-            }
-            if slot.replace(value).is_some() {
-                return Err(HealthcheckUsage::Duplicate(name.to_owned()));
-            }
+            local_server::fill_slot(slot, value).map_err(|error| match error {
+                local_server::SlotError::Empty => HealthcheckUsage::Empty(name.to_owned()),
+                local_server::SlotError::Duplicate => HealthcheckUsage::Duplicate(name.to_owned()),
+            })?;
         }
         let url = url
             .map(str::parse::<ProbeUrl>)
             .transpose()
             .map_err(HealthcheckUsage::Url)?;
-        // A URL from the configuration may still turn out to be HTTPS, so only an explicit one
-        // settles this before probing.
-        if ca_cert.is_some()
-            && url
-                .as_ref()
-                .is_some_and(|url| url.origin.scheme == Scheme::Http)
-        {
+        if local_server::ca_cert_needs_https(ca_cert, url.as_ref().map(|url| &url.origin)) {
             return Err(HealthcheckUsage::CaCertNeedsHttps);
         }
         Ok(Self {
