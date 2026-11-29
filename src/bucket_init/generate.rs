@@ -558,7 +558,7 @@ impl Bucket {
                 true
             }
         };
-        if fresh { Ok(()) } else { Err(repeated) }
+        fresh.ok_or(repeated)
     }
 
     /// Adds a label and returns whether its key is new. A new key past the limit is refused here,

@@ -28,7 +28,7 @@ impl Grammar {
 
     /// The value of `text`, or `None` when the grammar refuses it or it is outside `T`'s range.
     pub(crate) fn parse<T: FromStr>(self, text: &str) -> Option<T> {
-        self.admits(text).then(|| text.parse().ok()).flatten()
+        self.admits(text).then_some(text)?.parse().ok()
     }
 }
 

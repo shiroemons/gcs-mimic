@@ -62,7 +62,7 @@ impl From<BucketKey> for String {
 
 /// A bucket name under the native Cloud Storage rules. The fake-gcs-server profile admits a
 /// superset ([`validate_for_profile`]), so catalog records keep `String`; this type names
-/// buckets the local administration tools create and the sync engine maps to directories.
+/// buckets the local administration tools and the import tools create.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 #[serde(transparent)]
 pub struct BucketName(String);

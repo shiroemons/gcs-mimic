@@ -32,11 +32,17 @@ impl Clock for SystemClock {
     }
 }
 
+/// Nanoseconds of a duration as `i128`. A `Duration` holds at most about 1.8e28 nanoseconds,
+/// far below `i128::MAX`, so the saturation never applies.
+fn nanos(duration: std::time::Duration) -> i128 {
+    i128::try_from(duration.as_nanos()).unwrap_or(i128::MAX)
+}
+
 /// `time` as signed nanoseconds since the Unix epoch.
 pub(crate) fn signed_nanos(time: SystemTime) -> i128 {
     match time.duration_since(SystemTime::UNIX_EPOCH) {
-        Ok(duration) => duration.as_nanos() as i128,
-        Err(error) => -(error.duration().as_nanos() as i128),
+        Ok(duration) => nanos(duration),
+        Err(error) => -nanos(error.duration()),
     }
 }
 

@@ -225,7 +225,7 @@ pub(crate) fn path_below_base<'a>(target: &'a str, base: &str) -> Option<&'a str
 /// text between the brackets and the port.
 pub(crate) fn is_advertisable_authority(authority: &hyper::http::uri::Authority) -> bool {
     let host = authority.host();
-    let host_is_valid = match host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+    let host_is_valid = match host.strip_circumfix('[', ']') {
         Some(address) => address.parse::<std::net::Ipv6Addr>().is_ok(),
         None => {
             !host.is_empty()
