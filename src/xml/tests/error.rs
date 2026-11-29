@@ -365,7 +365,9 @@ fn object_paths_name_their_bucket_source() {
     let legacy_public = crate::config::ConfigDraft {
         compat_profile: crate::profile::CompatProfile::FakeGcsServer,
         public_base_url: Some(
-            crate::url::PublicOrigin::parse("http://storage.local:4443").unwrap(),
+            "http://storage.local:4443"
+                .parse::<crate::url::PublicOrigin>()
+                .unwrap(),
         ),
         ..Default::default()
     }

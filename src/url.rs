@@ -114,8 +114,41 @@ pub(crate) struct PublicOrigin {
     host: OriginHost,
 }
 
-impl PublicOrigin {
-    pub(crate) fn parse(value: &str) -> Result<Self, UrlError> {
+/// Classifies the host of a public origin. A numeric-looking name that is not a plain IPv4
+/// address could be read as one by some clients, so it is refused rather than treated as DNS.
+fn origin_host(host: &str) -> Result<OriginHost, UrlError> {
+    if host.starts_with('[') {
+        return host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse()
+            .map(OriginHost::Ipv6)
+            .map_err(|_| UrlError::InvalidOriginIpv6);
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return Ok(OriginHost::Ipv4(ip));
+    }
+    let last = host.rsplit('.').next().unwrap_or_default();
+    if !last.is_empty()
+        && (last.bytes().all(|byte| byte.is_ascii_digit())
+            || last
+                .strip_prefix("0x")
+                .or_else(|| last.strip_prefix("0X"))
+                .is_some_and(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit())))
+    {
+        return Err(UrlError::AmbiguousNumericHost);
+    }
+    validate_dns_name(host)?;
+    Ok(OriginHost::Dns(crate::net::normalized_host(
+        host,
+        crate::net::TrailingDot::Preserve,
+    )))
+}
+
+impl std::str::FromStr for PublicOrigin {
+    type Err = UrlError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         let base = normalize_base_url(value)?;
         let uri: hyper::Uri = base.parse().map_err(|_| UrlError::InvalidBaseUrl)?;
         if !uri.path().trim_matches('/').is_empty() {
@@ -125,33 +158,7 @@ impl PublicOrigin {
         if authority.port_u16() == Some(0) {
             return Err(UrlError::OriginPortZero);
         }
-        let host = authority.host();
-        let host = if host.starts_with('[') {
-            OriginHost::Ipv6(
-                host.trim_start_matches('[')
-                    .trim_end_matches(']')
-                    .parse()
-                    .map_err(|_| UrlError::InvalidOriginIpv6)?,
-            )
-        } else if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
-            OriginHost::Ipv4(ip)
-        } else {
-            let last = host.rsplit('.').next().unwrap_or_default();
-            if !last.is_empty()
-                && (last.bytes().all(|byte| byte.is_ascii_digit())
-                    || last
-                        .strip_prefix("0x")
-                        .or_else(|| last.strip_prefix("0X"))
-                        .is_some_and(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit())))
-            {
-                return Err(UrlError::AmbiguousNumericHost);
-            }
-            validate_dns_name(host)?;
-            OriginHost::Dns(crate::net::normalized_host(
-                host,
-                crate::net::TrailingDot::Preserve,
-            ))
-        };
+        let host = origin_host(authority.host())?;
         let host_text = match &host {
             OriginHost::Dns(name) => name.clone(),
             OriginHost::Ipv4(ip) => ip.to_string(),
@@ -170,7 +177,9 @@ impl PublicOrigin {
             host,
         })
     }
+}
 
+impl PublicOrigin {
     pub(crate) fn as_str(&self) -> &str {
         &self.base
     }
@@ -212,7 +221,7 @@ pub(crate) fn normalize_base_url(value: &str) -> Result<String, UrlError> {
 pub(crate) fn path_below_base<'a>(target: &'a str, base: &str) -> Option<&'a str> {
     let (origin, rest) = split_origin(target)?;
     let (base_origin, base_path) = split_origin(base)?;
-    if PublicOrigin::parse(origin).ok()?.base != PublicOrigin::parse(base_origin).ok()?.base {
+    if origin.parse::<PublicOrigin>().ok()?.base != base_origin.parse::<PublicOrigin>().ok()?.base {
         return None;
     }
     let below = rest.strip_prefix(base_path.trim_end_matches('/'))?;
@@ -274,7 +283,7 @@ fn split_origin(url: &str) -> Option<(&str, &str)> {
 
 /// Normalize a public origin before deriving routing domains or signing helper URLs.
 pub(crate) fn normalize_public_base_url(value: &str) -> Result<String, UrlError> {
-    PublicOrigin::parse(value).map(|origin| origin.base)
+    value.parse::<PublicOrigin>().map(|origin| origin.base)
 }
 
 /// Build `<base>/<bucket>/<encoded object>` for the XML-style path endpoint.
@@ -505,7 +514,7 @@ mod tests {
     proptest! {
         #[test]
         fn normalized_public_origins_are_idempotent(input in public_origin_inputs()) {
-            let origin = PublicOrigin::parse(&input).unwrap();
+            let origin = input.parse::<PublicOrigin>().unwrap();
             let normalized = origin.as_str();
             prop_assert_eq!(normalize_public_base_url(normalized).unwrap(), normalized);
             let url = public_object_url(normalized, "my-bucket", "a b").unwrap();
@@ -539,17 +548,17 @@ mod tests {
             if let Ok(normalized) = normalize_base_url(&input) {
                 prop_assert_eq!(normalize_base_url(&normalized).unwrap(), normalized);
             }
-            if let Ok(origin) = PublicOrigin::parse(&input) {
+            if let Ok(origin) = input.parse::<PublicOrigin>() {
                 prop_assert_eq!(normalize_public_base_url(origin.as_str()).unwrap(), origin.as_str());
             }
         }
 
         #[test]
         fn public_origins_reject_port_zero(input in public_origin_inputs()) {
-            let origin = PublicOrigin::parse(&input).unwrap();
+            let origin = input.parse::<PublicOrigin>().unwrap();
             let uri: hyper::Uri = origin.as_str().parse().unwrap();
             let input = format!("{}://{}:0", uri.scheme_str().unwrap(), uri.host().unwrap());
-            prop_assert!(PublicOrigin::parse(&input).unwrap_err().to_string().contains(":4443"));
+            prop_assert!(input.parse::<PublicOrigin>().unwrap_err().to_string().contains(":4443"));
         }
     }
 

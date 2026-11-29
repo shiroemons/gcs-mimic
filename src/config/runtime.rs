@@ -64,7 +64,7 @@ impl ApiBase {
         let uri: hyper::Uri = url.parse().map_err(|_| UrlError::InvalidBaseUrl)?;
         let scheme = uri.scheme_str().ok_or(UrlError::MissingScheme)?;
         let authority = uri.authority().ok_or(UrlError::MissingAuthority)?;
-        PublicOrigin::parse(&format!("{scheme}://{authority}"))?;
+        format!("{scheme}://{authority}").parse::<PublicOrigin>()?;
         Ok(Self {
             authority: authority.clone(),
             url,
@@ -282,7 +282,8 @@ impl RuntimeEndpoints {
                 return Err(EndpointError::PublicHost);
             }
             let scheme = config.scheme().primary();
-            candidate.public_base_url = Some(PublicOrigin::parse(&format!("{scheme}://{value}"))?);
+            candidate.public_base_url =
+                Some(format!("{scheme}://{value}").parse::<PublicOrigin>()?);
             candidate.xml_virtual_host_domains = self
                 .declared_domains
                 .as_deref()

@@ -349,7 +349,9 @@ fn parse(args: &[String]) -> Result<Request, Diagnostics> {
         match flag {
             "--name" => {
                 let name = value(&mut args, flag)?;
-                buckets.push(Bucket::new(name).map_err(|error| failure(flag, error.to_string()))?);
+                buckets.push(
+                    Bucket::try_from(name).map_err(|error| failure(flag, error.to_string()))?,
+                );
             }
             "--format" => {
                 let chosen = value(&mut args, flag)?
