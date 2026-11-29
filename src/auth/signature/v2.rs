@@ -252,7 +252,7 @@ fn string_to_sign(
             if !value.is_empty() {
                 message.push('=');
                 if profile == Profile::GoogleQuery {
-                    message.push_str(&encode_query_component(value));
+                    push_unreserved(&mut message, value);
                 } else {
                     message.push_str(value);
                 }

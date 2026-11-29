@@ -379,14 +379,20 @@ pub(crate) fn is_unreserved(byte: u8) -> bool {
 /// Encode a literal path segment or query component using RFC 3986 unreserved bytes.
 pub(crate) fn encode_unreserved(raw: &str) -> String {
     let mut result = String::with_capacity(raw.len());
+    push_unreserved(&mut result, raw);
+    result
+}
+
+/// Append `raw` encoded as [`encode_unreserved`] does, so a caller joining several components
+/// builds one string.
+pub(crate) fn push_unreserved(out: &mut String, raw: &str) {
     for byte in raw.bytes() {
         if is_unreserved(byte) {
-            result.push(byte as char);
+            out.push(char::from(byte));
         } else {
-            push_percent_encoded(&mut result, byte);
+            push_percent_encoded(out, byte);
         }
     }
-    result
 }
 
 /// Append `%XX` with uppercase hex digits, shared by object paths and signed URLs.

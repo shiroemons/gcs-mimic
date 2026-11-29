@@ -6,7 +6,7 @@ use crate::{
     hashing::encode_lower,
     http_header::sole,
     time_format::civil::{CivilDate, days_from_civil},
-    url::{is_unreserved, push_percent_encoded},
+    url::{is_unreserved, push_percent_encoded, push_unreserved},
 };
 use hyper::{HeaderMap, Method, Uri, header::HeaderValue};
 use ring::{digest, rand::SystemRandom, signature};
@@ -792,9 +792,9 @@ fn canonical_query(query: &BTreeMap<String, String>) -> String {
         if !canonical.is_empty() {
             canonical.push('&');
         }
-        canonical.push_str(&encode_query_component(name));
+        push_unreserved(&mut canonical, name);
         canonical.push('=');
-        canonical.push_str(&encode_query_component(value));
+        push_unreserved(&mut canonical, value);
     }
     canonical
 }
