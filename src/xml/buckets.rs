@@ -8,6 +8,7 @@ use crate::{
     bucket::name::BucketKey,
     object::ObjectConditions,
     page_token::MAX_PAGE,
+    percent::RequestUri,
     service::{
         access::bucket_access,
         body::{RequestBody, ResponseBody, boxed, empty_response},
@@ -86,7 +87,7 @@ async fn execute(
         let access = bucket_access(ctx.state, caller, permission, bucket.as_str())
             .await
             .map_err(|error| Error::from(error).for_caller(caller))?;
-        validate(&request, bucket.as_str())?;
+        validate(&request, ctx.uri, bucket.as_str())?;
         let delete = request.method() == Method::DELETE;
         super::empty_body(request.into_body()).await?;
         if delete {
@@ -107,7 +108,7 @@ async fn execute(
     }
     let project = project_id(ctx, request.headers(), caller).await?;
     authorize_project(caller, auth::BUCKETS_LIST, &project)?;
-    validate(&request, "")?;
+    validate(&request, ctx.uri, "")?;
     super::empty_body(request.into_body()).await?;
     list(ctx, &project).await
 }
@@ -163,19 +164,21 @@ fn catalog_error(error: crate::bucket::CatalogError, caller: Option<auth::Caller
     }
 }
 
-fn validate(request: &Request<RequestBody>, bucket: &str) -> Result<(), Error> {
-    validate_query(request.uri(), bucket)?;
-    let mut headers = request.headers().clone();
-    if bucket.is_empty() {
-        headers.remove("x-goog-project-id");
-    }
-    validate_headers(&headers)
+fn validate(request: &Request<RequestBody>, uri: &RequestUri, bucket: &str) -> Result<(), Error> {
+    validate_query(uri, bucket)?;
+    let project: &[&str] = if bucket.is_empty() {
+        &["x-goog-project-id"]
+    } else {
+        &[]
+    };
+    validate_headers(&super::without_headers(request.headers(), project))
 }
 
-fn validate_query(uri: &Uri, bucket: &str) -> Result<(), Error> {
-    let query = crate::percent::parse_query(uri.query().unwrap_or_default())?;
+/// `uri` is the request's own target, whose parameters the connection already parsed.
+fn validate_query(uri: &RequestUri, bucket: &str) -> Result<(), Error> {
+    let query = uri.parameters()?;
     if !bucket.is_empty()
-        && uri.path() == "/"
+        && uri.as_uri().path() == "/"
         && query
             .keys()
             .any(|key| auth::signature::V2_PARAMETERS.contains(&key.as_str()))

@@ -27,20 +27,19 @@ pub(super) async fn respond(
     if enabled {
         authorize_project(caller, auth::BUCKETS_ENABLE_OBJECT_RETENTION, &project)?;
     }
-    validate_query(request.uri(), bucket)?;
-    let mut headers = request.headers().clone();
-    for name in [
-        "x-goog-project-id",
-        "x-goog-bucket-object-lock-enabled",
-        "x-goog-bucket-retention-period",
-        "content-length",
-        "transfer-encoding",
-        "x-goog-content-sha256",
-        "x-amz-content-sha256",
-    ] {
-        headers.remove(name);
-    }
-    validate_headers(&headers)?;
+    validate_query(ctx.uri, bucket)?;
+    validate_headers(&super::super::without_headers(
+        request.headers(),
+        &[
+            "x-goog-project-id",
+            "x-goog-bucket-object-lock-enabled",
+            "x-goog-bucket-retention-period",
+            "content-length",
+            "transfer-encoding",
+            "x-goog-content-sha256",
+            "x-amz-content-sha256",
+        ],
+    ))?;
     if request.headers().contains_key("content-encoding") {
         return Err(Error::unsupported("content-encoding on bucket creation"));
     }

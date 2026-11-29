@@ -676,8 +676,9 @@ pub(crate) async fn respond(
             "POST Object requires Content-Type: multipart/form-data with a valid boundary.",
         )
     })?;
-    let headers = request.headers().clone();
-    let mut parser = Multipart::new(request.into_body(), &boundary);
+    let (parts, body) = request.into_parts();
+    let headers = parts.headers;
+    let mut parser = Multipart::new(body, &boundary);
     let form = read_form(&mut parser).await?;
     let Plan {
         name,

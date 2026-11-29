@@ -19,6 +19,7 @@ use hyper::{
     body::Bytes,
     header::{HeaderName, HeaderValue},
 };
+use std::borrow::Cow;
 
 pub(crate) mod buckets;
 mod canned_acl;
@@ -907,6 +908,20 @@ fn idempotency_token(headers: &HeaderMap) -> Result<Option<IdempotencyToken<'_>>
             Error::invalid("Expected a non-empty x-goog-gcs-idempotency-token header.")
         }
     })
+}
+
+/// `headers` without the fields `names` lists, copied only when one of them is present. The copy
+/// removes them rather than a scan skipping them: `HeaderMap::remove` moves the last entry into
+/// the removed one's place, and the header a refusal names is the first one the scan meets.
+fn without_headers<'a>(headers: &'a HeaderMap, names: &[&str]) -> Cow<'a, HeaderMap> {
+    if !names.iter().any(|name| headers.contains_key(*name)) {
+        return Cow::Borrowed(headers);
+    }
+    let mut copy = headers.clone();
+    for name in names {
+        copy.remove(*name);
+    }
+    Cow::Owned(copy)
 }
 
 /// Validates an XML object request's headers and returns their preconditions.
