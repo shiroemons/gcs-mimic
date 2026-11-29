@@ -10,7 +10,7 @@ export SCORECARD_SIGNING_KEY="$root/fixtures/signing/test-only-private.pem"
 php_image=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
 # Keep this pin identical to sdk-scorecard/run.sh. The Rust SDK cannot trust the test CA on
 # macOS (it uses the Keychain and ignores SSL_CERT_FILE), so its check runs in this Linux image.
-rust_image=rust:1.100.0-slim-trixie@sha256:3b199fd6db7d709274df56565b8f4003f9e30d7bfcff9d53148c86053b7855e2
+rust_image=rust:1.100.0-slim-trixie@sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67
 rust_volume="scorecard-rust-tls-target-$$"
 cpp_image="gcs-mimic-scorecard-cpp:tls-$$"
 server_pid=''

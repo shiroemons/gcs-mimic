@@ -1699,3 +1699,11 @@ The full check also reports the `library/rust:1.100.0-slim-trixie` index, rebuil
 | `cargo test --locked -p xtask` | Passed 209 library tests, among them `dependencies::exceptions::tests::committed_exceptions_parse_and_name_manifests_the_check_reports`, which parses the committed exception, with 13 `compatibility` and 3 `dependencies` integration tests |
 
 Both freshness checks ran with `GITHUB_TOKEN` set. A full check without it at `2026-11-29T06:04:13Z` stopped with exit 2 on an HTTP 403 from the GitHub API, the unauthenticated rate limit, after it had already printed the same `DEFERRED` line.
+
+## Image digest refresh: 2026-11-29T12:03:33Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| rust:1.100.0-slim-trixie | `sha256:3b199fd6db7d709274df56565b8f4003f9e30d7bfcff9d53148c86053b7855e2` | `sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67` | None on the declared platforms |
