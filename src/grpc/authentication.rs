@@ -4,7 +4,6 @@ use crate::{
     auth::{AuthError, Caller, ListenerRole},
     service::state::State,
 };
-use std::sync::Arc;
 use tonic::Status;
 
 /// Authenticates a call by the headers its metadata converts to. gRPC has no trusted listener,
@@ -22,9 +21,8 @@ pub(super) async fn authenticate<'a>(
 
 pub(super) fn auth_error(error: AuthError) -> Status {
     if let AuthError::Unavailable(cause) = error {
-        let mut status = Status::unavailable("The credential verifier is unavailable");
-        status.set_source(Arc::new(cause));
-        return status;
+        let status = Status::unavailable("The credential verifier is unavailable");
+        return super::status::with_source(status, cause);
     }
     Status::unauthenticated(
         "gcs-mimic strict authentication requires a registered local Bearer token; supply authorization: Bearer local-admin-token with a matching identity_file",

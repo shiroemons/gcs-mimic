@@ -11,7 +11,7 @@ use crate::{
     grpc::{
         authentication::auth_error,
         generated::google::rpc::{BadRequest, ErrorInfo, bad_request},
-        status::{ERROR_INFO_TYPE, with_detail},
+        status::{ERROR_INFO_TYPE, with_detail, with_source},
     },
     input::InputKind,
     metadata_error::MetadataError,
@@ -62,8 +62,10 @@ impl From<ServiceError> for Status {
                 BodyError::OutOfMemory => Self::unavailable(error.to_string()),
                 BodyError::Unreadable(_) => Self::invalid_argument(error.to_string()),
             },
-            ServiceError::StoredHeader(error) => Self::unavailable(error.to_string()),
-            ServiceError::Time(error) => Self::unavailable(error.to_string()),
+            ServiceError::StoredHeader(error) => {
+                with_source(Self::unavailable(error.to_string()), error)
+            }
+            ServiceError::Time(error) => with_source(Self::unavailable(error.to_string()), error),
         }
     }
 }
@@ -191,12 +193,16 @@ impl From<ObjectError> for Status {
             }
             ObjectError::TooLarge => Status::resource_exhausted(wording::UPLOAD_TOO_LARGE),
             ObjectError::DerivedTransferBusy => Status::unavailable(wording::DERIVED_TRANSFER_BUSY),
-            ObjectError::Io(cause) => Status::unavailable(wording::object_io(&cause)),
+            ObjectError::Io(cause) => {
+                with_source(Status::unavailable(wording::object_io(&cause)), cause)
+            }
             ObjectError::Corrupt(cause) => {
-                Status::unavailable(wording::corrupt_object(&cause).message)
+                let message = wording::corrupt_object(&cause).message;
+                with_source(Status::unavailable(message), cause)
             }
             ObjectError::Unavailable(cause) => {
-                Status::unavailable(wording::object_backend(&cause).message)
+                let message = wording::object_backend(&cause).message;
+                with_source(Status::unavailable(message), cause)
             }
         }
     }
@@ -232,17 +238,21 @@ impl From<CatalogError> for Status {
                 unsupported_message(wording::unsupported_bucket_setting(&field))
             }
             CatalogError::Io(cause) if cause.kind() == std::io::ErrorKind::StorageFull => {
-                Status::unavailable(wording::storage_capacity(&cause))
+                with_source(
+                    Status::unavailable(wording::storage_capacity(&cause)),
+                    cause,
+                )
             }
             CatalogError::Unavailable(cause) | CatalogError::Corrupt(cause) => {
-                Status::unavailable(wording::catalog_backend(&cause).message)
+                let message = wording::catalog_backend(&cause).message;
+                with_source(Status::unavailable(message), cause)
             }
             // These hold no backend cause; wrapped in one, a fixed failure in their chain still
             // names its remedy and any other cause is logged, as the JSON API does.
             error @ (CatalogError::Io(_) | CatalogError::NewerSchema { .. }) => {
-                Status::unavailable(
-                    wording::catalog_backend(&BackendCause::from_error(error)).message,
-                )
+                let cause = BackendCause::from_error(error);
+                let message = wording::catalog_backend(&cause).message;
+                with_source(Status::unavailable(message), cause)
             }
         }
     }

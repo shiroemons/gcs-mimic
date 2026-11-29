@@ -4,7 +4,15 @@
 
 use crate::grpc::generated::google::rpc::{ErrorInfo, Status as RpcStatus};
 use prost::Message;
+use std::{error::Error, sync::Arc};
 use tonic::{Code, Status};
+
+/// `status` with `cause` as its `source()`. Tonic never sends the source, so the reply is the
+/// same; the cause stays for the process's diagnostics.
+pub(super) fn with_source(mut status: Status, cause: impl Error + Send + Sync + 'static) -> Status {
+    status.set_source(Arc::new(cause));
+    status
+}
 
 /// Object-level permissions are decided only after the catalog selects a generation and its
 /// ACL, past the handlers' bucket-stage anonymous mapping; apply JSON's rule to the whole RPC.

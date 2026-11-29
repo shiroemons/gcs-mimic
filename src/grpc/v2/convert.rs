@@ -366,9 +366,7 @@ impl From<ObjectConversionError> for tonic::Status {
     fn from(error: ObjectConversionError) -> Self {
         match error {
             error @ ObjectConversionError::InvalidCustomTime(_) => {
-                let mut status = Self::internal(INVALID_CUSTOM_TIME);
-                status.set_source(std::sync::Arc::new(error));
-                status
+                crate::grpc::status::with_source(Self::internal(INVALID_CUSTOM_TIME), error)
             }
             ObjectConversionError::Storage(error) => error.into(),
         }

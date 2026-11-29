@@ -14,7 +14,6 @@ use crate::storage::{CompletedThrough, ResumableError, StoredCompletion};
 use prost::Message;
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use std::sync::Arc;
 use tonic::Status;
 
 const REWRITE_KEY: &str = "proto";
@@ -49,9 +48,7 @@ fn decode_proto(bytes: &[u8]) -> Result<pb::Object, Unreadable> {
 
 /// An internal error that keeps its cause for logs; the client sees only `message`.
 fn internal(message: &'static str, cause: Unreadable) -> Status {
-    let mut status = Status::internal(message);
-    status.set_source(Arc::new(cause));
-    status
+    crate::grpc::status::with_source(Status::internal(message), cause)
 }
 
 /// The `render` callback of `Catalog::write_resumable_session`.
