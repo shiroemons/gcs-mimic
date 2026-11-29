@@ -158,24 +158,35 @@ pub(super) async fn respond_classified(
     let method = request.method().clone();
     // The JSON call is read before the request moves into its handler, and only for the family
     // that uses it: XML, admin and batch requests skip the path copy and query scan.
-    let family = target.envelope();
-    let json_call = (family == Some(Family::Json)).then(|| {
-        (
-            request.uri().path().to_owned(),
-            json::EnvelopeCall::of_request(&request, ctx.uri),
-        )
-    });
+    let envelope = match target.envelope() {
+        Some(Family::Json) => PendingEnvelope::Json {
+            path: request.uri().path().to_owned(),
+            call: json::EnvelopeCall::of_request(&request, ctx.uri),
+        },
+        Some(Family::Xml) => PendingEnvelope::Xml,
+        None => PendingEnvelope::Plain,
+    };
     let mut response = route(request, target, ctx).await;
-    match (family, json_call) {
-        (Some(Family::Json), Some((path, call))) => {
+    match envelope {
+        PendingEnvelope::Json { path, call } => {
             json::apply_envelope(&method, &path, call, ctx.state.clock.now(), &mut response);
         }
-        (Some(Family::Xml), _) => {
-            xml::envelope::apply(&method, ctx.state.clock.now(), &mut response)
-        }
-        (Some(Family::Json) | None, _) => {}
+        PendingEnvelope::Xml => xml::envelope::apply(&method, ctx.state.clock.now(), &mut response),
+        PendingEnvelope::Plain => {}
     }
     response
+}
+
+/// The envelope a response gets once its handler answers, holding what the JSON envelope reads
+/// from the request before the request moves into that handler.
+enum PendingEnvelope {
+    Json {
+        path: String,
+        call: json::EnvelopeCall,
+    },
+    Xml,
+    /// Management and batch responses, which carry no API envelope.
+    Plain,
 }
 
 /// `storage.objects.insert` defines its resumable protocol at
