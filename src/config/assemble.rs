@@ -346,7 +346,8 @@ impl Config {
         memory_max_bytes: u64 = storage.memory_max_bytes;
         memory_catalog_max_bytes: u64 = storage.memory_catalog_max_bytes;
         seed_watch_interval: Option<Duration> = seed.watch_interval;
-        default_soft_delete_retention_seconds: Option<NonZeroU64> = storage.default_soft_delete_retention_seconds;
+        default_soft_delete_retention_seconds: Option<NonZeroU64> =
+            storage.default_soft_delete_retention_seconds;
         lifecycle_execution: LifecycleExecution = storage.lifecycle_execution;
         buckets_mode: BucketsMode = storage.buckets_mode;
         max_grpc_streams: NonZeroU32 = limits.max_grpc_streams;

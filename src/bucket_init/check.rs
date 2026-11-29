@@ -36,7 +36,10 @@ pub(super) fn schema_fields<T: DeserializeOwned>() -> &'static [&'static str] {
             *self.0 = fields;
             Err(de::Error::custom("field names only"))
         }
-        serde::forward_to_deserialize_any! { bool i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char str string bytes byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct map enum identifier ignored_any }
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char str string bytes byte_buf option unit
+            unit_struct newtype_struct seq tuple tuple_struct map enum identifier ignored_any
+        }
     }
     let mut names = &[][..];
     let _ = T::deserialize(Names(&mut names));

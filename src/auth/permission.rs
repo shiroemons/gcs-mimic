@@ -17,7 +17,10 @@ macro_rules! permissions {
             pub(crate) const ALL: &'static [Self] = &[$(Self::$variant),+];
 
             pub(crate) fn parse_testable(value: &str) -> Option<Self> {
-                match value { $($name => permissions!(@parsed Self::$variant $(, $untestable)?),)+ _ => None }
+                match value {
+                    $($name => permissions!(@parsed Self::$variant $(, $untestable)?),)+
+                    _ => None,
+                }
             }
 
             const fn bit(self) -> u32 { 1 << self as u32 }

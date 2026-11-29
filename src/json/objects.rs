@@ -417,7 +417,8 @@ impl<'a> ObjectPath<'a> {
             Self::Download { object, .. } => {
                 let name = path_object(object)?;
                 let request = parse_object_query(method, bucket, QueryObject::Named(name), uri)?;
-                if matches!(&request, ObjectRequest::Get { params, .. } if params.payload == ReadPayload::Metadata)
+                if let ObjectRequest::Get { params, .. } = &request
+                    && params.payload == ReadPayload::Metadata
                 {
                     return Err(ApiError::new(
                         StatusCode::BAD_REQUEST,

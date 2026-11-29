@@ -5,7 +5,8 @@ use std::num::{NonZeroI64, NonZeroU64};
 macro_rules! positive_revision {
     ($(#[$doc:meta])* $visibility:vis struct $revision:ident, $invalid:ident, $message:literal) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(serde::Serialize, serde::Deserialize)]
         #[serde(try_from = "i64", into = "i64")]
         $visibility struct $revision(NonZeroI64);
 

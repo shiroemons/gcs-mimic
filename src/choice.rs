@@ -120,14 +120,18 @@ macro_rules! string_enum {
             $($invalid)+
         }
     };
-    (@option ascii_case $name:ident [$($variant:ident => $value:tt),+] ($error:ty, $invalid:expr)) => {
+    (@option ascii_case $name:ident [$($variant:ident => $value:tt),+]
+        ($error:ty, $invalid:expr)
+    ) => {
         impl std::str::FromStr for $name {
             type Err = $error;
 
             fn from_str(value: &str) -> Result<Self, Self::Err> {
                 [$((Self::$variant, $value)),+]
                     .into_iter()
-                    .find_map(|(variant, spelling)| value.eq_ignore_ascii_case(spelling).then_some(variant))
+                    .find_map(|(variant, spelling)| {
+                        value.eq_ignore_ascii_case(spelling).then_some(variant)
+                    })
                     .ok_or($invalid)
             }
         }
@@ -164,8 +168,11 @@ macro_rules! string_enum {
             }
         }
         impl rusqlite::types::FromSql for $name {
-            fn column_result(value: rusqlite::types::ValueRef<'_>) -> rusqlite::types::FromSqlResult<Self> {
-                ($parse)(value.as_str()?).ok_or_else(|| rusqlite::types::FromSqlError::Other($invalid.into()))
+            fn column_result(
+                value: rusqlite::types::ValueRef<'_>,
+            ) -> rusqlite::types::FromSqlResult<Self> {
+                ($parse)(value.as_str()?)
+                    .ok_or_else(|| rusqlite::types::FromSqlError::Other($invalid.into()))
             }
         }
     };
