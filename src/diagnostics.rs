@@ -21,6 +21,7 @@ crate::choice::string_enum! {
         Warn => "warn" | "warning",
         Error => "error",
     };
+    listed(pub(self));
     from_str(crate::choice::InvalidChoice, _ => Err(crate::choice::InvalidChoice(
         "log_level must be debug, info, warn or error (warning aliases warn)",
     )));
@@ -38,15 +39,11 @@ pub(crate) fn set_log_level(level: LogLevel) {
 /// names a level; anything else would hide all but errors.
 fn configured_level() -> LogLevel {
     let stored = LOG_LEVEL.load(Ordering::Relaxed);
-    [
-        LogLevel::Debug,
-        LogLevel::Info,
-        LogLevel::Warn,
-        LogLevel::Error,
-    ]
-    .into_iter()
-    .find(|level| *level as u8 == stored)
-    .unwrap_or(LogLevel::Error)
+    LogLevel::ALL
+        .iter()
+        .copied()
+        .find(|level| *level as u8 == stored)
+        .unwrap_or(LogLevel::Error)
 }
 
 pub(crate) fn enabled(level: LogLevel) -> bool {

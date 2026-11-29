@@ -13,11 +13,25 @@ enum State {
     Split(usize, usize),
 }
 
+/// Whether a wildcard may consume `/`: `?` and `*` stop at a separator, `**` does not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Slash {
+    Crosses,
+    Stops,
+}
+
+/// Whether a character class matches the characters outside its ranges (`[!a-z]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Negation {
+    Negated,
+    Plain,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Character {
     Literal(char),
-    Any(bool),
-    Class(bool, Vec<(char, char)>),
+    Any(Slash),
+    Class(Negation, Vec<(char, char)>),
     /// A trailing `\` escapes nothing. Cloud Storage accepted such a pattern and listed no
     /// objects (recorded 2026-11), so it matches no character.
     Nothing,
@@ -25,7 +39,7 @@ enum Character {
 
 enum Token {
     Character(Character),
-    Star(bool),
+    Star(Slash),
     Directories,
     Alternatives(Vec<Vec<Token>>),
 }
@@ -64,7 +78,7 @@ impl Glob {
                     let split = self.states.len();
                     self.push(State::Split(split + 1, split + 2));
                     self.push(State::Consume(Character::Literal('/'), next));
-                    self.push(State::Consume(Character::Any(true), split));
+                    self.push(State::Consume(Character::Any(Slash::Crosses), split));
                     self.push(State::Split(next, split))
                 }
                 Token::Alternatives(branches) => {
@@ -116,13 +130,13 @@ impl Glob {
                 if let State::Consume(test, target) = state {
                     let matches = match test {
                         Character::Literal(value) => character == *value,
-                        Character::Any(slash) => *slash || character != '/',
-                        Character::Class(negated, ranges) => {
+                        Character::Any(slash) => *slash == Slash::Crosses || character != '/',
+                        Character::Class(negation, ranges) => {
                             character != '/'
                                 && (ranges
                                     .iter()
                                     .any(|(a, b)| *a <= character && character <= *b)
-                                    != *negated)
+                                    != (*negation == Negation::Negated))
                         }
                         Character::Nothing => false,
                     };
@@ -205,7 +219,7 @@ fn sequence(chars: &[char], position: &mut usize, scope: Scope) -> Result<Vec<To
                 *position += 1;
                 Token::Character(Character::Literal(value))
             }
-            '?' => Token::Character(Character::Any(false)),
+            '?' => Token::Character(Character::Any(Slash::Stops)),
             '*' => {
                 let double = chars.get(*position) == Some(&'*');
                 if double {
@@ -218,7 +232,7 @@ fn sequence(chars: &[char], position: &mut usize, scope: Scope) -> Result<Vec<To
                     *position += 1;
                     Token::Directories
                 } else {
-                    Token::Star(double)
+                    Token::Star(if double { Slash::Crosses } else { Slash::Stops })
                 }
             }
             '[' => {
@@ -227,6 +241,11 @@ fn sequence(chars: &[char], position: &mut usize, scope: Scope) -> Result<Vec<To
                 if negated {
                     *position += 1;
                 }
+                let negation = if negated {
+                    Negation::Negated
+                } else {
+                    Negation::Plain
+                };
                 let mut ranges = Vec::new();
                 while let Some(&character) = chars.get(*position) {
                     if character == ']' {
@@ -256,7 +275,7 @@ fn sequence(chars: &[char], position: &mut usize, scope: Scope) -> Result<Vec<To
                     return Err(INVALID);
                 }
                 *position += 1;
-                Token::Character(Character::Class(negated, ranges))
+                Token::Character(Character::Class(negation, ranges))
             }
             '{' => {
                 let opening = *position - 1;
