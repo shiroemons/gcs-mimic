@@ -152,17 +152,9 @@ impl Storage {
         // it, and a media read serves the default. The pinned Go SDK's own integration test
         // expects the empty type back from a gRPC write with ForceEmptyContentType.
         let content_type = std::mem::take(&mut resource.content_type);
-        let mut metadata = super::super::object_update::for_write(&resource);
+        let mut metadata = super::super::object_update::take_for_write(&mut resource);
         metadata.write = crate::object::WriteMode::Patch;
         let storage_class = std::mem::take(&mut resource.storage_class);
-        resource.content_encoding.clear();
-        resource.content_disposition.clear();
-        resource.content_language.clear();
-        resource.cache_control.clear();
-        resource.metadata.clear();
-        resource.event_based_hold = None;
-        resource.custom_time = None;
-        resource.temporary_hold = false;
         resource.name.clear();
         resource.bucket.clear();
         // Not recorded: the spec's own checksums answer with the spec, before a first message's
@@ -311,12 +303,12 @@ impl Storage {
         let write = self.state.catalog.put_object_prechecked(
             ObjectUpload {
                 key: target.key(),
-                content_type: options.content_type.clone(),
+                content_type: options.content_type,
                 expected: options.expected,
                 conditions: options.conditions,
                 max_bytes: self.max_object_bytes,
-                metadata: options.metadata.clone(),
-                access: options.access.clone(),
+                metadata: options.metadata,
+                access: options.access,
             },
             rx,
             permit,
