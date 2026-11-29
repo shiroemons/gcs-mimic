@@ -9,7 +9,7 @@ use crate::{
     diagnostics::{Diagnostic, DiagnosticSource, Diagnostics},
     tls,
 };
-use local_server::{InvalidOrigin, Origin, Scheme, Untrusted};
+use local_server::{InvalidOrigin, Origin, Untrusted};
 use std::{
     collections::{BTreeMap, btree_map},
     io,
@@ -143,95 +143,138 @@ fn cli_args() -> Result<Vec<String>, Diagnostics> {
     Ok(args)
 }
 
+/// What the arguments ask for. Parsing settles it once, in the order the shared option check
+/// needs: commands whose switches that check would misread come first, then `--version`, then
+/// server options, and only then the commands that follow the shared check.
+enum Command<'a> {
+    RemovedSync,
+    Import(&'a [String]),
+    BucketsNewHelp,
+    BucketsNew(&'a [String]),
+    BucketsInvalid,
+    Seed(&'a [String]),
+    Version,
+    Serve(&'a [String]),
+    /// The shared option check refused the arguments before any command word was read.
+    Rejected(Diagnostics),
+    Missing,
+    Healthcheck(&'a [String]),
+    TlsCa,
+    UrlPublicHelp,
+    UrlPublic(&'a [String]),
+    UrlSignHelp,
+    UrlSign(&'a [String]),
+    TestSignerHelp,
+    TestSignerCredentials,
+    TestSignerInvalid,
+    Unknown,
+}
+
+impl<'a> Command<'a> {
+    fn parse(args: &'a [String]) -> Self {
+        let words: Vec<_> = args.iter().map(String::as_str).collect();
+        let after_command = args.get(1..).unwrap_or_default();
+        let after_subcommand = args.get(2..).unwrap_or_default();
+        match words.as_slice() {
+            // A script written for an older release fails with what replaced the command.
+            ["sync", ..] => return Self::RemovedSync,
+            ["import", "fake-gcs-server", ..] => return Self::Import(after_subcommand),
+            // Valueless bucket settings would read as options missing a value in the shared check.
+            ["buckets", "new", "--help"] => return Self::BucketsNewHelp,
+            ["buckets", "new", ..] => return Self::BucketsNew(after_subcommand),
+            ["buckets", ..] => return Self::BucketsInvalid,
+            // Its switch would read as an option missing a value in the shared check.
+            ["seed", ..] => return Self::Seed(after_command),
+            _ => (),
+        }
+        if crate::config_input::requests_version(args) {
+            return Self::Version;
+        }
+        if let Some(options) = crate::config_input::server_arguments(args) {
+            return Self::Serve(options);
+        }
+        let diagnostics = crate::config_input::cli_diagnostics(args);
+        if diagnostics.is_err() {
+            return Self::Rejected(diagnostics);
+        }
+        match words.as_slice() {
+            [] => Self::Missing,
+            ["healthcheck", ..] => Self::Healthcheck(after_command),
+            ["tls", "ca"] => Self::TlsCa,
+            ["url", "public", "--help"] => Self::UrlPublicHelp,
+            ["url", "public", ..] => Self::UrlPublic(after_subcommand),
+            ["url", "sign", "--help"] => Self::UrlSignHelp,
+            ["url", "sign", ..] => Self::UrlSign(after_subcommand),
+            ["test-signer", "--help"] => Self::TestSignerHelp,
+            ["test-signer", "credentials"] => Self::TestSignerCredentials,
+            ["test-signer", ..] => Self::TestSignerInvalid,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+fn command_failure(key: &'static str, message: impl Into<String>) -> CliError {
+    Diagnostics::error(DiagnosticSource::Cli, key, message.into()).into()
+}
+
 fn run() -> Result<(), CliError> {
     let args = cli_args()?;
-    let words: Vec<_> = args.iter().map(String::as_str).collect();
-    let after_command = args.get(1..).unwrap_or_default();
-    let after_subcommand = args.get(2..).unwrap_or_default();
-    match words.as_slice() {
-        // A script written for an older release fails with what replaced the command.
-        ["sync", ..] => {
-            return Err(Diagnostics::error(DiagnosticSource::Cli, "command", REMOVED_SYNC).into());
-        }
-        ["import", "fake-gcs-server", ..] => {
-            return crate::import::cli(after_subcommand).map_err(CliError::from);
-        }
-        // Valueless bucket settings would read as options missing a value in the shared check.
-        ["buckets", "new", "--help"] => {
+    match Command::parse(&args) {
+        Command::RemovedSync => Err(command_failure("command", REMOVED_SYNC)),
+        Command::Import(rest) => crate::import::cli(rest).map_err(CliError::from),
+        Command::BucketsNewHelp => {
             println!("{}", buckets_cli::HELP);
-            return Ok(());
-        }
-        ["buckets", "new", ..] => {
-            return buckets_cli::run(after_subcommand);
-        }
-        ["buckets", ..] => {
-            return Err(Diagnostics::error(
-                DiagnosticSource::Cli,
-                "command",
-                "Invalid buckets command; use gcs-mimic buckets new, see gcs-mimic buckets new --help.",
-            )
-            .into());
-        }
-        // Its switch would read as an option missing a value in the shared check.
-        ["seed", ..] => return seed_cli::run(after_command),
-        _ => (),
-    }
-    if crate::config_input::requests_version(&args) {
-        println!("gcs-mimic {}", crate::VERSION);
-        return Ok(());
-    }
-    if let Some(options) = crate::config_input::server_arguments(&args) {
-        return serve(options);
-    }
-    let diagnostics = crate::config_input::cli_diagnostics(&args);
-    if diagnostics.is_err() {
-        return Err(diagnostics.into());
-    }
-    match words.as_slice() {
-        [] => Err(Diagnostics::error(
-            DiagnosticSource::Cli,
-            "command",
-            "No command given; start the emulator with gcs-mimic serve, or see gcs-mimic --help.",
-        )
-        .into()),
-        ["healthcheck", ..] => {
-            healthcheck(after_command)?;
             Ok(())
         }
-        ["tls", "ca"] => {
+        Command::BucketsNew(rest) => buckets_cli::run(rest),
+        Command::BucketsInvalid => Err(command_failure(
+            "command",
+            "Invalid buckets command; use gcs-mimic buckets new, see gcs-mimic buckets new --help.",
+        )),
+        Command::Seed(rest) => seed_cli::run(rest),
+        Command::Version => {
+            println!("gcs-mimic {}", crate::VERSION);
+            Ok(())
+        }
+        Command::Serve(options) => serve(options),
+        Command::Rejected(diagnostics) => Err(diagnostics.into()),
+        Command::Missing => Err(command_failure(
+            "command",
+            "No command given; start the emulator with gcs-mimic serve, or see gcs-mimic --help.",
+        )),
+        Command::Healthcheck(rest) => Ok(healthcheck(rest)?),
+        Command::TlsCa => {
             print!("{}", tls::DEVELOPMENT_CA_PEM);
             Ok(())
         }
-        ["url", "public", "--help"] => {
+        Command::UrlPublicHelp => {
             println!("{URL_PUBLIC_HELP}");
             Ok(())
         }
-        ["url", "public", ..] => url_command(after_subcommand, url_public),
-        ["url", "sign", "--help"] => {
+        Command::UrlPublic(rest) => url_command(rest, url_public),
+        Command::UrlSignHelp => {
             println!("{URL_SIGN_HELP}");
             Ok(())
         }
-        ["url", "sign", ..] => url_command(after_subcommand, url_sign),
-        ["test-signer", "--help"] => {
+        Command::UrlSign(rest) => url_command(rest, url_sign),
+        Command::TestSignerHelp => {
             println!("{TEST_SIGNER_HELP}");
             Ok(())
         }
-        ["test-signer", "credentials"] => {
+        Command::TestSignerCredentials => {
             println!("{}", crate::auth::test_signer::service_account_json());
             Ok(())
         }
-        ["test-signer", ..] => Err(Diagnostics::error(
-            DiagnosticSource::Cli,
+        Command::TestSignerInvalid => Err(command_failure(
             "command",
-            format!("Invalid test-signer command; use gcs-mimic test-signer credentials.\n{TEST_SIGNER_HELP}"),
-        )
-        .into()),
-        _ => Err(Diagnostics::error(
-            DiagnosticSource::Cli,
+            format!(
+                "Invalid test-signer command; use gcs-mimic test-signer credentials.\n{TEST_SIGNER_HELP}"
+            ),
+        )),
+        Command::Unknown => Err(command_failure(
             "command",
             "Invalid command; use gcs-mimic --help for supported native commands.",
-        )
-        .into()),
+        )),
     }
 }
 

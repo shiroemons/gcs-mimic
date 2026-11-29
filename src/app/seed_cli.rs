@@ -3,7 +3,7 @@
 
 use super::{
     CliError,
-    local_server::{self, InvalidOrigin, Origin, Scheme, Untrusted},
+    local_server::{self, InvalidOrigin, Origin, Untrusted},
 };
 use crate::{
     config_input::{DurationError, duration},
@@ -133,24 +133,16 @@ impl TryFrom<&[String]> for Options {
                 _ => return Err(Usage::Unknown(name.clone())),
             };
             let value = args.next().ok_or_else(|| Usage::Missing(name.clone()))?;
-            if value.is_empty() {
-                return Err(Usage::Missing(name.clone()));
-            }
-            if slot.replace(value.as_str()).is_some() {
-                return Err(Usage::Duplicate(name.clone()));
-            }
+            local_server::fill_slot(slot, value).map_err(|error| match error {
+                local_server::SlotError::Empty => Usage::Missing(name.clone()),
+                local_server::SlotError::Duplicate => Usage::Duplicate(name.clone()),
+            })?;
         }
         let endpoint = endpoint
             .map(str::parse::<Origin>)
             .transpose()
             .map_err(|InvalidOrigin| Usage::Endpoint)?;
-        // A configured endpoint may still turn out to be HTTPS, so only a given one settles this
-        // before any request.
-        if ca_cert.is_some()
-            && endpoint
-                .as_ref()
-                .is_some_and(|origin| origin.scheme == Scheme::Http)
-        {
+        if local_server::ca_cert_needs_https(ca_cert, endpoint.as_ref()) {
             return Err(Usage::CaCertNeedsHttps);
         }
         let command = if wait {
@@ -609,6 +601,7 @@ fn write_line(writer: &mut impl Write, value: &Value) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use local_server::Scheme;
     use serde_json::json;
 
     fn args(args: &[&str]) -> Vec<String> {

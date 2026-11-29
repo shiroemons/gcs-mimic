@@ -110,6 +110,30 @@ impl std::fmt::Display for Origin {
     }
 }
 
+/// Why an option's value cannot be stored. Each command reports these in its own words.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum SlotError {
+    Empty,
+    Duplicate,
+}
+
+/// Stores the value of an option given as `--name VALUE`: a nonempty value, at most once.
+pub(super) fn fill_slot<'a>(slot: &mut Option<&'a str>, value: &'a str) -> Result<(), SlotError> {
+    if value.is_empty() {
+        return Err(SlotError::Empty);
+    }
+    if slot.replace(value).is_some() {
+        return Err(SlotError::Duplicate);
+    }
+    Ok(())
+}
+
+/// Whether `--ca-cert` was given with an origin that is plain HTTP. A configured origin may
+/// still turn out to be HTTPS, so only an explicit one settles this before any request.
+pub(super) fn ca_cert_needs_https(ca_cert: Option<&str>, origin: Option<&Origin>) -> bool {
+    ca_cert.is_some() && origin.is_some_and(|origin| origin.scheme == Scheme::Http)
+}
+
 /// A configuration whose errors keep the origin it gives from being relied on.
 #[derive(Debug)]
 pub(super) struct Unreliable {
