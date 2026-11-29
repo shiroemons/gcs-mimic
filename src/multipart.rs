@@ -657,9 +657,7 @@ impl<B: Body<Data = Bytes> + Unpin> Multipart<B> {
                     return Ok(Some(self.pending.split_to(ready)));
                 };
                 let chunk = first.split_to(ready.min(first.len()));
-                if first.is_empty() {
-                    self.carry.pop_front();
-                }
+                self.carry.pop_front_if(|first| first.is_empty());
                 return Ok(Some(chunk));
             }
             if self.eof {
