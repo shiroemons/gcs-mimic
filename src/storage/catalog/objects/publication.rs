@@ -61,12 +61,17 @@ impl<'a> BucketAuthority<'a> {
     ) -> Result<Self, ObjectError> {
         let publication = BucketPublication::load(connection, bucket);
         let overwrite = match &publication {
-            Ok(settings) => super::super::policies::check_access_with_public(
+            Ok(settings) => super::super::policies::check_access_with(
                 connection,
                 bucket,
                 &settings.project,
                 access,
-                || settings.public_access(connection),
+                || {
+                    Ok((
+                        super::super::policies::read_policy(connection, bucket)?,
+                        settings.public_access(connection)?,
+                    ))
+                },
             )?,
             Err(ObjectError::BucketNotFound) => return Err(ObjectError::BucketNotFound),
             // Invalid settings still follow authorization and the caller's replay or selection.
@@ -137,19 +142,7 @@ impl BucketPublication {
         connection: &Connection,
         key: ObjectKey<'_>,
     ) -> Result<Option<StoredObject>, ObjectError> {
-        let (bucket, name) = key.parts();
-        const LIVE: &str = concat!(
-            "SELECT ",
-            object_columns!("?3 * 1000000"),
-            " FROM objects WHERE bucket = ?1 AND name = ?2 AND time_deleted IS NULL"
-        );
-        Ok(sql::row(
-            connection,
-            LIVE,
-            params![bucket, name, self.retention_period],
-            read_object,
-        )
-        .optional()?)
+        super::lookup_at_period(connection, key, None, self.retention_period)
     }
 
     pub(super) fn lookup_generation(
@@ -158,22 +151,7 @@ impl BucketPublication {
         key: ObjectKey<'_>,
         generation: Option<i64>,
     ) -> Result<Option<StoredObject>, ObjectError> {
-        let (bucket, name) = key.parts();
-        const VERSION: &str = concat!(
-            "SELECT ",
-            object_columns!("?4 * 1000000"),
-            " FROM objects WHERE bucket = ?1 AND name = ?2 AND generation = ?3 AND soft_delete_time IS NULL"
-        );
-        match generation {
-            Some(generation) => Ok(sql::row(
-                connection,
-                VERSION,
-                params![bucket, name, generation, self.retention_period],
-                read_object,
-            )
-            .optional()?),
-            None => self.lookup(connection, key),
-        }
+        super::lookup_at_period(connection, key, generation, self.retention_period)
     }
 
     /// Refuses a requested class the bucket's location cannot hold.

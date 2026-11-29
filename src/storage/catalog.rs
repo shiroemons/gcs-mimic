@@ -106,6 +106,7 @@ pub(crate) mod acl;
 
 mod bucket_list;
 mod bucket_update;
+mod bucket_view;
 mod buckets;
 mod close;
 mod connection;
