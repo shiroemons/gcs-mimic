@@ -223,7 +223,9 @@ fn body(
             let file = reader.into_reader();
             let mut decoder = crate::task::run_blocking("object-gzip-decoder", move || {
                 MultiGzDecoder::new(Input {
-                    reader: BufReader::new(file.take(stored_size)),
+                    // A buffer the size of one job's compressed budget lets a job read the
+                    // stored file at most twice rather than in default-sized pieces.
+                    reader: BufReader::with_capacity(CHUNK_BYTES, file.take(stored_size)),
                     budget: CHUNK_BYTES,
                 })
             })
