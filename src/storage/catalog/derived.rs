@@ -4,9 +4,7 @@ use super::{
     After, Catalog, UnixMillis, Work, objects,
     resumable::WriterGuard,
     resumable::writers::{ClaimError, KeyOrigin, WriterKey},
-    system_time_micros,
-    transfer_io::stage_path,
-    unix_micros,
+    system_time_micros, unix_micros,
 };
 use crate::storage::blob_id::BlobId;
 use crate::storage::catalog::sql::{self, CommitFailure};

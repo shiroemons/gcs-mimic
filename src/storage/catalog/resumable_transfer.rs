@@ -510,7 +510,7 @@ impl Catalog {
         self.0
             .storage
             .backend
-            .publish_resumable(self, lease.session.blob_id)
+            .publish_staged_blob(self, lease.session.blob_id)
             .await?;
         let session = lease.session.clone();
         let clock = self.0.policy.clock.clone();

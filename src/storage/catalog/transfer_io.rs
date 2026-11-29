@@ -6,14 +6,7 @@ use crate::{
     object::ObjectError,
     storage::failure::object_unavailable,
 };
-use std::{
-    io::{self, Read},
-    path::{Path, PathBuf},
-};
-
-pub(super) fn stage_path(data_dir: &Path, id: &BlobId) -> PathBuf {
-    id.staging_path(data_dir)
-}
+use std::io::{self, Read};
 
 pub(super) enum InputReader {
     Disk(std::fs::File),

@@ -23,9 +23,11 @@ pub(super) enum ReadAccess {
     ReadWrite,
 }
 
+/// Where blob bodies live. Request paths clone it into blocking jobs, so the disk variant shares
+/// its data directory path rather than copying it.
 #[derive(Clone)]
 pub(super) enum BlobBackend {
-    Disk(PathBuf),
+    Disk(Arc<Path>),
     Memory(Arc<Store>),
 }
 
@@ -219,7 +221,9 @@ impl BlobBackend {
         }
     }
 
-    pub(super) async fn publish_resumable(
+    /// Publishes the staged blob `id`: renames its disk stage into place, or snapshots its RAM
+    /// draft on the serialized writer.
+    pub(super) async fn publish_staged_blob(
         &self,
         catalog: &super::Catalog,
         id: BlobId,
@@ -302,7 +306,7 @@ impl BlobBackend {
                     id.staging_path(root),
                     lease,
                     #[cfg(test)]
-                    root.clone(),
+                    root.to_path_buf(),
                 )
                 .await?,
             )),

@@ -413,12 +413,8 @@ impl Catalog {
         }
         .await;
         if pin_attempted && outcome.is_err() {
-            self.discard_staged(objects::StagedBlob::pin(
-                &self.0.storage.backend,
-                &self.0.storage.data_dir,
-                id,
-            ))
-            .await;
+            self.discard_staged(objects::StagedBlob::new(&self.0.storage.backend, id))
+                .await;
         }
         self.reclaim_if(journaled).await;
         outcome

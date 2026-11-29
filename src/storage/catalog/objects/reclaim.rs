@@ -161,15 +161,16 @@ pub(in crate::storage::catalog) struct StagedBlob {
 }
 
 impl StagedBlob {
-    pub(in crate::storage::catalog) fn pin(
+    /// The blob `id` staged in `backend`, which leaves a file to unlink only on disk.
+    pub(in crate::storage::catalog) fn new(
         backend: &super::super::BlobBackend,
-        root: &Path,
         id: BlobId,
     ) -> Self {
-        Self {
-            id,
-            stage: (!backend.is_memory()).then(|| id.staging_path(root)),
-        }
+        let stage = match backend {
+            super::super::BlobBackend::Disk(root) => Some(id.staging_path(root)),
+            super::super::BlobBackend::Memory(_) => None,
+        };
+        Self { id, stage }
     }
 }
 

@@ -41,7 +41,7 @@ impl Data {
             file: Arc::new(file),
             path,
             #[cfg(test)]
-            data_dir: root.clone(),
+            data_dir: root.to_path_buf(),
         })
     }
 
@@ -80,7 +80,7 @@ impl Data {
             file: Arc::new(file),
             path,
             #[cfg(test)]
-            data_dir: root.clone(),
+            data_dir: root.to_path_buf(),
         })
     }
 

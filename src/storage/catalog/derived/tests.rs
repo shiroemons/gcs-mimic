@@ -608,7 +608,7 @@ async fn pinned_ranges_resume_after_source_deletion_restart_and_uncommitted_tail
         .await
         .unwrap();
     put(&catalog, "second", b"changed").await;
-    let output = stage_path(&path, &transfer.id);
+    let output = transfer.id.staging_path(&path);
     fs::OpenOptions::new()
         .append(true)
         .open(&output)
@@ -649,7 +649,7 @@ async fn recovery_restores_renamed_uncommitted_output_and_empty_sources() {
     put(&catalog, "empty", b"").await;
     let transfer = ready(&catalog, "empty").await;
     objects::publish_blob(
-        &stage_path(&path, &transfer.id),
+        &transfer.id.staging_path(&path),
         &transfer.id.blob_path(&path),
     )
     .unwrap();
@@ -1513,7 +1513,7 @@ async fn recovery_rejects_same_length_corrupted_acknowledged_prefix() {
         .await
         .unwrap();
     catalog.advance_derived(&transfer.id, 3).await.unwrap();
-    fs::write(stage_path(&path, &transfer.id), b"bad").unwrap();
+    fs::write(transfer.id.staging_path(&path), b"bad").unwrap();
     catalog.close().await.unwrap();
     drop(catalog);
     let catalog = Catalog::open(&path).await.unwrap();
