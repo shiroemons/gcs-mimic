@@ -50,7 +50,7 @@ impl From<ServiceError> for Status {
             ServiceError::Body(error) => match error {
                 BodyError::TooLarge => Self::resource_exhausted(error.to_string()),
                 BodyError::OutOfMemory => Self::unavailable(error.to_string()),
-                BodyError::Unreadable => Self::invalid_argument(error.to_string()),
+                BodyError::Unreadable(_) => Self::invalid_argument(error.to_string()),
             },
             ServiceError::StoredHeader(error) => Self::unavailable(error.to_string()),
             ServiceError::Time(error) => Self::unavailable(error.to_string()),

@@ -3,6 +3,7 @@
 
 use http_body_util::BodyExt;
 use hyper::body::{Body, Buf};
+use std::error::Error;
 
 /// The most one JSON document may occupy in memory: a request body, an expanded gzip body, a
 /// multipart metadata part, a form, an initialization entry or a source metadata record.
@@ -15,7 +16,7 @@ pub(crate) const RESOURCE_BODY_LIMIT: usize = 16 * 1024 * 1024;
 pub(crate) const RESOURCE_BODY_LIMIT_TEXT: &str = "16 MiB";
 
 /// Why a body could not be collected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum BodyError {
     /// The body is longer than the caller's bound.
     #[error("JSON request body exceeds the configured limit")]
@@ -25,14 +26,30 @@ pub(crate) enum BodyError {
     OutOfMemory,
     /// The transport failed while the body was read.
     #[error("Could not read request body")]
-    Unreadable,
+    Unreadable(#[source] Box<dyn Error + Send + Sync>),
+}
+
+/// Logs why a request body could not be read. The JSON and XML errors that answer a failed
+/// read carry only their reply, so the transport's cause is recorded here before it is dropped.
+pub(crate) fn report_unreadable(cause: &(dyn Error + 'static)) {
+    crate::diagnostics::emit_lazy(
+        crate::diagnostics::LogLevel::Debug,
+        crate::diagnostics::Event::RequestBodyReadFailed,
+        || {
+            serde_json::json!({
+                "message": "request body could not be read; check client request framing and transport",
+                "cause": crate::error::Report::chain(cause).to_string(),
+            })
+        },
+    );
 }
 
 /// Collect at most `cap` bytes; the caller must also bound transport frames and read time.
-pub(crate) async fn read_body<B: Body + Unpin>(
-    mut body: B,
-    cap: usize,
-) -> Result<Vec<u8>, BodyError> {
+pub(crate) async fn read_body<B>(mut body: B, cap: usize) -> Result<Vec<u8>, BodyError>
+where
+    B: Body + Unpin,
+    B::Error: Into<Box<dyn Error + Send + Sync>>,
+{
     if body.size_hint().lower() > cap as u64 {
         return Err(BodyError::TooLarge);
     }
@@ -44,7 +61,11 @@ pub(crate) async fn read_body<B: Body + Unpin>(
             .map_err(|_| BodyError::OutOfMemory)?;
     }
     while let Some(frame) = body.frame().await {
-        let frame = frame.map_err(|_| BodyError::Unreadable)?;
+        let frame = frame.map_err(|error| {
+            let cause = error.into();
+            report_unreadable(&*cause);
+            BodyError::Unreadable(cause)
+        })?;
         if let Ok(mut data) = frame.into_data() {
             let length = data.remaining();
             if length > cap - bytes.len() {
@@ -63,3 +84,6 @@ pub(crate) async fn read_body<B: Body + Unpin>(
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests;

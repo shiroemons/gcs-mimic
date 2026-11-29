@@ -685,12 +685,17 @@ pub(crate) fn body_cases() -> Vec<Case<BodyError>> {
         vec![
             case("TooLarge", BodyError::TooLarge),
             case("OutOfMemory", BodyError::OutOfMemory),
-            case("Unreadable", BodyError::Unreadable),
+            case(
+                "Unreadable",
+                BodyError::Unreadable(
+                    std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into(),
+                ),
+            ),
         ],
         |error| match error {
             BodyError::TooLarge => "TooLarge",
             BodyError::OutOfMemory => "OutOfMemory",
-            BodyError::Unreadable => "Unreadable",
+            BodyError::Unreadable(_) => "Unreadable",
         },
         &["TooLarge", "OutOfMemory", "Unreadable"],
     )

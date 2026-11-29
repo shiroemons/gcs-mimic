@@ -2,7 +2,7 @@
 //! and the transport gzip that Cloud Storage's front end removes before it routes a JSON API
 //! request.
 
-use crate::bounded_body::RESOURCE_BODY_LIMIT;
+use crate::bounded_body::{RESOURCE_BODY_LIMIT, report_unreadable};
 use crate::service::body::{Decoding, RequestBody, ResponseBody, boxed};
 use crate::service::context::RequestCtx;
 use crate::{auth::Caller, json::ApiError, json::JsonErrorResponse};
@@ -144,6 +144,7 @@ async fn expand_metadata(
     let mut compressed = Vec::new();
     while let Some(frame) = body.frame().await {
         let data = frame
+            .inspect_err(|error| report_unreadable(error))
             .map_err(|_| bad_request("Could not read compressed request body"))?
             .into_data()
             .map_err(|_| bad_request("Compressed JSON request trailers are unsupported"))?;

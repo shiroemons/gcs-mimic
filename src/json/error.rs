@@ -637,7 +637,7 @@ impl From<ServiceError> for ApiError {
                     error.to_string(),
                 ),
                 BodyError::OutOfMemory => Self::service_unavailable(error.to_string()),
-                BodyError::Unreadable => {
+                BodyError::Unreadable(_) => {
                     Self::new(StatusCode::BAD_REQUEST, "badRequest", error.to_string())
                 }
             },
