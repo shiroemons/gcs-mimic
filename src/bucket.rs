@@ -144,6 +144,9 @@ impl FromStr for StorageClass {
 pub(crate) const UNIFORM_ACCESS_LOCK_PERIOD: Duration = Duration::from_hours(90 * 24);
 
 /// Bucket metadata persisted by the catalog. Protocol adapters derive wire fields from it.
+///
+/// Only the fields that integration tests read through the testing API are `pub`; the rest stay
+/// `pub(crate)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BucketRecord {
     pub(crate) name: String,
