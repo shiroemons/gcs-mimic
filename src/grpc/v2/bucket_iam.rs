@@ -9,7 +9,9 @@ use crate::{
 use tonic::{Request, Response, Status};
 
 /// The bucket of an IAM resource. Managed folders and objects are valid IAM resources
-/// without a local policy store, so they are unsupported rather than malformed.
+/// without a local policy store, so they are unsupported rather than malformed. Unlike the
+/// routing comparison's `routing::iam_bucket`, this requires `projects/_/buckets/`, validates
+/// the bucket name for the profile and returns the bare ID.
 fn iam_bucket(resource: &str, profile: crate::profile::CompatProfile) -> Result<&str, Status> {
     if let Some((bucket, child)) = resource
         .strip_prefix("projects/_/buckets/")
