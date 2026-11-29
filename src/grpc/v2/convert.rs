@@ -11,7 +11,8 @@ use crate::{
     },
     csek::StoredHashes,
     object::{
-        CustomTime, ObjectError, ObjectRecord, retention::RetentionMode, unix_nanos::UnixNanos,
+        CustomTime, Generation, ObjectError, ObjectRecord, retention::RetentionMode,
+        unix_nanos::UnixNanos,
     },
     project::ProjectNumber,
     storage::Finality,
@@ -539,23 +540,30 @@ fn derived_fields(
 }
 
 /// Object ACL entries built from the helpers the JSON renderer uses, so IDs, etags and entity
-/// details agree with `objectAccessControls`.
+/// details agree with `objectAccessControls`. `object` was rendered from a stored record, so
+/// its generation is positive; one that is not is an internal error rather than a wrong ID.
 pub(crate) fn object_acl(
     object: &pb::Object,
     bucket: &str,
     project: &str,
     entries: &[AclEntry],
-) -> Vec<pb::ObjectAccessControl> {
+) -> Result<Vec<pb::ObjectAccessControl>, tonic::Status> {
+    let generation = Generation::try_from(object.generation).map_err(|cause| {
+        crate::grpc::status::with_source(
+            tonic::Status::internal("Rendered object has no valid generation"),
+            cause,
+        )
+    })?;
     let owner = AclOwner::Object {
         bucket,
         name: &object.name,
-        generation: object.generation,
+        generation,
         metageneration: object.metageneration,
     };
-    entries
+    Ok(entries
         .iter()
         .map(|entry| object_access_control(owner, project, entry))
-        .collect()
+        .collect())
 }
 
 /// A stored binding as IAM reports it; conditions are not supported, so none is stored.
@@ -746,7 +754,7 @@ mod tests {
         let object_owner = AclOwner::Object {
             bucket: "bucket",
             name: "object",
-            generation: 7,
+            generation: Generation::for_test(7),
             metageneration: 1,
         };
         for (kind, owner, role) in [
@@ -792,7 +800,7 @@ mod tests {
             AclOwner::Object {
                 bucket: "bucket",
                 name: "dir/object",
-                generation: 1_700_000_000_000_000,
+                generation: Generation::for_test(1_700_000_000_000_000),
                 metageneration: 2,
             },
         ];

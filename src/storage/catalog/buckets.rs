@@ -4,6 +4,7 @@ use crate::bucket::{
     lifecycle::{BucketLifecycle, LifecycleRules},
     name::BucketKey,
 };
+use crate::object::Generation;
 use std::num::NonZeroU64;
 
 const INSERT_BUCKET: &str = concat!(
@@ -298,7 +299,7 @@ fn insert_bucket_with_policy(
         last.checked_add(1)
             .ok_or_else(|| unavailable("generation exhausted"))?,
     );
-    record.generation = Some(generation);
+    record.generation = Some(Generation::try_from(generation).map_err(unavailable)?);
     let changed = insert_row(transaction, record, created, updated)?;
     if changed == 0 {
         return Err(CatalogError::AlreadyExists);
@@ -407,7 +408,7 @@ pub(super) fn read_bucket(row: &Row<'_>) -> rusqlite::Result<BucketRecord> {
         labels: row.get::<_, sql::Json<_>>("labels")?.0,
         lifecycle: BucketLifecycle::from_stored(row.get::<_, sql::Json<_>>("lifecycle")?.0),
         metageneration: row.get("metageneration")?,
-        generation: Some(row.get("generation")?),
+        generation: Generation::try_from(row.get::<_, i64>("generation")?).ok(),
         time_created: bucket_timestamps::read(row, "time_created", "time_created_nanos")?,
         updated: bucket_timestamps::read(row, "updated", "updated_nanos")?,
         object_retention_enabled: row.get("object_retention_enabled")?,

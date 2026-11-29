@@ -996,7 +996,7 @@ async fn create_get_delete_and_restart_preserve_every_field() {
     expected.updated = UNIX_EPOCH + Duration::from_micros(43_987_654);
     let created = catalog.insert_bucket(expected.clone()).await.unwrap();
     // The catalog assigns the generation; the first one is the creation time in nanoseconds.
-    expected.generation = Some(42_123_456_000);
+    expected.generation = Some(crate::object::Generation::for_test(42_123_456_000));
     assert_eq!(created, expected);
     assert_eq!(
         catalog.get_bucket("bucket", PERMISSIVE).await.unwrap(),
@@ -1657,7 +1657,7 @@ async fn failed_policy_migration_rolls_back_and_restarts_from_version_five() {
     for mut record in expected {
         // Schema 45 backfills each pre-existing bucket's generation from its creation time in
         // microseconds and schema 46 scales it to nanoseconds.
-        record.generation = Some(42_123_000_000);
+        record.generation = Some(crate::object::Generation::for_test(42_123_000_000));
         assert_eq!(
             catalog.get_bucket(&record.name, PERMISSIVE).await.unwrap(),
             Some(record)

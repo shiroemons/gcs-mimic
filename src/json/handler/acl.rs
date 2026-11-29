@@ -17,7 +17,7 @@ use crate::{
         acl::{AclOperation, AclRequest},
         buckets::UNIFORM_ACCESS_UPDATE_BUCKET_ACL,
     },
-    object::{ObjectRecord, owner::ObjectOwner},
+    object::{Generation, ObjectRecord, owner::ObjectOwner},
     service::access::{
         acl::{AclReader, object_acls},
         bucket_access,
@@ -212,7 +212,7 @@ impl From<&BucketRecord> for BucketVersion {
 pub(super) struct ObjectVersion {
     pub(super) bucket: String,
     pub(super) name: String,
-    pub(super) generation: i64,
+    pub(super) generation: Generation,
     metageneration: i64,
 }
 
@@ -221,7 +221,7 @@ impl From<&ObjectRecord> for ObjectVersion {
         Self {
             bucket: record.bucket.clone(),
             name: record.name.clone(),
-            generation: record.generation.get(),
+            generation: record.generation,
             metageneration: record.metageneration.get(),
         }
     }
@@ -239,11 +239,11 @@ impl ObjectVersion {
     /// completed before selections were applied per response.
     fn of_stored(resource: &Value) -> Option<Self> {
         let text = |field: &str| resource.get(field)?.as_str();
-        let number = |field: &str| text(field)?.parse().ok();
+        let number = |field: &str| text(field)?.parse::<i64>().ok();
         Some(Self {
             bucket: text("bucket")?.to_owned(),
             name: text("name")?.to_owned(),
-            generation: number("generation")?,
+            generation: Generation::try_from(number("generation")?).ok()?,
             metageneration: number("metageneration")?,
         })
     }
@@ -473,7 +473,7 @@ async fn object_acl_rows(
     }
     let generations = objects
         .iter()
-        .map(|object| (object.name.clone(), object.generation))
+        .map(|object| (object.name.clone(), object.generation.get()))
         .collect();
     Ok(object_acls(state, reader, bucket, generations)
         .await?
@@ -543,7 +543,7 @@ mod tests {
             (
                 version.bucket.as_str(),
                 version.name.as_str(),
-                version.generation,
+                version.generation.get(),
                 version.metageneration
             ),
             ("b", "o", 7, 2)

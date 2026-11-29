@@ -4,7 +4,7 @@
 //! `projectPrivate` canned ACL derived from the owning project, which is the documented default
 //! for a bucket created without `predefinedAcl` and its default object ACL.
 
-use crate::{auth::Role, project::ProjectNumber};
+use crate::{auth::Role, object::Generation, project::ProjectNumber};
 use serde::{Deserialize, Serialize};
 use std::{fmt, str::FromStr};
 
@@ -66,7 +66,7 @@ pub(crate) enum AclAccess {
 
 /// The resource whose ACL an operation reads or changes. A request names an object generation
 /// as `Option<i64>`, where `None` selects the live one; the state a read returns names the
-/// generation it selected.
+/// [`Generation`] it selected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum AclTarget<G = Option<i64>> {
     Bucket(String),
@@ -98,6 +98,9 @@ impl<G> AclTarget<G> {
 
 /// The resource that owns rendered entries, at the version their etags carry. The JSON API
 /// and Storage v2 gRPC render the same IDs and etags for an entry.
+///
+/// Metagenerations stay `i64` because a bucket's may be zero or negative in a catalog an earlier
+/// release wrote (see [`crate::bucket::BucketRecord::metageneration`]).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum AclOwner<'a> {
     Bucket {
@@ -109,14 +112,14 @@ pub(crate) enum AclOwner<'a> {
     Object {
         bucket: &'a str,
         name: &'a str,
-        generation: i64,
+        generation: Generation,
         metageneration: i64,
     },
 }
 
 impl<'a> AclOwner<'a> {
     /// The owner of the entries a read or change of `target` returned at `metageneration`.
-    pub(crate) fn of(target: &'a AclTarget<i64>, metageneration: i64) -> Self {
+    pub(crate) fn of(target: &'a AclTarget<Generation>, metageneration: i64) -> Self {
         match target {
             AclTarget::Bucket(bucket) => Self::Bucket {
                 bucket,

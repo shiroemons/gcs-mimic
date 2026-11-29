@@ -218,7 +218,7 @@ async fn import_publication_preserves_identity_settings_hold_and_atomic_prefix()
         .unwrap();
     // The catalog assigns the generation; with an unused allocator it is the creation time in
     // nanoseconds.
-    record.generation = Some(123_456_000);
+    record.generation = Some(crate::object::Generation::for_test(123_456_000));
     assert_eq!(
         admin
             .get_bucket(&BucketName::new("test-bucket").unwrap())

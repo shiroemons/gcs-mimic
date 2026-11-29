@@ -122,7 +122,7 @@ impl Storage {
                 continue;
             };
             if fields.acl {
-                object.acl = convert::object_acl(object, bucket, &acl.project, &entries);
+                object.acl = convert::object_acl(object, bucket, &acl.project, &entries)?;
             }
             if fields.owner {
                 object.owner = owner

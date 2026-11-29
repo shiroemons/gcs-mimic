@@ -2,12 +2,15 @@
 //! resource the same tag over the JSON API and gRPC, and the XML API quotes it for objects
 //! without an MD5, so every adapter derives tags here.
 
-use crate::{bucket::BucketRecord, object::ObjectRecord};
+use crate::{
+    bucket::BucketRecord,
+    object::{Generation, ObjectRecord},
+};
 
 /// The validator of one object generation. It carries no content hash, so a keyless metadata
 /// read of an encrypted object learns nothing about its plaintext.
 pub(crate) fn object_etag(object: &ObjectRecord) -> String {
-    revision_etag(Some(object.generation.get()), object.metageneration.get())
+    revision_etag(Some(object.generation), object.metageneration.get())
 }
 
 /// Cloud Storage encodes only the metageneration, so by inference from the encoding a recreated
@@ -19,8 +22,10 @@ pub(crate) fn bucket_etag(bucket: &BucketRecord) -> String {
 /// The unquoted base64 protobuf message Cloud Storage uses as an ETag: the generation as
 /// field 1 (objects only) and the metageneration as field 2 (field 1 for buckets). Recorded
 /// responses carry the same value in the `ETag` header and the resource `etag` field. ACL
-/// entries, buckets, objects and gRPC messages all share this encoding.
-pub(crate) fn revision_etag(generation: Option<i64>, metageneration: i64) -> String {
+/// entries, buckets, objects and gRPC messages all share this encoding. The metageneration is a
+/// plain `i64` because a bucket's may be zero or negative in an older catalog, and the varint
+/// encodes it as its two's complement.
+pub(crate) fn revision_etag(generation: Option<Generation>, metageneration: i64) -> String {
     /// Two tags and two varints of at most ten bytes each.
     const MAX_LEN: usize = 22;
 
@@ -61,7 +66,7 @@ pub(crate) fn revision_etag(generation: Option<i64>, metageneration: i64) -> Str
     };
     message.push(0x08);
     if let Some(generation) = generation {
-        message.varint(generation.cast_unsigned());
+        message.varint(generation.get().cast_unsigned());
         message.push(0x10);
     }
     message.varint(metageneration.cast_unsigned());
