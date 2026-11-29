@@ -265,7 +265,7 @@ Management routes refuse browser-initiated requests with 403 and unapproved DNS 
 | Item | Current value | Defined in | Documented in | Agree |
 | --- | --- | --- | --- | --- |
 | Registries | `ghcr.io/shiroemons/gcs-mimic`, `docker.io/shiroemons/gcs-mimic` (same digests) | `.github/workflows/ghcr.yaml`, `.github/workflows/dockerhub.yaml` | R, L, C, `docs/en/container-distribution.md` | Yes |
-| Tags | `X.Y.Z` immutable; `X.Y` and `latest` advance only; no major alias; digest references | `xtask/src/container.rs` `tags`, `scripts/container-release.sh` | `docs/en/container-distribution.md` | 14 |
+| Tags | `X.Y.Z` immutable; `X.Y`, the major alias `X` from `1.0.0` on, and `latest` advance only; digest references | `xtask/src/container.rs` `tags`, `scripts/container-release.sh` | `docs/en/container-distribution.md` | 14 |
 | Platforms | `linux/amd64`, `linux/arm64` | `.github/workflows/ghcr.yaml` | L, C | Yes |
 | Entrypoint and command | `ENTRYPOINT ["gcs-mimic"]`, `CMD ["serve"]` | `Dockerfile` | L, S `option-aliases.md` | Yes |
 | Image environment | `PATH=/usr/local/bin`, `GCS_MIMIC_LISTEN=0.0.0.0:4443`, `GCS_MIMIC_DATA_DIR=/var/lib/gcs-mimic`, `GCS_MIMIC_DEFAULT_SEED_DIR=/data` | `Dockerfile` | C, F | Yes |
@@ -549,7 +549,9 @@ The owner decided each of them on 2026-11-12. "Compatibly" has a price: an alias
 - **Breaking change if removed:** None; a new tag is additive.
 - **Fixable compatibly after the freeze:** Yes.
 - **Owner decision (2026-11-12):** Publish the major alias from `1.0.0` on: `1` advances with every stable `1.x.y` under the same advance-only rule as `X.Y`, and a release candidate never moves it. No `0` alias is published, because a `0.x` minor may break.
-- **Required change (with `1.0.0`, not implemented):** `tags` in `xtask/src/container.rs` and its tests, the tag allowlists in `scripts/container-release.sh` and `scripts/container-mirror.sh` with their tests, `docs/en/container-distribution.md` and the [release policy](release-policy.md). The workflows name no tags and do not change.
+- **Required change (ships with `1.0.0`):** `tags` in `xtask/src/container.rs` and its tests, the tag allowlists in `scripts/container-release.sh` and `scripts/container-mirror.sh` with their tests, `docs/en/container-distribution.md` and the [release policy](release-policy.md). The workflows name no tags and do not change.
+- **Implemented scope:** `tags` adds the major alias after `X.Y` for a stable version whose major is not `0` when no newer stable release shares its major, so a `1.x.y` published after `2.0.0` still advances `1` and leaves `latest` alone. Both scripts accept that tag only when it equals the version's major and the major is not `0`. The release policy already stated the rule; `docs/en/container-distribution.md` now lists the tag.
+- **Verification limit:** The policy tests and the mocked GHCR and Docker Hub publication scripts cover the alias. No release has published it to a registry; `1.0.0` is the first.
 
 #### 16. Add a format version where none exists
 

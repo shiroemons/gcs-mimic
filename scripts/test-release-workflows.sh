@@ -115,7 +115,7 @@ run_publication() {
 for scenario in candidate highest_stable older_stable; do
   case "$scenario" in
     candidate) export VERSION=1.0.0-rc.2 WORKFLOW_TEST_TAGS=1.0.0-rc.2; latest=false ;;
-    highest_stable) export VERSION=1.0.0 WORKFLOW_TEST_TAGS=$'1.0.0\n1.0\nlatest'; latest=true ;;
+    highest_stable) export VERSION=1.0.0 WORKFLOW_TEST_TAGS=$'1.0.0\n1.0\n1\nlatest'; latest=true ;;
     older_stable) export VERSION=0.17.2 WORKFLOW_TEST_TAGS=$'0.17.2\n0.17'; latest=false ;;
   esac
   export RELEASE_TAG="v$VERSION" WORKFLOW_TEST_RELEASES=$'0.17.1\n1.0.0'

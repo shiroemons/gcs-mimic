@@ -1134,7 +1134,7 @@
       ],
       "source_checked_at": "2026-10-22",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Configured v-tag binary Release success calls native amd64/arm64 container verification and GHCR publication. Exact versions remain immutable; minor/latest aliases advance by numeric stable version order. Images retain project/Cargo/Rust/native/OS notices, SPDX SBOM and SLSA provenance. ghcr.io/shiroemons/gcs-mimic:0.1.1 is the first published image and 0.1.3 the latest; see docs/en/releases/0.1.1.md and docs/en/evidence/dist-release-notes.md.",
+      "notes": "Configured v-tag binary Release success calls native amd64/arm64 container verification and GHCR publication. Exact versions remain immutable; minor, major (from 1.0.0) and latest aliases advance by numeric stable version order. Images retain project/Cargo/Rust/native/OS notices, SPDX SBOM and SLSA provenance. ghcr.io/shiroemons/gcs-mimic:0.1.1 is the first published image and 0.1.3 the latest; see docs/en/releases/0.1.1.md and docs/en/evidence/dist-release-notes.md.",
       "dependencies": [
         "DIST-001",
         "DIST-002"
@@ -1144,10 +1144,11 @@
       "acceptance_cases": [
         {
           "id": "DIST-003-TAGS",
-          "description": "Accept canonical stable and -rc.N versions with positive N, reject other prereleases/build metadata/leading zeros, publish only exact candidate tags, and advance minor/latest aliases using stable versions alone without rolling them backwards; never emit a zero-major alias.",
+          "description": "Accept canonical stable and -rc.N versions with positive N, reject other prereleases/build metadata/leading zeros, publish only exact candidate tags, and advance minor, major (from 1.0.0, within one major line) and latest aliases using stable versions alone without rolling them backwards; never emit a zero-major alias.",
           "result": "PASS",
           "test_ids": [
             "aliases_never_move_backwards_and_zero_major_is_not_an_alias",
+            "the_major_alias_follows_the_highest_stable_release_of_its_line",
             "malformed_and_unsupported_prerelease_versions_cannot_publish",
             "candidates_publish_only_the_exact_tag_and_never_affect_stable_aliases",
             "release_version_grammar_matches_shell_and_workflows",
@@ -1179,6 +1180,7 @@
       ],
       "test_ids": [
         "aliases_never_move_backwards_and_zero_major_is_not_an_alias",
+        "the_major_alias_follows_the_highest_stable_release_of_its_line",
         "malformed_and_unsupported_prerelease_versions_cannot_publish",
         "candidates_publish_only_the_exact_tag_and_never_affect_stable_aliases",
         "release_version_grammar_matches_shell_and_workflows",
@@ -1187,6 +1189,20 @@
         "ghcr-tag-publication"
       ],
       "verification": [
+        {
+          "command": "cargo test -p xtask --lib --locked --offline -- container:: release::version; bash scripts/test-container-release.sh; bash scripts/test-container-mirror.sh",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/container-distribution.md",
+          "test_ids": [
+            "aliases_never_move_backwards_and_zero_major_is_not_an_alias",
+            "the_major_alias_follows_the_highest_stable_release_of_its_line",
+            "malformed_and_unsupported_prerelease_versions_cannot_publish",
+            "candidates_publish_only_the_exact_tag_and_never_affect_stable_aliases",
+            "release_version_grammar_matches_shell_and_workflows",
+            "candidates_order_numerically_before_the_final_release"
+          ]
+        },
         {
           "command": "cargo test -p xtask --locked --offline release::; cargo test -p xtask --locked --offline container::; bash scripts/test-container-release.sh",
           "result": "PASS",
@@ -1232,10 +1248,10 @@
       ],
       "sdk_evidence": [],
       "known_deviations": [
-        "Identical-input manifest retry has not been exercised on GHCR. Candidate publication has local policy and mocked publication coverage but has not run on GitHub or a registry. SBOM/provenance are unsigned and do not establish vulnerability absence or byte-identical rebuilds."
+        "Identical-input manifest retry has not been exercised on GHCR. Candidate publication has local policy and mocked publication coverage but has not run on GitHub or a registry; the same holds for the major alias until 1.0.0 publishes it. SBOM/provenance are unsigned and do not establish vulnerability absence or byte-identical rebuilds."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-10"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DIST-004",

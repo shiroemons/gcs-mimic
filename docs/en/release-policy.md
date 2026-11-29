@@ -222,9 +222,10 @@ freshness of the release inputs (see the
 [dependency policy](dependency-policy.md#ci-lanes)), Foundation checks and all
 native suites. The
 [GHCR procedure](container-distribution.md) adds native image checks, immutable
-version tags, stable-only advancing minor/latest aliases and digest reports after binary
-Release creation. A configured workflow alone does not show that a given
-release succeeded on every platform; check each release's workflow runs.
+version tags, stable-only advancing minor, major and latest aliases and digest
+reports after binary Release creation. A configured workflow alone does not
+show that a given release succeeded on every platform; check each release's
+workflow runs.
 
 ## License and redistribution
 
