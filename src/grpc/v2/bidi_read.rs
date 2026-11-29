@@ -178,6 +178,8 @@ impl Storage {
         }
         let target = object_key.into_target(Some(entry.generation));
         let (record, mut reader, _) = self
+            .state
+            .catalog
             .open_readable(target, Default::default(), access, key)
             .await
             .map_err(|error| {
@@ -242,6 +244,8 @@ impl Storage {
             let conditions = ObjectConditions::from(&spec);
             let target = object_key.into_target(generation.map(Generation::get));
             let (record, reader, finality) = self
+                .state
+                .catalog
                 .open_readable(target, conditions, &access, key)
                 .await
                 .map_err(|e| super::access_status(naming_object(bucket, object)(e), caller))?;
