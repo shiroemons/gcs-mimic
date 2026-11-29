@@ -33,8 +33,22 @@ pub(crate) struct ObjectInsertParams {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ObjectGetParams {
     pub(crate) projection: Projection,
-    pub(crate) media: bool,
-    pub(crate) soft_deleted: bool,
+    pub(crate) payload: ReadPayload,
+    pub(crate) generation_state: ReadState,
+}
+
+/// What an object read returns: its metadata resource or its media (`alt=media`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReadPayload {
+    Metadata,
+    Media,
+}
+
+/// Which state of the named generation an object read addresses (`softDeleted`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReadState {
+    Live,
+    SoftDeleted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,7 +260,7 @@ impl ObjectRequest {
     /// Whether the request downloads object media.
     pub(crate) fn is_media_read(&self) -> bool {
         match self {
-            Self::Get { params, .. } => params.media,
+            Self::Get { params, .. } => params.payload == ReadPayload::Media,
             Self::Restore { .. }
             | Self::Move(_)
             | Self::Copy(_)
@@ -264,7 +278,7 @@ impl ObjectRequest {
     /// transfer and not only its catalog waits.
     pub(crate) fn transfers_data(&self) -> bool {
         match self {
-            Self::Get { params, .. } => params.media,
+            Self::Get { params, .. } => params.payload == ReadPayload::Media,
             Self::Insert(_)
             | Self::Copy(_)
             | Self::Compose(_)
@@ -403,7 +417,8 @@ impl<'a> ObjectPath<'a> {
             Self::Download { object, .. } => {
                 let name = path_object(object)?;
                 let request = parse_object_query(method, bucket, QueryObject::Named(name), uri)?;
-                if matches!(&request, ObjectRequest::Get { params, .. } if !params.media) {
+                if matches!(&request, ObjectRequest::Get { params, .. } if params.payload == ReadPayload::Metadata)
+                {
                     return Err(ApiError::new(
                         StatusCode::BAD_REQUEST,
                         "notDownload",
@@ -468,9 +483,9 @@ fn parse_object_query(
         QueryObject::Named(_) => None,
     };
     let content_encoding = take_common_parameters(method, &mut query)?;
-    let media = match query.remove("alt").as_deref() {
-        None | Some("json") => false,
-        Some("media") if matches!(*method, Method::GET | Method::HEAD) => true,
+    let payload = match query.remove("alt").as_deref() {
+        None | Some("json") => ReadPayload::Metadata,
+        Some("media") if matches!(*method, Method::GET | Method::HEAD) => ReadPayload::Media,
         Some("media") => {
             return Err(ApiError::invalid_parameter(
                 "alt=media requires GET or HEAD",
@@ -515,7 +530,7 @@ fn parse_object_query(
                 bucket,
                 name,
                 conditions,
-                media,
+                payload,
             };
             parse_named_object_query(method, target, query)
         }
@@ -713,7 +728,7 @@ struct QueryTarget {
     bucket: BucketKey,
     name: String,
     conditions: ObjectConditions,
-    media: bool,
+    payload: ReadPayload,
 }
 
 fn parse_named_object_query(
@@ -725,7 +740,7 @@ fn parse_named_object_query(
         bucket,
         name,
         conditions,
-        media,
+        payload,
     } = target;
     let target = ObjectTarget::from_bucket(bucket, name, take_long(&mut query, "generation")?);
     if method == Method::PATCH || method == Method::PUT {
@@ -754,8 +769,14 @@ fn parse_named_object_query(
         }));
     }
     if matches!(*method, Method::GET | Method::HEAD) {
-        let soft_deleted = boolean(&mut query, "softDeleted")?;
-        if soft_deleted && (target.generation.is_none() || media) {
+        let generation_state = if boolean(&mut query, "softDeleted")? {
+            ReadState::SoftDeleted
+        } else {
+            ReadState::Live
+        };
+        if generation_state == ReadState::SoftDeleted
+            && (target.generation.is_none() || payload == ReadPayload::Media)
+        {
             return Err(ApiError::invalid_argument(
                 "softDeleted=true requires generation and forbids alt=media; use generation=123&softDeleted=true",
             ));
@@ -766,8 +787,8 @@ fn parse_named_object_query(
             conditions,
             params: ObjectGetParams {
                 projection,
-                media,
-                soft_deleted,
+                payload,
+                generation_state,
             },
         });
     }

@@ -187,7 +187,7 @@ fn obj_route_001_media_upload_metadata_download_delete() {
             request(Method::GET, &format!("{prefix}/storage/v1/b/abc/o/dir%2F%E7%8C%AB+%252F?alt=media&generation=7&{query}")).unwrap(),
             ObjectRequest::Get {
                 target: ObjectTarget::new("abc", "dir/猫+%2F", Some(7)), conditions,
-                params: ObjectGetParams { projection: Projection::NoAcl, media: true, soft_deleted: false },
+                params: ObjectGetParams { projection: Projection::NoAcl, payload: ReadPayload::Media, generation_state: ReadState::Live },
             }
         );
     }
@@ -198,7 +198,10 @@ fn obj_route_001_media_upload_metadata_download_delete() {
                 generation: None,
                 ..
             },
-            params: ObjectGetParams { media: false, .. },
+            params: ObjectGetParams {
+                payload: ReadPayload::Metadata,
+                ..
+            },
             ..
         }
     );
@@ -255,7 +258,10 @@ fn obj_route_002_namespace_and_method_boundaries() {
     assert_matches!(
         request(Method::HEAD, "/storage/v1/b/abc/o/file").unwrap(),
         ObjectRequest::Get {
-            params: ObjectGetParams { media: false, .. },
+            params: ObjectGetParams {
+                payload: ReadPayload::Metadata,
+                ..
+            },
             ..
         }
     );
@@ -266,7 +272,10 @@ fn obj_route_002_namespace_and_method_boundaries() {
         assert_matches!(
             request(Method::HEAD, path).unwrap(),
             ObjectRequest::Get {
-                params: ObjectGetParams { media: true, .. },
+                params: ObjectGetParams {
+                    payload: ReadPayload::Media,
+                    ..
+                },
                 ..
             }
         );

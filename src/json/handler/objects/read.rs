@@ -51,7 +51,7 @@ pub(super) async fn get(
         requested,
         conditions,
     };
-    if params.media {
+    if params.payload == json::ReadPayload::Media {
         return media(request, ctx, access, target).await;
     }
     metadata(request, ctx, access, target, fields).await
@@ -389,7 +389,7 @@ async fn metadata(
     } = target;
     let key = crate::csek::request_key(request.headers())?;
     let catalog = &ctx.state.catalog;
-    let record = if params.soft_deleted {
+    let record = if params.generation_state == json::ReadState::SoftDeleted {
         let ObjectTarget {
             bucket,
             name,
