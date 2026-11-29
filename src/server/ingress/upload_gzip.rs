@@ -18,7 +18,10 @@ use super::{
 use crate::service::body::{DecodedBody, Decoding, RequestBody};
 use crate::{
     json::ApiError,
-    service::{chunk_body, gzip::GzipError, upload_drive::CHUNK_BYTES},
+    service::{
+        chunk_body,
+        gzip::{CHUNK_BYTES, GzipError},
+    },
 };
 use bytes::{Buf, Bytes};
 use http_body_util::BodyExt;

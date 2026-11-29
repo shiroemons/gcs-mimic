@@ -7,7 +7,7 @@ use crate::{
         body::RequestBody,
         context::ObjectCtx,
     },
-    storage::{ChunkWait, admin::AdminError, failure::object_unavailable},
+    storage::{ChunkWait, UPLOAD_CHUNK_BYTES, admin::AdminError, failure::object_unavailable},
     time_limit::TimeLimit,
 };
 use http_body_util::BodyExt;
@@ -192,9 +192,6 @@ pub(crate) enum Streamed {
     Stopped,
 }
 
-/// The largest chunk a body producer hands on at once.
-pub(crate) const CHUNK_BYTES: usize = 64 * 1024;
-
 /// Streams `body` into the upload channel, at most `max_bytes` of it, and checks the SHA-256 the
 /// client declared once the body ends.
 pub(crate) async fn stream_upload(
@@ -221,7 +218,7 @@ pub(crate) async fn stream_upload(
         // copy keeps what the two-slot channel retains bounded; larger frames are still split
         // into 64 KiB chunks.
         while !bytes.is_empty() {
-            let part = bytes.split_to(bytes.len().min(CHUNK_BYTES));
+            let part = bytes.split_to(bytes.len().min(UPLOAD_CHUNK_BYTES));
             if sender.send(Ok(UploadChunk::Data(part))).await.is_err() {
                 // Preserve the catalog's original failure when it stops accepting the body.
                 return Ok(Streamed::Stopped);

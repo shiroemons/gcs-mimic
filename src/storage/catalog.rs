@@ -74,7 +74,7 @@ mod objects;
 mod soft_delete;
 pub(crate) use objects::{
     FoldersAsPrefixes, FrameLimit, ListQueryError, ObjectFrames, ObjectListCursor, ObjectListPage,
-    ObjectListQuery, ObjectReader, ObjectUpload,
+    ObjectListQuery, ObjectReader, ObjectUpload, UPLOAD_CHUNK_BYTES,
 };
 pub(crate) use soft_delete::RestoreAccess;
 

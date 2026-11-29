@@ -6,7 +6,6 @@
 use super::activity::{ObjectActivity, record_progress};
 use super::body::{ResponseBody, boxed, empty_response};
 use super::context::ObjectCtx;
-use super::upload_drive::CHUNK_BYTES;
 use crate::{
     object::{ObjectError, ObjectRecord},
     storage::{ObjectReader, failure::object_unavailable},
@@ -17,6 +16,10 @@ use http_body_util::{BodyExt, Full};
 use hyper::{HeaderMap, Method, Response, StatusCode, header::HeaderValue};
 use std::io::{self, BufRead, BufReader, Read};
 use tokio::sync::watch;
+
+/// The most bytes one decoder job reads from its input or hands on, upload and download alike,
+/// so a job holds its blocking thread briefly and one decoded chunk stays small.
+pub(crate) const CHUNK_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum GzipError {

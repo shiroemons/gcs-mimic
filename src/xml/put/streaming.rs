@@ -5,7 +5,9 @@ use crate::{
     auth::signature::Streaming,
     service::upload_drive::{Sha256Check, Streamed},
 };
-use crate::{object::UploadChunk, service::upload_drive::UploadSender};
+use crate::{
+    object::UploadChunk, service::upload_drive::UploadSender, storage::UPLOAD_CHUNK_BYTES,
+};
 use http_body_util::BodyExt;
 use ring::digest;
 
@@ -144,9 +146,6 @@ async fn plain(
     Ok(())
 }
 
-/// The most bytes one delivery passes to the catalog.
-const DELIVERY_BYTES: usize = 64 * 1024;
-
 /// Whether the catalog still reads the upload after a delivery.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Delivery {
@@ -178,7 +177,7 @@ impl Reader<'_> {
         let size = self
             .buffer
             .len()
-            .min(DELIVERY_BYTES)
+            .min(UPLOAD_CHUNK_BYTES)
             .min(usize::try_from(limit).unwrap_or(usize::MAX));
         self.buffer.split_to(size)
     }
