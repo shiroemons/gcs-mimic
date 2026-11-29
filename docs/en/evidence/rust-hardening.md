@@ -720,3 +720,73 @@ nine reasoned suppressions on the host. The test-clock baseline rows of the
 two resumable test files moved with the same counts. The cross-target checks
 counted zero new Clippy violations and zero ratcheted findings for Windows
 MSVC, Linux GNU and Linux musl. The ledger check validated 611 feature rows.
+
+## Final source, 2026-11-29
+
+This is the final verification on the integrated source. The Catalog round
+trips, Body I/O, Types and Catalog structure phases have no section of their
+own. This run is their evidence: it links their tests to the acceptance cases
+and runs them on the final source.
+
+What changed:
+
+- **A flaky test.**
+  `storage::tests::resumable_lifecycle::scheduler_retries_failed_cleanup_and_clears_its_error_after_repair`
+  ran a maintenance pass by hand while the scheduler, woken by the clock, ran
+  its own. When the scheduler's pass held the expired session, the pass run by
+  hand skipped it as busy and succeeded. With 16 copies of the test binary
+  running at once, it failed 9 times in 1,280 runs. It had failed five CI
+  runs since 2026-11-28, four of them on `main`, the last at `1cc24ac45`.
+  The test now waits for the scheduler to record the failed cleanup, and
+  it passed 1,280 runs under the same load.
+  `cleanup_failure_is_visible_durable_and_retryable_without_losing_the_slot`
+  still covers a failing pass run by hand.
+- **The consolidation table.** Three of its rules still had a second
+  implementation:
+  - Each adapter wrote the 1,000-entry listing cap as a literal or a constant
+    of its own: the JSON object, bucket and HMAC key listings, the XML object,
+    multipart and bucket listings, and the gRPC page size. Each now reads
+    `page_token::MAX_PAGE`.
+    The catalog's own read limits and the gRPC refusal text that names 1000
+    keep their values.
+  - The uniform-access bucket ACL refusal had two names for one text.
+    `json::buckets::UNIFORM_ACCESS_UPDATE_BUCKET_ACL` is now the only one.
+  - The legacy gRPC object hid the hashes of an encrypted object with a check
+    of its own. It now asks `StoredHashes::keyless`. The legacy API refuses
+    encryption parameters, so the answer is the same.
+- **The ledger.** The ten pending cases link the tests of the finished slices
+  and pass. The row gains 175 test IDs, a `just check` record for them and a
+  `just check-sdk` record for its Go tests. Acceptance is `COMPLETE`. The row
+  stays `PARTIAL` because its dependencies, DESIGN-070 and DESIGN-098, are not
+  implemented.
+  - The errors case now states what the error model section requires of
+    `ApiError`: private fields in the JSON adapter, and no name in domain code
+    or in the XML and gRPC adapters. The HTTP transport in `src/server` and
+    the `testing` facade still name it.
+  - The bare ID `error_text_and_sources` named the binary's test, which moved
+    to `app::error_text_and_sources` with the public facade. The case, the row
+    and the 2026-11-27 record use the new name.
+
+| Case | Linked tests show | Not covered |
+| --- | --- | --- |
+| `DESIGN-105-GOLDENS` | The 12 error, persisted-format and bucket-default goldens pass on the final source. | — |
+| `DESIGN-105-READ-ROUTING` | `assert_point_read` runs each moved read three ways: on the pool, behind an exclusive reservation, and on a reader with no catalog, which falls back to the writer. It checks the job counts of each way, and that no pooled read answered `SQLITE_READONLY`. Each check sees the committed write. `Catalog::close` repeats the read-only check in every library test that closes a catalog. | — |
+| `DESIGN-105-ROUND-TRIPS` | Tests pin the counts after the change for every counted row: XML part and completion, maintenance, reclamation, bucket creation and notification configuration, delete and upload authority, the ACL projections, rewrite, admin batch cleanup, the outbox poll, the moved point reads and the lifecycle page. | The writer settings, `get_ref` and read cache rows change CPU, allocations or `close(2)` calls, not job counts; `a_catalog_write_releases_the_cached_descriptors` checks that the stale files close off the catalog thread. The counts before the change are the design's measurements, which no test reruns. |
+| `DESIGN-105-BODY-IO` | Each durable path has a failed write, a failed sync, a crash snapshot and a power-loss snapshot: the single-request upload behind `put_object_prechecked`, the resumable write, the XML part and assembly, the derived advance, compose and the single-source copy. Stalled uploads leave blocking workers free, and a cancelled copy stops at its next buffer. The multipart parser streams large media with a bounded carry between frames. | JSON media and multipart, XML PUT and POST, and gRPC writes all reach `put_object_prechecked`, and gRPC resumable writes reach `write_resumable_session`. Only the JSON media upload is snapshotted, and gRPC has no fault test of its own. No test counts blocking-pool jobs per copy. |
+| `DESIGN-105-PROTOCOL` | Multipart and batch framing, `ReadObject` message sizes, cancellation, ranges and checksums, and the smaller items: the gRPC resumable tail, the query parsed once, signed URLs over the raw query, ACL subjects only for `projection=full`, the diagnostics level check, the XML writer, the JWT cache, gRPC intake hashing, the HTTP/1 head limit and the 64 KiB read buffer. | Allocation-only items have no test: boxing the `ReadObject` body once, the gRPC resumable tail reservation, and trying a read already at hand. |
+| `DESIGN-105-ERRORS` | The three goldens and the gRPC domain tests map every variant. The `error_text_and_sources` tests pin each error's text and source, joining a chain writes adjacent equal messages once, and `text::error_displays_source` refuses a format that prints its source. `text::io_error_other` and the suppression tests cover the remaining exceptions. The layer rules keep domain code and the XML and gRPC adapters from naming `ApiError`. | The transport and the `testing` facade name `ApiError`, as the case states. |
+| `DESIGN-105-TYPES` | `Generation`, `Metageneration`, `CustomTime`, stored completions, bucket and object keys, session identifiers and configuration assembly and diagnostics, with the persisted-format goldens. | Both `BucketKey` constructors keep the name as given, so they agree by construction; no test compares them. |
+| `DESIGN-105-RULES` | Each of the 17 rows has one implementation, and a test covers it. | The table's own exceptions stay: each adapter keeps its token messages, XML copy refuses any idempotency token, and `xtask` keeps its own date code. |
+| `DESIGN-105-LINTS` | The Rules table test, the workspace deny test, the `text::io_error_other` and test layout tests, and 19 property tests of the listed parsers. `clippy.toml` lists `serde_json::Map::remove`, `Map::remove_entry`, `Mutex::lock`, `RwLock::read` and `RwLock::write` under `disallowed-methods`. | No test reads `clippy.toml`. |
+| `DESIGN-105-LIFECYCLE` | The catalog installs its authentication profile and parent policy at open. Close and shutdown wait for tracked work and start none, and a panicking task still releases its shutdown token. | The catalog has no setter for its options, and no test asserts that they cannot change after open. |
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Shared checks | `just check` | Passed in 372 s at `f39d451e0`, with this section uncommitted. The production gate counted 0 new violations, 0 ratcheted findings and 9 reasoned suppressions on the host, and 0 new Clippy violations and 0 ratcheted findings for Windows MSVC, Linux GNU and Linux musl. All 15 test binaries and the doctests passed, including 2,861 library tests |
+| SDK suites | `just check-sdk` | Passed in 43 s: Go (96 top-level tests; `TestV2RSASignedTransfers` needs HTTPS and is skipped), Ruby 4.0.10, Node.js current and 8, Python 3.15.2, PHP 8.5.13, Java, .NET 10 and 11, and the official Rust SDK with `arrow-object-store` |
+| Scorecard | `bash sdk-scorecard/run.sh gcs-mimic` | 100/100, core 100/100, in 517 s on a clean tree at `f39d451e0`: Go 66/66, Ruby 57/57, Node.js 59/59, PHP 60/60, Python 63/63, Java 79/79, .NET 72/72, Rust 54/54 and C++ 61/61, with 10 cases n/a |
+| Flaky test | the library test binary with `--exact`, 16 loops at once | 9 failures in 1,280 runs before the fix; 0 in 1,280 after it |
+| Linked test IDs | `cargo test --locked --workspace -- --list` | Every linked ID names one listed test |
+| Ledger and matrices | `cargo xtask compatibility check`, `cargo xtask compatibility render` and `cargo test --locked -p xtask` | Passed, 611 feature rows; the matrices did not change |
+
+`cargo xtask dependencies check` was not run.

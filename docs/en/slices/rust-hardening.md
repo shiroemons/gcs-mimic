@@ -1573,7 +1573,7 @@ remove none, so the rule reaches zero tolerance as early as possible.
 | --- | --- |
 | Behavior decisions | the owner's choices, with ledger rows, gaps, release note and docs |
 | Test layout | after code moves: `*_tests.rs` files and directories moved, ledger IDs renamed, the `xtask` check |
-| Final verification | full suite, `just check-sdk`, the nine-SDK scorecard |
+| Final verification | full suite, `just check-sdk`, the nine-SDK scorecard. Done on 2026-11-29: the acceptance cases link their tests and pass, and the [evidence](../evidence/rust-hardening.md#final-source-2026-11-29) records the run |
 
 The release candidate then follows the [release policy](../release-policy.md#the-100-gate).
 
