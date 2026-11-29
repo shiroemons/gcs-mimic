@@ -15,6 +15,7 @@ use hyper::{Method, Request, StatusCode, body::Bytes, header};
 use hyper_util::rt::TokioIo;
 use serde_json::Value;
 use std::{
+    fmt::Write as _,
     io::{self, Write},
     path::{Path, PathBuf},
     time::Duration,
@@ -302,8 +303,11 @@ impl Endpoint {
         };
         let causes =
             std::iter::successors(std::error::Error::source(&failure), |cause| cause.source())
-                .map(|cause| format!(" ({cause})"))
-                .collect::<String>();
+                .fold(String::new(), |mut causes, cause| {
+                    // Writing to a `String` cannot fail.
+                    let _ = write!(causes, " ({cause})");
+                    causes
+                });
         let advice = fail(format!(
             "Cannot use the server at {}: {failure}{causes}; {check}",
             self.origin
