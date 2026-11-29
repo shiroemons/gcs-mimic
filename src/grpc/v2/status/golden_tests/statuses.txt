@@ -1119,8 +1119,8 @@ details: none
 
 == ResumableError::NotFound
 -- WriteObject
-code: Internal (13)
-message: "We encountered an internal error. Please try again."
+code: NotFound (5)
+message: "No resumable write has this upload_id, or it has expired; call StartResumableWrite to start the upload again"
 details: none
 -- QueryWriteStatus: same as WriteObject
 

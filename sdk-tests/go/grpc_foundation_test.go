@@ -132,7 +132,7 @@ func TestGRPCFoundationStrictAuth(t *testing.T) {
 	defer conn.Close()
 	// A well-formed upload_id in an absent bucket reaches shared authorization without
 	// creating state: rejected and absent credentials fail authentication, and the admin gets
-	// the INTERNAL that Cloud Storage answered an upload_id naming no session (recorded, case
+	// the NOT_FOUND of an upload_id naming no session (Cloud Storage answered INTERNAL, case
 	// grpc-probe-inferred-upload-ids).
 	request := grpcIOMessage(t, "CancelResumableWriteRequest", map[string]any{"upload_id": "grpc-foundation-absent/" + strings.Repeat("0", 64)})
 	// A readable upload_id needs the routing metadata naming its bucket (recorded 2026-11-18,
@@ -148,7 +148,7 @@ func TestGRPCFoundationStrictAuth(t *testing.T) {
 		{"Basic garbage", "another-bucket", codes.Unauthenticated},
 		{"Bearer unknown", "another-bucket", codes.Unauthenticated},
 		{"Bearer local-admin-token", "another-bucket", codes.InvalidArgument},
-		{"Bearer local-admin-token", "grpc-foundation-absent", codes.Internal},
+		{"Bearer local-admin-token", "grpc-foundation-absent", codes.NotFound},
 	} {
 		ctx, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(context.Background(), "x-goog-request-params", "bucket=projects/_/buckets/"+attempt.bucket), 3*time.Second)
 		if attempt.token != "" {

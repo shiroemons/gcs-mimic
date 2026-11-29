@@ -471,14 +471,15 @@ func TestGRPCCancelResumableWrite(t *testing.T) {
 	if err := cancelUpload(rerouted); err != nil {
 		t.Fatalf("cancel after refused cancels=%v", err)
 	}
-	// Recorded 2026-11-18: text that is no upload ID is INVALID_ARGUMENT; an ID the service
-	// cannot read fails as INTERNAL, and so does an ID that names no session (recorded, case
+	// Recorded 2026-11-18: text that is no upload ID is INVALID_ARGUMENT. An ID the service
+	// cannot read and an ID that names no session are NOT_FOUND, which the client does not
+	// retry; Cloud Storage answered both with INTERNAL (recorded 2026-11-18 and in case
 	// grpc-probe-inferred-upload-ids).
 	for id, code := range map[string]codes.Code{
 		"":                               codes.InvalidArgument,
 		bucket.BucketName():              codes.InvalidArgument,
-		bucket.BucketName() + "/not-hex": codes.Internal,
-		bucket.BucketName() + "/" + strings.Repeat("0", 64): codes.Internal,
+		bucket.BucketName() + "/not-hex": codes.NotFound,
+		bucket.BucketName() + "/" + strings.Repeat("0", 64): codes.NotFound,
 	} {
 		if err := cancelUpload(id); status.Code(err) != code {
 			t.Fatalf("cancel %q=%v", id, err)
