@@ -15,7 +15,7 @@ use crate::{
     },
 };
 use bytes::Bytes;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, named_params, params};
 use std::{
     fs::{self, File},
     io,
@@ -383,42 +383,48 @@ fn store_metadata_update(
         .checked_next()
         .ok_or_else(|| object_unavailable("metageneration exhausted"))?;
     record.updated = now;
-    let metadata = serde_json::to_string(&record.metadata).map_err(object_unavailable)?;
     sql::exec(
         transaction,
-        "UPDATE objects SET metageneration = ?3, updated = ?4, content_type = ?5,
-        content_encoding = ?6, content_disposition = ?7, content_language = ?8,
-        cache_control = ?9, metadata = ?10, event_based_hold = ?11,
-        temporary_hold = ?13, custom_time = ?14, retention_mode = ?15, retain_until_time = ?16,
-        retain_until_sub_micro_nanos = ?17,
-        temporary_hold_released = ?18, event_based_hold_released = ?19,
-        event_based_hold_release_time = ?20
-        WHERE bucket = ?1 AND name = ?2 AND generation = ?12",
-        params![
-            record.bucket,
-            record.name,
-            record.metageneration,
-            micros,
-            record.content_type,
-            record.content_encoding,
-            record.content_disposition,
-            record.content_language,
-            record.cache_control,
-            metadata,
-            event.held,
-            record.generation,
-            temporary.held,
-            record.custom_time,
-            retention.mode,
-            retention.until,
-            retention.sub_micro,
-            temporary.released,
-            event.released,
-            event_released
-        ],
+        UPDATE_METADATA,
+        named_params! {
+            ":bucket": record.bucket,
+            ":name": record.name,
+            ":generation": record.generation,
+            ":metageneration": record.metageneration,
+            ":updated": micros,
+            ":content_type": record.content_type,
+            ":content_encoding": record.content_encoding,
+            ":content_disposition": record.content_disposition,
+            ":content_language": record.content_language,
+            ":cache_control": record.cache_control,
+            ":metadata": sql::Json(&record.metadata),
+            ":event_based_hold": event.held,
+            ":temporary_hold": temporary.held,
+            ":custom_time": record.custom_time,
+            ":retention_mode": retention.mode,
+            ":retain_until_time": retention.until,
+            ":retain_until_sub_micro_nanos": retention.sub_micro,
+            ":temporary_hold_released": temporary.released,
+            ":event_based_hold_released": event.released,
+            ":event_based_hold_release_time": event_released,
+        },
     )?;
     Ok(())
 }
+
+// Each column takes the parameter of its own name, which
+// `metadata_update_binds_each_column_by_its_name` checks.
+const UPDATE_METADATA: &str = "UPDATE objects SET metageneration = :metageneration,
+    updated = :updated, content_type = :content_type, content_encoding = :content_encoding,
+    content_disposition = :content_disposition, content_language = :content_language,
+    cache_control = :cache_control, metadata = :metadata, event_based_hold = :event_based_hold,
+    temporary_hold = :temporary_hold, custom_time = :custom_time,
+    retention_mode = :retention_mode, retain_until_time = :retain_until_time,
+    retain_until_sub_micro_nanos = :retain_until_sub_micro_nanos,
+    temporary_hold_released = :temporary_hold_released,
+    event_based_hold_released = :event_based_hold_released,
+    event_based_hold_release_time = :event_based_hold_release_time
+    WHERE bucket = :bucket AND name = :name AND generation = :generation";
 
 /// Shared selection preserves protocol conditions and access.
 pub(super) fn open_selected(
