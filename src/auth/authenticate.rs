@@ -425,7 +425,11 @@ fn has_credential_parameter(query: &str) -> bool {
 }
 
 /// Percent-decode a query key without failing, so malformed encodings cannot hide credentials.
-pub(super) fn lenient_decode(raw: &str) -> Vec<u8> {
+/// A key without `%` or `+` decodes to itself and is borrowed.
+pub(super) fn lenient_decode(raw: &str) -> Cow<'_, [u8]> {
+    if !raw.contains(['%', '+']) {
+        return Cow::Borrowed(raw.as_bytes());
+    }
     let mut bytes = raw.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     while let Some((&first, tail)) = bytes.split_first() {
@@ -439,5 +443,5 @@ pub(super) fn lenient_decode(raw: &str) -> Vec<u8> {
         decoded.push(if first == b'+' { b' ' } else { first });
         bytes = tail;
     }
-    decoded
+    Cow::Owned(decoded)
 }

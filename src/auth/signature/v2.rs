@@ -47,10 +47,6 @@ struct Canonical<'a> {
     resource: &'a Resource,
 }
 
-pub(super) fn is_v2(query: Option<&str>) -> bool {
-    decoded_query_names(query).any(|key| signing_param(&key) == Some(SigningParams::V2))
-}
-
 /// A path-style V2 query signature by a signer without a registered RSA key.
 #[cfg(test)]
 pub(super) fn prepare(

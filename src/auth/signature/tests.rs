@@ -1358,3 +1358,50 @@ fn authorization_prefixes_select_dispatch_and_dialect() {
         assert_eq!(classified, expected, "{values:?}");
     }
 }
+
+/// V2 query parameters win over every header and V4 parameter, a legacy `Authorization` value
+/// wins over V4, and query names count after lenient percent and `+` decoding.
+#[test]
+fn signature_kind_ranks_query_names_and_authorization_values() {
+    for (query, authorization, expected) in [
+        (None, None, None),
+        (Some("alt=media&generation=1"), None, None),
+        (Some("X-Goog-Date=1"), None, Some(SignatureKind::V4)),
+        (Some("x-amz-credential=k"), None, Some(SignatureKind::V4)),
+        (Some("X%2DGoog%2DDate=1"), None, Some(SignatureKind::V4)),
+        (
+            Some("X-Goog-Date=1&Expires=2"),
+            None,
+            Some(SignatureKind::V2Query),
+        ),
+        (
+            Some("%47oogleAccessId=a"),
+            None,
+            Some(SignatureKind::V2Query),
+        ),
+        (Some("Google+AccessId=a"), None, None),
+        (Some("Google%zzAccessId=a"), None, None),
+        (
+            Some("Signature=s"),
+            Some("GOOG1 k:s"),
+            Some(SignatureKind::V2Query),
+        ),
+        (
+            Some("X-Goog-Date=1"),
+            Some("AWS k:s"),
+            Some(SignatureKind::LegacyHeader),
+        ),
+        (None, Some("AWS4-HMAC-SHA256 x"), Some(SignatureKind::V4)),
+        (None, Some("Bearer t"), None),
+    ] {
+        let mut headers = HeaderMap::new();
+        if let Some(value) = authorization {
+            headers.insert("authorization", value.parse().unwrap());
+        }
+        assert_eq!(
+            SignatureKind::of(query, &headers),
+            expected,
+            "{query:?} {authorization:?}"
+        );
+    }
+}
