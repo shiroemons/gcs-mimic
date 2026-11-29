@@ -1,4 +1,10 @@
-//! Storage transports share domain state, never JSON wire representations.
+//! The gRPC Storage services. They read and change the same domain state as the JSON and XML
+//! APIs, through the shared catalog and service operations, and never through another
+//! adapter's handlers. A few inputs take the JSON API's form on purpose, so that every protocol
+//! validates them by one contract or keeps a stored form: bucket creation builds the JSON insert
+//! body that `service::parse_bucket` validates, requested lifecycle rules pass through the JSON
+//! lifecycle contract, and a rewrite token binds its request parameters and destination fields as
+//! the JSON maps that earlier tokens stored.
 
 mod authentication;
 mod conditions;
