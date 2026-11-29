@@ -3,6 +3,7 @@ use crate::{
     object::{
         ChecksumConflict, ExpectedHashes, HashMismatch, ObjectError, ObjectRecord, UploadChunk,
     },
+    storage::UPLOAD_CHUNK_BYTES,
 };
 use bytes::Bytes;
 use tokio::sync::mpsc;
@@ -14,13 +15,11 @@ use tonic::{
 #[cfg(test)]
 mod tests;
 
-pub(super) const CHUNK_BYTES: usize = 64 * 1024;
-
 /// Slices share the decoded message; its 4 MiB limit and the bounded channel cap memory.
 pub(crate) fn chunks(data: &Bytes) -> impl Iterator<Item = Bytes> + '_ {
     (0..data.len())
-        .step_by(CHUNK_BYTES)
-        .map(|start| data.slice(start..data.len().min(start + CHUNK_BYTES)))
+        .step_by(UPLOAD_CHUNK_BYTES)
+        .map(|start| data.slice(start..data.len().min(start + UPLOAD_CHUNK_BYTES)))
 }
 
 type Sender = mpsc::Sender<Result<UploadChunk, std::io::Error>>;

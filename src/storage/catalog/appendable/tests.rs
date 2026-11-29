@@ -146,7 +146,7 @@ fn concurrent_finalization_exceeds_the_blocking_pool_without_stalling() {
         .unwrap();
     let completed = runtime.block_on(async {
         let catalog = catalog_with_bucket(&dir).await;
-        let payload = Bytes::from(vec![b'x'; COPY_READ_LIMIT + 3 * COPY_CHUNK + 7]);
+        let payload = Bytes::from(vec![b'x'; COPY_READ_LIMIT + 3 * UPLOAD_CHUNK_BYTES + 7]);
         let size = payload.len() as u64;
         let mut writers = Vec::new();
         for name in ["first", "second", "third"] {

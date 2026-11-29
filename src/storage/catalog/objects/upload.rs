@@ -522,6 +522,11 @@ impl Catalog {
     }
 }
 
+/// The most bytes one upload chunk carries to the catalog. Producers split a larger buffer at
+/// this bound, so the two-slot upload channel holds at most two such chunks, and the catalog
+/// takes in a body at most this many bytes at a time.
+pub(crate) const UPLOAD_CHUNK_BYTES: usize = 64 * 1024;
+
 pub(in crate::storage::catalog) enum UploadSink {
     Disk(StagedFile),
     Memory(crate::storage::memory::Stage),
@@ -577,7 +582,7 @@ pub(in crate::storage::catalog) async fn write_stream(
                 .checked_add(chunk.len() as u64)
                 .filter(|size| *size <= max_bytes)
                 .ok_or(ObjectError::TooLarge)?;
-            for part in chunk.chunks(CHUNK_SIZE) {
+            for part in chunk.chunks(UPLOAD_CHUNK_BYTES) {
                 hasher.update(part);
                 if let Some(sha256) = sha256.as_deref_mut() {
                     sha256.update(part);

@@ -25,6 +25,7 @@ pub(crate) use catalog::Page;
 pub(crate) use catalog::ResumableSession;
 pub(crate) use catalog::SessionId;
 pub(crate) use catalog::SourceDisposal;
+pub(crate) use catalog::UPLOAD_CHUNK_BYTES;
 pub(crate) use catalog::UploadAclSnapshot;
 pub(crate) use catalog::acl::{
     AclChange, AclError, AclProjection, AclState, MissingBucket, ObjectAcl,

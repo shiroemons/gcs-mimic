@@ -14,8 +14,8 @@
 use super::{
     Catalog,
     objects::{
-        ObjectUpload, PublicationDefaults, authorized_bucket, check_conditions, journal_deletion,
-        last_generation, lookup, next_generation, object_unavailable, unlink,
+        ObjectUpload, PublicationDefaults, UPLOAD_CHUNK_BYTES, authorized_bucket, check_conditions,
+        journal_deletion, last_generation, lookup, next_generation, object_unavailable, unlink,
     },
     resumable::{ResumableOptions, decode_options, encode_new_options},
     system_time_micros, unix_micros,
@@ -65,7 +65,6 @@ pub(super) const SCHEMA: &str = "CREATE TABLE appendable_objects (
 ) WITHOUT ROWID;
 PRAGMA user_version = 34;";
 
-const COPY_CHUNK: usize = 64 * 1024;
 const COPY_READ_LIMIT: usize = 1024 * 1024;
 const INSERT_APPENDABLE: &str =
     "INSERT INTO appendable_objects VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7, ?7, ?8, 0)";
@@ -718,7 +717,7 @@ impl AppendWriter {
                 file = reader;
                 remaining -= length as u64;
                 while !bytes.is_empty() {
-                    let chunk = bytes.split_to(bytes.len().min(COPY_CHUNK));
+                    let chunk = bytes.split_to(bytes.len().min(UPLOAD_CHUNK_BYTES));
                     if tx.send(Ok(UploadChunk::Data(chunk))).await.is_err() {
                         return Ok(());
                     }

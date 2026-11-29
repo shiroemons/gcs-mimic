@@ -34,6 +34,7 @@ pub(crate) use list_query::{FoldersAsPrefixes, ListQueryError};
 use super::bucket_view::BucketView;
 use super::object_hold::HoldColumns;
 
+/// The most bytes one buffered read of an object returns.
 const CHUNK_SIZE: usize = 64 * 1024;
 // When the bucket retention period of an object row starts, as
 // `ObjectRecord::retention_period_start` computes it apart from the held case, which callers
@@ -167,6 +168,7 @@ pub(super) use reclaim::{
 };
 pub(super) use recovery::recover;
 pub(super) use schema::{GENERATION_SCHEMA, METADATA_SCHEMA, SCHEMA, VERSIONING_SCHEMA, migrate};
+pub(crate) use upload::UPLOAD_CHUNK_BYTES;
 pub(super) use upload::{
     CommitQueue, OwnerAssignment, PublishIdentity, UploadSink, UploadedBody, write_stream,
 };
