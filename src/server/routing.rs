@@ -156,16 +156,24 @@ pub(super) async fn respond_classified(
     ctx: RequestCtx<'_>,
 ) -> Response<ResponseBody> {
     let method = request.method().clone();
-    let path = request.uri().path().to_owned();
-    let call = json::EnvelopeCall::of_request(&request, ctx.uri);
+    // The JSON call is read before the request moves into its handler, and only for the family
+    // that uses it: XML, admin and batch requests skip the path copy and query scan.
     let family = target.envelope();
+    let json_call = (family == Some(Family::Json)).then(|| {
+        (
+            request.uri().path().to_owned(),
+            json::EnvelopeCall::of_request(&request, ctx.uri),
+        )
+    });
     let mut response = route(request, target, ctx).await;
-    match family {
-        Some(Family::Json) => {
+    match (family, json_call) {
+        (Some(Family::Json), Some((path, call))) => {
             json::apply_envelope(&method, &path, call, ctx.state.clock.now(), &mut response);
         }
-        Some(Family::Xml) => xml::envelope::apply(&method, ctx.state.clock.now(), &mut response),
-        None => {}
+        (Some(Family::Xml), _) => {
+            xml::envelope::apply(&method, ctx.state.clock.now(), &mut response)
+        }
+        (Some(Family::Json) | None, _) => {}
     }
     response
 }
