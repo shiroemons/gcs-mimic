@@ -308,15 +308,14 @@ impl Catalog {
         let upload = self
             .run(move |connection| {
                 let transaction = sql::immediate(connection)?;
-                let (storage_class, _) =
-                    objects::authorized_bucket(&transaction, &target.bucket, &access)?;
-                objects::authorized_bucket(
+                let view = objects::bucket_view(&transaction, &target.bucket)?;
+                view.check_access(&transaction, &access)?;
+                view.check_access(
                     &transaction,
-                    &target.bucket,
                     &access.with_permission(Permission::ObjectsCreate),
                 )?;
                 if options.metadata.storage_class.is_none() {
-                    options.metadata.storage_class = Some(storage_class);
+                    options.metadata.storage_class = Some(view.storage_class);
                 }
                 let encoded =
                     resumable::encode_new_options(&transaction, &target.bucket, &options)?;

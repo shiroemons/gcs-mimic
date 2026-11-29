@@ -636,7 +636,8 @@ impl Catalog {
         let principals = self.0.policy.principals.clone();
         self.run_serialized_read(SerializedRead::AdvisoryUpload, move |connection| {
             let snapshot = sql::read_snapshot(connection)?;
-            let (_, delete_permission) = objects::authorized_bucket(&snapshot, &bucket, &access)?;
+            let view = objects::bucket_view(&snapshot, &bucket)?;
+            let delete_permission = view.check_access(&snapshot, &access)?;
             let incarnation = bucket_incarnation(&snapshot, &bucket)?;
             if expected_incarnation
                 .as_ref()
@@ -655,8 +656,12 @@ impl Catalog {
             if replay.cached(&snapshot, now)?.is_none()
                 && let Some((name, conditions)) = &object
             {
-                let previous =
-                    objects::lookup(&snapshot, ObjectKey::from_parts_unchecked(&bucket, name))?;
+                let previous = objects::lookup_at_period(
+                    &snapshot,
+                    ObjectKey::from_parts_unchecked(&bucket, name),
+                    None,
+                    view.retention_period,
+                )?;
                 objects::check_publication(
                     previous.as_ref(),
                     *conditions,

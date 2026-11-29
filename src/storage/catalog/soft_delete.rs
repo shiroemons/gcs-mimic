@@ -165,12 +165,13 @@ fn restore_candidate(
     let key = request.target.key();
     let bucket = key.bucket().into_inner();
     let generation = request.target.generation;
-    authorized_bucket(connection, bucket, &request.restore)?;
-    let (_, delete_permission) = authorized_bucket(connection, bucket, &request.create)?;
+    let view = objects::bucket_view(connection, bucket)?;
+    view.check_access(connection, &request.restore)?;
+    let delete_permission = view.check_access(connection, &request.create)?;
     let source = match selected(connection, key, generation, now.micros) {
         Err(ObjectError::ObjectNotFound) => {
             return Err(
-                match objects::selected(
+                match view.selected(
                     connection,
                     key,
                     Some(generation),
@@ -186,7 +187,7 @@ fn restore_candidate(
         result => result?,
     };
     source.record.check_retention(now.time)?;
-    let previous = objects::lookup(connection, key)?;
+    let previous = objects::lookup_at_period(connection, key, None, view.retention_period)?;
     objects::check_publication(
         previous.as_ref(),
         request.conditions,
