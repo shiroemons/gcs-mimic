@@ -86,7 +86,7 @@ pub(crate) struct RelatedUpload<B> {
     metadata_type: Option<String>,
 }
 
-impl<B: Body<Data = Bytes> + Unpin> RelatedUpload<B> {
+impl<B: Body<Data = Bytes, Error: Into<crate::bounded_body::ReadCause>> + Unpin> RelatedUpload<B> {
     pub(crate) fn new(body: B, boundary: &Boundary) -> Self {
         Self::over(Multipart::related(body, boundary))
     }

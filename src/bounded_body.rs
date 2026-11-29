@@ -15,6 +15,10 @@ use std::error::Error;
 pub(crate) const RESOURCE_BODY_LIMIT: usize = 16 * 1024 * 1024;
 pub(crate) const RESOURCE_BODY_LIMIT_TEXT: &str = "16 MiB";
 
+/// A transport failure while a request body was read. Body types differ in their error type, so
+/// the cause is kept boxed as the source of the error that reports it.
+pub(crate) type ReadCause = Box<dyn Error + Send + Sync>;
+
 /// Why a body could not be collected.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum BodyError {
@@ -26,7 +30,7 @@ pub(crate) enum BodyError {
     OutOfMemory,
     /// The transport failed while the body was read.
     #[error("Could not read request body")]
-    Unreadable(#[source] Box<dyn Error + Send + Sync>),
+    Unreadable(#[source] ReadCause),
 }
 
 /// Logs why a request body could not be read. The JSON and XML errors that answer a failed
@@ -48,7 +52,7 @@ pub(crate) fn report_unreadable(cause: &(dyn Error + 'static)) {
 pub(crate) async fn read_body<B>(mut body: B, cap: usize) -> Result<Vec<u8>, BodyError>
 where
     B: Body + Unpin,
-    B::Error: Into<Box<dyn Error + Send + Sync>>,
+    B::Error: Into<ReadCause>,
 {
     if body.size_hint().lower() > cap as u64 {
         return Err(BodyError::TooLarge);

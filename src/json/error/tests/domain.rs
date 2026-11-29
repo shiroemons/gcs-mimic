@@ -424,6 +424,7 @@ fn upload_validation_retains_json_status_and_reason() {
         MultipartError::Framing,
         MultipartError::BadContentType,
         MultipartError::UnsupportedParameter("start".into()),
+        MultipartError::Unreadable(std::io::Error::other("client closed the body").into()),
     ] {
         assert_eq!(ApiError::from(error).status(), StatusCode::BAD_REQUEST);
     }

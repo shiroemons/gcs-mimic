@@ -619,7 +619,9 @@ impl From<ServiceError> for ApiError {
                 | UploadHeaderError::Conflicting(_) => Self::invalid_parameter(error.to_string()),
             },
             ServiceError::Multipart(error) => match error {
-                MultipartError::Framing => Self::invalid_parameter(error.to_string()),
+                MultipartError::Framing | MultipartError::Unreadable(_) => {
+                    Self::invalid_parameter(error.to_string())
+                }
                 MultipartError::BadContentType => {
                     Self::invalid_parameter(error.to_string()).with_plain(&BAD_CONTENT_TYPE_TEXT)
                 }

@@ -55,7 +55,8 @@ impl From<ServiceError> for Status {
                 MultipartError::UnsupportedParameter(_) => unsupported_message(error.to_string()),
                 MultipartError::Framing
                 | MultipartError::MissingEnd
-                | MultipartError::BadContentType => Self::invalid_argument(error.to_string()),
+                | MultipartError::BadContentType
+                | MultipartError::Unreadable(_) => Self::invalid_argument(error.to_string()),
             },
             ServiceError::Body(error) => match error {
                 BodyError::TooLarge => Self::resource_exhausted(error.to_string()),
