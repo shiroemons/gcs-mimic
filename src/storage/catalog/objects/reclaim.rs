@@ -270,6 +270,8 @@ impl Catalog {
 
     /// Reclaims up to `RECLAIM_PAGE` journaled blobs and returns how many it selected.
     pub(in crate::storage::catalog) async fn reclaim_pending(&self) -> Result<usize, ObjectError> {
+        // Cancelled sessions need their marker until staging cleanup also succeeds.
+        const RECLAIMABLE: &str = "SELECT blob_id FROM pending_blob_deletions AS pending WHERE NOT EXISTS (SELECT 1 FROM resumable_sessions AS session WHERE session.blob_id = pending.blob_id AND session.state != 'COMPLETE') AND NOT EXISTS (SELECT 1 FROM objects WHERE objects.blob_id = pending.blob_id) ORDER BY blob_id LIMIT ?1";
         let permit = self.reclamation_permit().await?;
         let catalog = self.clone();
         // Detached callers retain the cleanup slot until filesystem work and SQL settle.
@@ -280,13 +282,11 @@ impl Catalog {
             let (ids, conflict) = catalog
                 .run_upload::<_, ObjectError>(|connection| {
                     let ids = connection
-                        .prepare_cached(
-                            // Cancelled sessions need their marker until staging cleanup also succeeds.
-                            "SELECT blob_id FROM pending_blob_deletions AS pending WHERE NOT EXISTS (SELECT 1 FROM resumable_sessions AS session WHERE session.blob_id = pending.blob_id AND session.state != 'COMPLETE') AND NOT EXISTS (SELECT 1 FROM objects WHERE objects.blob_id = pending.blob_id) ORDER BY blob_id LIMIT ?1",
-                        )?
+                        .prepare_cached(RECLAIMABLE)?
                         .query_map([RECLAIM_PAGE], |row| row.get::<_, BlobId>(0))?
                         .collect::<rusqlite::Result<Vec<_>>>()?;
-                    let conflict: Option<BlobId> = sql::optional_scalar(connection, JOURNAL_CONFLICT, [])?;
+                    let conflict: Option<BlobId> =
+                        sql::optional_scalar(connection, JOURNAL_CONFLICT, [])?;
                     Ok((ids, conflict))
                 })
                 .await?;
@@ -315,7 +315,8 @@ impl Catalog {
                         )?;
                     }
                     #[cfg(test)]
-                    fault::hit(&fault::database_dir(&transaction), Step::ReclaimForget).map_err(object_unavailable)?;
+                    fault::hit(&fault::database_dir(&transaction), Step::ReclaimForget)
+                        .map_err(object_unavailable)?;
                     transaction.commit().map_err(object_unavailable)
                 })
                 .await?;

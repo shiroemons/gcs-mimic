@@ -291,11 +291,16 @@ impl UploadReplay {
         connection: &Connection,
         now: i64,
     ) -> Result<Option<([u8; 32], Completion)>, ObjectError> {
-        let row = sql::row(connection,
-            "SELECT request, incarnation, fingerprint, completion FROM upload_replays WHERE token = ?1 AND deadline > ?2",
-            params![self.token, now],
-            |r| Ok((r.get::<_, [u8; 32]>(0)?, r.get::<_, Incarnation>(1)?, r.get::<_, [u8; 32]>(2)?, r.get::<_, String>(3)?)),
-        ).optional()?;
+        const SELECT_REPLAY: &str = "SELECT request, incarnation, fingerprint, completion FROM upload_replays WHERE token = ?1 AND deadline > ?2";
+        let row = sql::row(connection, SELECT_REPLAY, params![self.token, now], |r| {
+            Ok((
+                r.get::<_, [u8; 32]>(0)?,
+                r.get::<_, Incarnation>(1)?,
+                r.get::<_, [u8; 32]>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })
+        .optional()?;
         row.map(|(request, incarnation, fingerprint, completion)| {
             if request != self.request || incarnation != self.incarnation {
                 return Err(invalid());

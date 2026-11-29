@@ -102,6 +102,13 @@ use super::fault::{self, Step};
 #[cfg(test)]
 mod tests;
 
+const COMPLETE_SESSION: &str = "UPDATE resumable_sessions SET state = 'COMPLETE', completion = ?1 WHERE id = ?2 AND state = 'ACTIVE'";
+const RECORD_REFUSAL: &str = "UPDATE resumable_sessions SET state = 'CANCELLED', options = iif(length(CAST(json_set(options, '$.terminal_error', json(?2)) AS BLOB)) <= ?4, json_set(options, '$.terminal_error', json(?2)), json_set(options, '$.terminal_error', json(?3))) WHERE id = ?1 AND state = 'ACTIVE'";
+
+/// What the publication transaction returns: the rendered resource, and how the generation it
+/// replaced was retired.
+type Finalized = Result<(Value, objects::Retired), ResumableError>;
+
 /// A chunk's body, durable in the session's staged file but not yet checkpointed.
 struct Received {
     file: Output,
@@ -132,11 +139,15 @@ async fn receive_chunk(
     let transfer = async {
         let mut received = 0_u64;
         loop {
-            if catalog.is_closing() { return Err(object_unavailable("catalog is closing")); }
+            if catalog.is_closing() {
+                return Err(object_unavailable("catalog is closing"));
+            }
             let message = tokio::select! {
                 biased;
                 _ = &mut closing => return Err(object_unavailable("catalog is closing")),
-                _ = &mut *cancellation => return Err(ObjectError::BodyAborted("request cancelled".into())),
+                _ = &mut *cancellation => {
+                    return Err(ObjectError::BodyAborted("request cancelled".into()));
+                }
                 message = body.recv() => message,
             };
             match message {
@@ -153,11 +164,16 @@ async fn receive_chunk(
                                 )
                             }
                         })?;
-                    let discard = usize::try_from(durable
-                        .saturating_sub(chunk.start + received)
-                        .min(bytes.len() as u64)).map_err(object_unavailable)?;
+                    let discard = usize::try_from(
+                        durable
+                            .saturating_sub(chunk.start + received)
+                            .min(bytes.len() as u64),
+                    )
+                    .map_err(object_unavailable)?;
                     if discard < bytes.len() {
-                        let appended = bytes.get(discard..).ok_or_else(|| object_unavailable("invalid resumable discard offset"))?;
+                        let appended = bytes.get(discard..).ok_or_else(|| {
+                            object_unavailable("invalid resumable discard offset")
+                        })?;
                         if let Some(hasher) = &mut running_hash {
                             hasher.update(appended);
                         }
@@ -427,24 +443,35 @@ impl Catalog {
         #[cfg(test)]
         let data_dir = self.0.storage.data_dir.clone();
         let shortened = reason.shortened();
-        let changed = self.run_upload::<_, ObjectError>(move |connection| {
-            let transaction = sql::immediate(connection)?;
-            // A reason that would overflow the options column's CHECK is kept shortened, so a
-            // long refusal still ends the session. Options that a checkpoint filled to the
-            // column's limit leave no room even for the shortened reason, so the CHECK fails
-            // the request as unavailable and the session stays active, as before refusals were
-            // kept.
-            let changed = sql::exec(&transaction, "UPDATE resumable_sessions SET state = 'CANCELLED', options = iif(length(CAST(json_set(options, '$.terminal_error', json(?2)) AS BLOB)) <= ?4, json_set(options, '$.terminal_error', json(?2)), json_set(options, '$.terminal_error', json(?3))) WHERE id = ?1 AND state = 'ACTIVE'", params![id, sql::Json(reason), sql::Json(shortened), super::MAX_STORED_DOCUMENT_BYTES])?;
-            if changed == 1 {
-                objects::journal_deletion(&transaction, &blob_id)?;
-            }
-            #[cfg(test)]
-            fault::hit(&data_dir, Step::SessionFailureCommit).map_err(object_unavailable)?;
-            super::resumable_maintenance::commit_cancellation(transaction, changed, &wake)?;
-            #[cfg(test)]
-            fault::hit(&data_dir, Step::SessionFailureCommitted).map_err(object_unavailable)?;
-            Ok(changed)
-        }).await?;
+        let changed = self
+            .run_upload::<_, ObjectError>(move |connection| {
+                let transaction = sql::immediate(connection)?;
+                // A reason that would overflow the options column's CHECK is kept shortened, so a
+                // long refusal still ends the session. Options that a checkpoint filled to the
+                // column's limit leave no room even for the shortened reason, so the CHECK fails
+                // the request as unavailable and the session stays active, as before refusals were
+                // kept.
+                let changed = sql::exec(
+                    &transaction,
+                    RECORD_REFUSAL,
+                    params![
+                        id,
+                        sql::Json(reason),
+                        sql::Json(shortened),
+                        super::MAX_STORED_DOCUMENT_BYTES
+                    ],
+                )?;
+                if changed == 1 {
+                    objects::journal_deletion(&transaction, &blob_id)?;
+                }
+                #[cfg(test)]
+                fault::hit(&data_dir, Step::SessionFailureCommit).map_err(object_unavailable)?;
+                super::resumable_maintenance::commit_cancellation(transaction, changed, &wake)?;
+                #[cfg(test)]
+                fault::hit(&data_dir, Step::SessionFailureCommitted).map_err(object_unavailable)?;
+                Ok(changed)
+            })
+            .await?;
         if changed == 1 {
             let blob_id = lease.session.blob_id;
             let cleanup = self.clean_session_storage(&lease.guard, blob_id).await;
@@ -489,70 +516,75 @@ impl Catalog {
         let clock = self.0.policy.clock.clone();
         let principals = self.0.policy.principals.clone();
         catalog_wait.send_replace(ChunkWait::Catalog);
-        let publication =
-            move |connection: &mut rusqlite::Connection| -> Result<(Value, objects::Retired), ResumableError> {
-                let transaction = sql::immediate(connection).map_err(object_unavailable)?;
-                check_session_publishable(&transaction, &session, clock.now())?;
-                let authority = objects::BucketAuthority::load(&transaction, &session.bucket, &options.access)?;
-                let bucket = authority.publication?;
-                let storage_class = bucket.storage_class(options.metadata.storage_class)?;
-                let previous = bucket.lookup(&transaction, session.key())?;
-                check_publication(
-                    previous.as_ref(),
-                    options.conditions,
-                    authority.overwrite,
-                    clock.now(),
-                )?;
-                let now = clock.now();
-                now.duration_since(std::time::UNIX_EPOCH)
-                    .map_err(object_unavailable)?;
-                let micros = unix_micros(now)?;
-                let time = system_time_micros(micros).map_err(object_unavailable)?;
-                let defaults = objects::PublicationDefaults {
-                    storage_class,
-                    time,
-                    event_based_hold: bucket.default_event_hold,
-                    owner: Some(bucket.owner(&options.access, principals.as_ref())?),
-                };
-                let objects::PublishedVersion {
-                    retired,
-                    prepared: resource,
-                    ..
-                } = objects::publish_in_transaction(
-                    &transaction,
-                    previous.as_ref(),
-                    &bucket,
-                    objects::NewVersion {
-                        blob_id: session.blob_id,
-                        assignment: objects::GenerationAssignment::Automatic,
-                        micros,
-                        notification_mode: crate::notification::NotificationMode::for_access(
-                            &options.access,
-                        ),
-                        owner_profile: principals.as_ref(),
-                        acl: super::acl::PublicationAcl::requested(&options.metadata.acl),
-                    },
-                    |generation| {
-                        let mut record = publication_record(
-                            &transaction,
-                            &session,
-                            options,
-                            generation,
-                            defaults,
-                            hashes,
-                            length,
-                        )?;
-                        if let Some(owner) = &mut record.owner {
-                            super::object_owner::canonicalize(owner, principals.as_ref());
-                        }
-                        let resource = render(&record)?;
-                        Ok((record, resource))
-                    },
-                )?;
-                sql::exec(&transaction, "UPDATE resumable_sessions SET state = 'COMPLETE', completion = ?1 WHERE id = ?2 AND state = 'ACTIVE'", params![resource.to_string(),session.id]).map_err(object_unavailable)?;
-                objects::commit_publication(transaction)?;
-                Ok((resource, retired))
+        let publication = move |connection: &mut rusqlite::Connection| -> Finalized {
+            let transaction = sql::immediate(connection).map_err(object_unavailable)?;
+            check_session_publishable(&transaction, &session, clock.now())?;
+            let authority =
+                objects::BucketAuthority::load(&transaction, &session.bucket, &options.access)?;
+            let bucket = authority.publication?;
+            let storage_class = bucket.storage_class(options.metadata.storage_class)?;
+            let previous = bucket.lookup(&transaction, session.key())?;
+            check_publication(
+                previous.as_ref(),
+                options.conditions,
+                authority.overwrite,
+                clock.now(),
+            )?;
+            let now = clock.now();
+            now.duration_since(std::time::UNIX_EPOCH)
+                .map_err(object_unavailable)?;
+            let micros = unix_micros(now)?;
+            let time = system_time_micros(micros).map_err(object_unavailable)?;
+            let defaults = objects::PublicationDefaults {
+                storage_class,
+                time,
+                event_based_hold: bucket.default_event_hold,
+                owner: Some(bucket.owner(&options.access, principals.as_ref())?),
             };
+            let objects::PublishedVersion {
+                retired,
+                prepared: resource,
+                ..
+            } = objects::publish_in_transaction(
+                &transaction,
+                previous.as_ref(),
+                &bucket,
+                objects::NewVersion {
+                    blob_id: session.blob_id,
+                    assignment: objects::GenerationAssignment::Automatic,
+                    micros,
+                    notification_mode: crate::notification::NotificationMode::for_access(
+                        &options.access,
+                    ),
+                    owner_profile: principals.as_ref(),
+                    acl: super::acl::PublicationAcl::requested(&options.metadata.acl),
+                },
+                |generation| {
+                    let mut record = publication_record(
+                        &transaction,
+                        &session,
+                        options,
+                        generation,
+                        defaults,
+                        hashes,
+                        length,
+                    )?;
+                    if let Some(owner) = &mut record.owner {
+                        super::object_owner::canonicalize(owner, principals.as_ref());
+                    }
+                    let resource = render(&record)?;
+                    Ok((record, resource))
+                },
+            )?;
+            sql::exec(
+                &transaction,
+                COMPLETE_SESSION,
+                params![resource.to_string(), session.id],
+            )
+            .map_err(object_unavailable)?;
+            objects::commit_publication(transaction)?;
+            Ok((resource, retired))
+        };
         let (resource, retired) = self
             .run_upload::<_, ObjectError>(move |connection| Ok(publication(connection)))
             .await??;

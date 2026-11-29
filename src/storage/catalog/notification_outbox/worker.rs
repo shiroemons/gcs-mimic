@@ -110,7 +110,9 @@ async fn attempt(
     let _attempt = tokio::select! {
         biased;
         () = catalog.0.shutdown.token.cancelled() => return Ok(None),
-        permit = catalog.0.notifications.attempts.clone().acquire_owned() => permit.map_err(unavailable)?,
+        permit = catalog.0.notifications.attempts.clone().acquire_owned() => {
+            permit.map_err(unavailable)?
+        }
     };
     let Some(_task) = catalog.0.shutdown.tasks.track() else {
         return Ok(None);

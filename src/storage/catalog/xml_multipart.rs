@@ -53,6 +53,7 @@ pub(crate) const MAX_PARTS: usize = 10_000;
 const MAX_PART_NUMBER: u16 = 10_000;
 pub(crate) const MAX_PART_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 const MIN_PART_BYTES: u64 = 5 * 1024 * 1024;
+const PARTS_PAGE: &str = "SELECT number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros FROM xml_multipart_parts WHERE upload_id=?1 AND number>?2 ORDER BY number LIMIT ?3";
 
 pub(crate) struct Options {
     pub(crate) content_type: String,
@@ -232,8 +233,17 @@ fn active(
     access: &BucketAccess,
     now: UnixMillis,
 ) -> Result<Upload, Error> {
+    const ACTIVE_UPLOAD: &str = "SELECT u.id,u.bucket,u.name,u.incarnation,u.options,u.created,u.created_sub_milli_micros FROM xml_multipart_uploads u JOIN bucket_incarnations b ON b.bucket=u.bucket AND b.incarnation=u.incarnation WHERE u.id=?1 AND u.bucket=?2 AND u.name=?3 AND u.deadline>?4";
     objects::authorized_bucket(connection, &target.bucket, access)?;
-    sql::row(connection, "SELECT u.id,u.bucket,u.name,u.incarnation,u.options,u.created,u.created_sub_milli_micros FROM xml_multipart_uploads u JOIN bucket_incarnations b ON b.bucket=u.bucket AND b.incarnation=u.incarnation WHERE u.id=?1 AND u.bucket=?2 AND u.name=?3 AND u.deadline>?4", params![target.id,target.bucket,target.name,now],read_upload).optional().map_err(object_unavailable)?.ok_or(Error::NoSuchUpload)
+    sql::row(
+        connection,
+        ACTIVE_UPLOAD,
+        params![target.id, target.bucket, target.name, now],
+        read_upload,
+    )
+    .optional()
+    .map_err(object_unavailable)?
+    .ok_or(Error::NoSuchUpload)
 }
 
 /// Decodes a part row selected as
@@ -258,7 +268,11 @@ fn read_part(row: &rusqlite::Row<'_>) -> rusqlite::Result<Part> {
 }
 
 fn part(connection: &Connection, id: &str, number: u16) -> Result<Part, Error> {
-    sql::row(connection, "SELECT number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros FROM xml_multipart_parts WHERE upload_id=?1 AND number=?2", params![id,number],read_part).optional().map_err(object_unavailable)?.ok_or(Error::InvalidPart)
+    const PART: &str = "SELECT number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros FROM xml_multipart_parts WHERE upload_id=?1 AND number=?2";
+    sql::row(connection, PART, params![id, number], read_part)
+        .optional()
+        .map_err(object_unavailable)?
+        .ok_or(Error::InvalidPart)
 }
 
 impl Catalog {
@@ -423,13 +437,29 @@ impl Catalog {
     ) -> Result<PartsPage, Error> {
         let now = UnixMillis::try_from(self.0.policy.clock.now())?;
         self.run_read(move |connection| -> Result<_, Error> {
-            let snapshot=sql::read_snapshot(connection).map_err(object_unavailable)?;
-            let upload=active(&snapshot,&target,&access,now)?;
-            let mut parts=snapshot.prepare_cached("SELECT number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros FROM xml_multipart_parts WHERE upload_id=?1 AND number>?2 ORDER BY number LIMIT ?3")
-                .and_then(|mut s|s.query_map(params![target.id,marker,limit.clamp(1,1000)+1],read_part)?.collect::<rusqlite::Result<Vec<_>>>()).map_err(object_unavailable)?;
-            let more=parts.len()>limit.clamp(1,1000); if more {parts.pop();}
-            Ok(PartsPage { upload, parts, more })
-        }).await
+            let snapshot = sql::read_snapshot(connection).map_err(object_unavailable)?;
+            let upload = active(&snapshot, &target, &access, now)?;
+            let mut parts = snapshot
+                .prepare_cached(PARTS_PAGE)
+                .and_then(|mut s| {
+                    s.query_map(
+                        params![target.id, marker, limit.clamp(1, 1000) + 1],
+                        read_part,
+                    )?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                })
+                .map_err(object_unavailable)?;
+            let more = parts.len() > limit.clamp(1, 1000);
+            if more {
+                parts.pop();
+            }
+            Ok(PartsPage {
+                upload,
+                parts,
+                more,
+            })
+        })
+        .await
     }
 
     /// Retires the upload and its stored parts in one transaction. A part still writing finds

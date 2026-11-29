@@ -19,6 +19,7 @@ use probe::DueWork;
 
 const PAGE_SIZE: i64 = 16;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
+const CANCEL_SESSION: &str = "UPDATE resumable_sessions SET state = 'CANCELLED' WHERE id = ?1 AND state = 'ACTIVE' AND deadline > ?2";
 
 /// Each due sweep runs even if an earlier sweep failed.
 pub(super) struct SweepOutcome<'a> {
@@ -99,9 +100,18 @@ fn cleanup_page(
 ) -> Result<Vec<DueSession>, CatalogError> {
     // Start from the deadline index and the journal to bound the work by the due sessions.
     // CROSS JOIN keeps SQLite from scanning sessions in id order.
-    connection.prepare_cached("SELECT id, blob_id, deadline FROM resumable_sessions INDEXED BY resumable_sessions_deadline WHERE deadline <= ?2 AND id > ?1 UNION ALL SELECT session.id, session.blob_id, session.deadline FROM pending_blob_deletions AS pending CROSS JOIN resumable_sessions AS session ON session.blob_id = pending.blob_id WHERE session.id > ?1 AND session.state = 'CANCELLED' AND session.deadline > ?2 ORDER BY id LIMIT ?3")?
-        .query_map(params![after, now, PAGE_SIZE], |row| Ok(DueSession { id: row.get(0)?, blob_id: row.get(1)?, deadline: row.get(2)? }))?
-        .collect::<rusqlite::Result<_>>().map_err(unavailable)
+    const DUE_SESSIONS: &str = "SELECT id, blob_id, deadline FROM resumable_sessions INDEXED BY resumable_sessions_deadline WHERE deadline <= ?2 AND id > ?1 UNION ALL SELECT session.id, session.blob_id, session.deadline FROM pending_blob_deletions AS pending CROSS JOIN resumable_sessions AS session ON session.blob_id = pending.blob_id WHERE session.id > ?1 AND session.state = 'CANCELLED' AND session.deadline > ?2 ORDER BY id LIMIT ?3";
+    connection
+        .prepare_cached(DUE_SESSIONS)?
+        .query_map(params![after, now, PAGE_SIZE], |row| {
+            Ok(DueSession {
+                id: row.get(0)?,
+                blob_id: row.get(1)?,
+                deadline: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(unavailable)
 }
 
 /// Signal from the writer even if the request is cancelled or the commit result is ambiguous.
@@ -264,15 +274,17 @@ impl Catalog {
         let now = UnixMillis::try_from(self.0.policy.clock.now())?;
         let blob_id = lease.session.blob_id;
         let wake = self.0.maintenance.wake.clone();
-        let changed = self.run::<_, CatalogError>(move |connection| {
-            let transaction = sql::immediate(connection)?;
-            let changed = sql::exec(&transaction, "UPDATE resumable_sessions SET state = 'CANCELLED' WHERE id = ?1 AND state = 'ACTIVE' AND deadline > ?2", params![id, now])?;
-            if changed == 1 {
-                super::objects::journal_deletion(&transaction, &blob_id)?;
-            }
-            commit_cancellation(transaction, changed, &wake)?;
-            Ok(changed)
-        }).await?;
+        let changed = self
+            .run::<_, CatalogError>(move |connection| {
+                let transaction = sql::immediate(connection)?;
+                let changed = sql::exec(&transaction, CANCEL_SESSION, params![id, now])?;
+                if changed == 1 {
+                    super::objects::journal_deletion(&transaction, &blob_id)?;
+                }
+                commit_cancellation(transaction, changed, &wake)?;
+                Ok(changed)
+            })
+            .await?;
         if changed != 1 {
             self.resumable_session(&lease.session.id.to_string(), &lease.session.bucket)
                 .await?;

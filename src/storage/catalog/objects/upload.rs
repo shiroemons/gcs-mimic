@@ -559,7 +559,9 @@ pub(in crate::storage::catalog) async fn write_stream(
             let chunk = tokio::select! {
                 biased;
                 _ = &mut closing => return Err(object_unavailable("catalog is closing")),
-                _ = &mut cancellation => return Err(ObjectError::BodyAborted("upload cancelled".into())),
+                _ = &mut cancellation => {
+                    return Err(ObjectError::BodyAborted("upload cancelled".into()));
+                }
                 chunk = body.recv() => chunk,
             };
             let chunk = chunk
@@ -597,7 +599,8 @@ pub(in crate::storage::catalog) async fn write_stream(
             }
         }
         Ok::<_, ObjectError>(expected)
-    }.await;
+    }
+    .await;
     let expected = match file {
         UploadSink::Disk(staged) => staged.settle_result(received).await?,
         UploadSink::Memory(_) => received?,

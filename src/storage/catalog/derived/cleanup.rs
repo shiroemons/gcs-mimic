@@ -3,6 +3,8 @@ use super::*;
 
 /// Names the expired-transfer sweep in the maintenance log.
 const DERIVED_SWEEP: &str = "derived transfer";
+const EXPIRED_PAGE: &str =
+    "SELECT id FROM derived_transfers WHERE deadline <= ?1 AND id > ?2 ORDER BY id LIMIT 128";
 
 #[must_use = "dropping an armed guard schedules transfer cleanup"]
 pub(crate) struct DerivedRequestGuard {
@@ -131,7 +133,8 @@ impl Catalog {
             let cursor = after.clone();
             let due = self
                 .run(move |connection| {
-                    connection.prepare_cached("SELECT id FROM derived_transfers WHERE deadline <= ?1 AND id > ?2 ORDER BY id LIMIT 128")?
+                    connection
+                        .prepare_cached(EXPIRED_PAGE)?
                         .query_map(params![now, cursor], |row| row.get::<_, BlobId>(0))?
                         .collect::<rusqlite::Result<Vec<_>>>()
                         .map_err(object_unavailable)

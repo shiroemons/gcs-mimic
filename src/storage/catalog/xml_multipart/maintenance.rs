@@ -3,6 +3,8 @@ use crate::storage::catalog::{After, resumable::writers::Deferred, sql};
 use std::sync::atomic::Ordering;
 
 const FORGET_PART: &str = "DELETE FROM xml_multipart_deletions WHERE blob_id=?1";
+const NEXT_PART: &str =
+    "SELECT blob_id,size FROM xml_multipart_parts WHERE blob_id>?1 ORDER BY blob_id LIMIT 1";
 
 pub(super) fn retire(connection: &sql::WriteTx<'_>, id: &str) -> Result<(), ObjectError> {
     sql::exec(
@@ -181,7 +183,10 @@ pub(super) fn recover(
     }
     let mut after = After::Start;
     loop {
-        let part:Option<(BlobId,u64)>=sql::row(connection, "SELECT blob_id,size FROM xml_multipart_parts WHERE blob_id>?1 ORDER BY blob_id LIMIT 1", [&after],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+        let part: Option<(BlobId, u64)> = sql::row(connection, NEXT_PART, [&after], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
         let Some((id, size)) = part else { break };
         let metadata = std::fs::symlink_metadata(id.staging_path(data_dir))?;
         if !metadata.is_file() || metadata.len() != size {

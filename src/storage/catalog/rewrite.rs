@@ -13,6 +13,7 @@ use crate::storage::blob_id::BlobId;
 use crate::storage::catalog::{Incarnation, bucket_incarnation, sql};
 use crate::{
     bucket::BucketAccess,
+    object::derived::{DestinationLocation, derived_component_count},
     object::{ObjectConditions, ObjectError, ObjectRecord, ObjectTarget},
 };
 use rusqlite::{Connection, OptionalExtension, params};
@@ -24,6 +25,12 @@ pub(crate) use super::rewrite_token::{RewriteBinding, RewriteNames};
 
 /// Names the expired-session sweep in the maintenance log.
 const REWRITE_SWEEP: &str = "rewrite session";
+
+const SAME_LOCATION: &str = "SELECT source.location=destination.location FROM buckets source JOIN buckets destination ON destination.name=?2 WHERE source.name=?1";
+const COMPLETE_SESSION: &str = "UPDATE rewrite_sessions SET previous_token = token, offset = total, response = ?2, transfer_id = NULL WHERE id = ?1 AND token = ?3 AND transfer_id = id";
+const ADVANCE_SESSION: &str = "UPDATE rewrite_sessions SET previous_token=token, token=?2, offset=?3, response=?4 WHERE id=?1 AND deadline>?5 AND token=?6 AND transfer_id=id";
+const EXPIRED_PAGE: &str =
+    "SELECT id FROM rewrite_sessions WHERE deadline<=?1 AND id>?2 ORDER BY id LIMIT 16";
 
 pub(super) const SCHEMA: &str = "CREATE TABLE rewrite_sessions (
     id TEXT PRIMARY KEY CHECK(length(id) = 32),
@@ -479,10 +486,13 @@ pub(super) fn recover_due(
     if !due {
         return Ok(());
     }
+    const JOURNAL_EXPIRED: &str = "INSERT OR IGNORE INTO pending_blob_deletions SELECT transfer_id FROM rewrite_sessions WHERE deadline<=?1 AND transfer_id IS NOT NULL";
+    const FORGET_EXPIRED_INPUTS: &str = "DELETE FROM derived_inputs WHERE transfer_id IN (SELECT id FROM rewrite_sessions WHERE deadline<=?1)";
+    const FORGET_EXPIRED_TRANSFERS: &str = "DELETE FROM derived_transfers WHERE id IN (SELECT id FROM rewrite_sessions WHERE deadline<=?1)";
     let transaction = connection.transaction()?;
-    transaction.execute("INSERT OR IGNORE INTO pending_blob_deletions SELECT transfer_id FROM rewrite_sessions WHERE deadline<=?1 AND transfer_id IS NOT NULL",[now])?;
-    transaction.execute("DELETE FROM derived_inputs WHERE transfer_id IN (SELECT id FROM rewrite_sessions WHERE deadline<=?1)",[now])?;
-    transaction.execute("DELETE FROM derived_transfers WHERE id IN (SELECT id FROM rewrite_sessions WHERE deadline<=?1)",[now])?;
+    transaction.execute(JOURNAL_EXPIRED, [now])?;
+    transaction.execute(FORGET_EXPIRED_INPUTS, [now])?;
+    transaction.execute(FORGET_EXPIRED_TRANSFERS, [now])?;
     transaction.execute("DELETE FROM rewrite_sessions WHERE deadline<=?1", [now])?;
     transaction.commit().map_err(super::unavailable)
 }
@@ -493,8 +503,9 @@ pub(super) fn bucket_sessions(
     connection: &Connection,
     bucket: &str,
 ) -> Result<Vec<BlobId>, CatalogError> {
+    const SESSIONS: &str = "SELECT id FROM rewrite_sessions WHERE json_extract(request, '$.path[0]') = ?1 OR json_extract(request, '$.path[2]') = ?1";
     connection
-        .prepare_cached("SELECT id FROM rewrite_sessions WHERE json_extract(request, '$.path[0]') = ?1 OR json_extract(request, '$.path[2]') = ?1")?
+        .prepare_cached(SESSIONS)?
         .query_map([bucket], |row| row.get::<_, BlobId>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(CatalogError::from)
@@ -877,53 +888,119 @@ impl Catalog {
         };
         if pin.is_some() || current.offset == current.total {
             session.destination.access = destination_access;
-            let destination = session.destination.clone();
-            let clock = self.0.policy.clock.clone();
-            let validate_session = session.clone();
-            let completed_session = session.clone();
-            let finished_budget = self.session_limits().finished_session_bytes;
-            // shortcut: publish-time permission failures discard progress; specialize cleanup when retry must survive revocation.
-            let (_, response) = self.publish_derived_prepared(current.publication_body(pin),destination,move |connection,record| {
-                if validate_session.deadline<=UnixMillis::try_from(clock.now())? {return Err(ObjectError::DerivedTransferExpired);}
-                let source = check_source(connection,&validate_session,&source_access)?;
-                let same_location: bool = sql::scalar(connection, "SELECT source.location=destination.location FROM buckets source JOIN buckets destination ON destination.name=?2 WHERE source.name=?1", params![source.bucket,record.bucket])?;
-                let location = if same_location { crate::object::derived::DestinationLocation::Same } else { crate::object::derived::DestinationLocation::Different };
-                record.component_count = crate::object::derived::derived_component_count(&source,record.storage_class,location);
-                Ok(())
-            },move |connection,record| {
-                let response=StoredResponse::Complete { offset: record.size, resource: render(record)? };
-                let saved=serde_json::to_string(&response).map_err(object_unavailable)?;
-                let changed = sql::exec(connection, "UPDATE rewrite_sessions SET previous_token = token, offset = total, response = ?2, transfer_id = NULL WHERE id = ?1 AND token = ?3 AND transfer_id = id", params![session.id,saved,token])?;
-                if changed != 1 { return Err(ObjectError::DerivedTransferNotFound); }
-                trim_finished(connection, &session.id, finished_budget)?;
-                // The stored response stays authoritative if the caller has gone by now.
-                Ok(response)
-            },None).await?;
-            return Ok(progress(&completed_session, &response));
+            let body = current.publication_body(pin);
+            return self
+                .complete_rewrite(session, body, source_access, token, render)
+                .await;
         }
+        self.checkpoint_rewrite(session, current.offset, token, source_access)
+            .await
+    }
+
+    /// Publishes the destination once every byte is copied and stores the final response in the
+    /// same transaction, so a retried token replays it.
+    async fn complete_rewrite(
+        &self,
+        session: RewriteSession,
+        body: super::derived::DerivedBody,
+        source_access: BucketAccess,
+        token: RewriteToken,
+        render: impl FnOnce(&ObjectRecord) -> Result<Value, ObjectError> + Send + 'static,
+    ) -> Result<RewriteProgress, RewriteError> {
+        let destination = session.destination.clone();
+        let clock = self.0.policy.clock.clone();
+        let validate_session = session.clone();
+        let completed_session = session.clone();
+        let finished_budget = self.session_limits().finished_session_bytes;
+        // shortcut: publish-time permission failures discard progress; specialize cleanup when
+        // retry must survive revocation.
+        let (_, response) = self
+            .publish_derived_prepared(
+                body,
+                destination,
+                move |connection, record| {
+                    if validate_session.deadline <= UnixMillis::try_from(clock.now())? {
+                        return Err(ObjectError::DerivedTransferExpired);
+                    }
+                    let source = check_source(connection, &validate_session, &source_access)?;
+                    let same_location: bool = sql::scalar(
+                        connection,
+                        SAME_LOCATION,
+                        params![source.bucket, record.bucket],
+                    )?;
+                    let location = if same_location {
+                        DestinationLocation::Same
+                    } else {
+                        DestinationLocation::Different
+                    };
+                    record.component_count =
+                        derived_component_count(&source, record.storage_class, location);
+                    Ok(())
+                },
+                move |connection, record| {
+                    let response = StoredResponse::Complete {
+                        offset: record.size,
+                        resource: render(record)?,
+                    };
+                    let saved = serde_json::to_string(&response).map_err(object_unavailable)?;
+                    let changed = sql::exec(
+                        connection,
+                        COMPLETE_SESSION,
+                        params![session.id, saved, token],
+                    )?;
+                    if changed != 1 {
+                        return Err(ObjectError::DerivedTransferNotFound);
+                    }
+                    trim_finished(connection, &session.id, finished_budget)?;
+                    // The stored response stays authoritative if the caller has gone by now.
+                    Ok(response)
+                },
+                None,
+            )
+            .await?;
+        Ok(progress(&completed_session, &response))
+    }
+
+    /// Records the copied offset under a fresh token. A source that changed mid-copy cancels the
+    /// session instead.
+    async fn checkpoint_rewrite(
+        &self,
+        session: RewriteSession,
+        offset: u64,
+        token: RewriteToken,
+        source_access: BucketAccess,
+    ) -> Result<RewriteProgress, RewriteError> {
+        let id = session.id;
         let next = RewriteToken::generate().map_err(object_unavailable)?;
         let response = StoredResponse::Progress {
-            offset: current.offset,
+            offset,
             token: next,
         };
         let saved = serde_json::to_string(&response).map_err(object_unavailable)?;
         let progress = progress(&session, &response);
         let clock = self.0.policy.clock.clone();
-        let checkpoint = self.run(move |connection| {
-            let transaction = sql::immediate(connection)?;
-            let now = clock.now();
-            let changed = sql::exec(&transaction, "UPDATE rewrite_sessions SET previous_token=token, token=?2, offset=?3, response=?4 WHERE id=?1 AND deadline>?5 AND token=?6 AND transfer_id=id", params![id,next,current.offset,saved,UnixMillis::try_from(now)?,token])?;
-            if changed != 1 {
-                return Err(ObjectError::DerivedTransferNotFound);
-            }
-            // Mid-copy source changes invalidate the same session as the guarded pre-check.
-            if incarnation(&transaction, session.binding.source.bucket.as_str())? != session.source_incarnation {
-                return Err(ObjectError::PreconditionFailed);
-            }
-            check_source_generation(&transaction, &session, &source_access)?;
-            transaction.commit()?;
-            Ok(())
-        }).await;
+        let checkpoint = self
+            .run(move |connection| {
+                let transaction = sql::immediate(connection)?;
+                let now = UnixMillis::try_from(clock.now())?;
+                let changed = sql::exec(
+                    &transaction,
+                    ADVANCE_SESSION,
+                    params![id, next, offset, saved, now, token],
+                )?;
+                if changed != 1 {
+                    return Err(ObjectError::DerivedTransferNotFound);
+                }
+                // Mid-copy source changes invalidate the same session as the guarded pre-check.
+                let source_bucket = session.binding.source.bucket.as_str();
+                if incarnation(&transaction, source_bucket)? != session.source_incarnation {
+                    return Err(ObjectError::PreconditionFailed);
+                }
+                check_source_generation(&transaction, &session, &source_access)?;
+                transaction.commit()?;
+                Ok(())
+            })
+            .await;
         if let Err(error) = checkpoint {
             self.cancel_terminal_rewrite(&id, &error).await;
             return Err(error.into());
@@ -955,7 +1032,15 @@ impl Catalog {
         let mut after = super::After::Start;
         loop {
             let cursor = after.clone();
-            let ids=self.run(move |connection| connection.prepare_cached("SELECT id FROM rewrite_sessions WHERE deadline<=?1 AND id>?2 ORDER BY id LIMIT 16")?.query_map(params![now,cursor],|row|row.get::<_,BlobId>(0))?.collect::<rusqlite::Result<Vec<_>>>().map_err(super::unavailable)).await?;
+            let ids = self
+                .run(move |connection| {
+                    connection
+                        .prepare_cached(EXPIRED_PAGE)?
+                        .query_map(params![now, cursor], |row| row.get::<_, BlobId>(0))?
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                        .map_err(super::unavailable)
+                })
+                .await?;
             if ids.is_empty() {
                 break;
             }

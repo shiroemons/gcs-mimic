@@ -261,11 +261,21 @@ impl Catalog {
     }
 
     pub(crate) async fn next_notification(&self) -> Result<Option<Pending>, CatalogError> {
+        const NEXT: &str = "SELECT id, topic, message, due, attempts FROM notification_outbox ORDER BY due, id LIMIT 1";
         self.run_read(|connection| {
-            sql::row(connection, "SELECT id, topic, message, due, attempts FROM notification_outbox ORDER BY due, id LIMIT 1", [], |row| Ok(Pending {
-                    id: row.get(0)?, topic: row.get(1)?, message: row.get(2)?, due: row.get(3)?, attempts: row.get(4)?,
-                })).optional().map_err(unavailable)
-        }).await
+            sql::row(connection, NEXT, [], |row| {
+                Ok(Pending {
+                    id: row.get(0)?,
+                    topic: row.get(1)?,
+                    message: row.get(2)?,
+                    due: row.get(3)?,
+                    attempts: row.get(4)?,
+                })
+            })
+            .optional()
+            .map_err(unavailable)
+        })
+        .await
     }
 
     pub(crate) async fn acknowledge_notification(&self, id: i64) -> Result<(), CatalogError> {
@@ -281,10 +291,12 @@ impl Catalog {
     }
 
     pub(crate) async fn retry_notification(&self, id: i64, due: i64) -> Result<(), CatalogError> {
+        const RETRY: &str = "UPDATE notification_outbox SET due = ?2, attempts = min(attempts + 1, 63) WHERE id = ?1";
         self.run(move |connection| {
-            sql::exec_on_writer(connection, "UPDATE notification_outbox SET due = ?2, attempts = min(attempts + 1, 63) WHERE id = ?1", params![id, due])?;
+            sql::exec_on_writer(connection, RETRY, params![id, due])?;
             Ok(())
-        }).await
+        })
+        .await
     }
 }
 

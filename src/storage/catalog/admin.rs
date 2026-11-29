@@ -489,9 +489,15 @@ impl Catalog {
             biased;
             () = self.0.shutdown.token.cancelled() => Err(AdminError::Closed),
             result = tokio::time::timeout_at(deadline, slots.acquire_owned()) => {
-                let permit = result.map_err(|_| AdminError::busy())?.map_err(|_| AdminError::Closed)?;
-                if !self.is_healthy() { return Err(AdminError::Closed); }
-                if tokio::time::Instant::now() >= deadline { return Err(AdminError::busy()); }
+                let permit = result
+                    .map_err(|_| AdminError::busy())?
+                    .map_err(|_| AdminError::Closed)?;
+                if !self.is_healthy() {
+                    return Err(AdminError::Closed);
+                }
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(AdminError::busy());
+                }
                 Ok(permit)
             }
         }
