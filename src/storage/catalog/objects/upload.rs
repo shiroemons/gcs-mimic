@@ -480,7 +480,7 @@ impl Catalog {
                 )
                 .await?;
                 match file {
-                    UploadSink::Memory(memory) => memory.publish(id.to_hex())?,
+                    UploadSink::Memory(memory) => memory.publish(id)?,
                     UploadSink::Disk(file) => {
                         drop(file);
                         catalog

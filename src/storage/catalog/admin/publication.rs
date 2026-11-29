@@ -837,7 +837,7 @@ fn stage_memory(
     unchanged_since(source, &before)?;
     let hashes = hasher.finish();
     expected.verify(&hashes).map_err(|_| AdminError::Checksum)?;
-    stage.publish(id.to_hex())?;
+    stage.publish(id)?;
     Ok(Staged {
         size,
         hashes,

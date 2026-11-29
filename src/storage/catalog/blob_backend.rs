@@ -124,13 +124,13 @@ impl BlobBackend {
     ) -> Result<Option<crate::storage::memory::Checkpoint>, BlobError> {
         match self {
             Self::Disk(_) => Ok(None),
-            Self::Memory(store) => store.create_draft_checkpoint(&id.to_hex()).map(Some),
+            Self::Memory(store) => store.create_draft_checkpoint(*id).map(Some),
         }
     }
 
     pub(super) fn retain_memory_ids(
         &self,
-        selected: &std::collections::HashSet<&str>,
+        selected: &std::collections::HashSet<BlobId>,
     ) -> Result<(), BlobError> {
         match self {
             Self::Disk(_) => Ok(()),
@@ -155,7 +155,7 @@ impl BlobBackend {
                 super::fault::file_created(&id.staging_path(root));
                 Ok(())
             }
-            Self::Memory(store) => store.pin(&original.to_hex(), id.to_hex()),
+            Self::Memory(store) => store.pin(*original, *id),
         }
     }
 
@@ -170,7 +170,7 @@ impl BlobBackend {
                 super::fault::file_created(&id.staging_path(root));
                 Ok(())
             }
-            Self::Memory(store) => store.pin(&source.to_hex(), id.to_hex()),
+            Self::Memory(store) => store.pin(*source, *id),
         }
     }
 
@@ -185,14 +185,14 @@ impl BlobBackend {
     pub(super) fn remove(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
             Self::Disk(root) => objects::unlink(&id.blob_path(root)).map_err(Into::into),
-            Self::Memory(store) => store.remove(&id.to_hex()),
+            Self::Memory(store) => store.remove(*id),
         }
     }
 
     pub(super) fn remove_draft(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
             Self::Disk(root) => objects::unlink(&id.staging_path(root)).map_err(Into::into),
-            Self::Memory(store) => store.remove_draft(&id.to_hex()),
+            Self::Memory(store) => store.remove_draft(*id),
         }
     }
 
@@ -200,7 +200,7 @@ impl BlobBackend {
     pub(super) fn remove_pin(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
             Self::Disk(root) => objects::unlink(&id.staging_path(root)).map_err(Into::into),
-            Self::Memory(store) => store.remove(&id.to_hex()),
+            Self::Memory(store) => store.remove(*id),
         }
     }
 
@@ -215,7 +215,7 @@ impl BlobBackend {
     pub(super) fn publish_draft(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
             Self::Disk(root) => objects::publish_blob(&id.staging_path(root), &id.blob_path(root)),
-            Self::Memory(store) => store.publish_draft(&id.to_hex()),
+            Self::Memory(store) => store.publish_draft(*id),
         }
     }
 
@@ -287,7 +287,7 @@ impl BlobBackend {
                 .map(Arc::new)
                 .map(ReaderData::Disk)
                 .map_err(Into::into),
-            Self::Memory(store) => store.open(&id.to_hex()).map(ReaderData::Memory),
+            Self::Memory(store) => store.open(*id).map(ReaderData::Memory),
         }
     }
 
@@ -324,7 +324,7 @@ impl BlobBackend {
             )?)),
             Self::Memory(store) => {
                 self.create_draft(id)?;
-                Ok(Output::Memory(store.draft(&id.to_hex(), 0)?))
+                Ok(Output::Memory(store.draft(*id, 0)?))
             }
         }
     }
@@ -340,7 +340,7 @@ impl BlobBackend {
 
     pub(super) fn create_draft(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
-            Self::Memory(store) => store.create_draft(id.to_hex()),
+            Self::Memory(store) => store.create_draft(*id),
             Self::Disk(root) => {
                 let stage = id.staging_path(root);
                 #[cfg(test)]
@@ -357,7 +357,7 @@ impl BlobBackend {
     pub(super) fn create_resumable_draft(&self, id: &BlobId) -> Result<(), BlobError> {
         let root = match self {
             Self::Disk(root) => root,
-            Self::Memory(store) => return store.create_resumable_draft(id.to_hex()),
+            Self::Memory(store) => return store.create_resumable_draft(*id),
         };
         let path = id.staging_path(root);
         let file = fs::OpenOptions::new()
@@ -381,7 +381,7 @@ impl BlobBackend {
     pub(super) fn remove_new_draft(&self, id: &BlobId) -> Result<(), BlobError> {
         match self {
             Self::Disk(root) => fs::remove_file(id.staging_path(root)).map_err(Into::into),
-            Self::Memory(store) => store.remove_draft(&id.to_hex()),
+            Self::Memory(store) => store.remove_draft(*id),
         }
     }
 
@@ -416,7 +416,7 @@ impl BlobBackend {
     ) -> Result<InputReader, crate::object::ObjectError> {
         match self {
             Self::Memory(store) => {
-                let mut reader = store.open(&id.to_hex())?;
+                let mut reader = store.open(*id)?;
                 reader.seek(io::SeekFrom::Start(start))?;
                 Ok(InputReader::Memory(reader))
             }
@@ -436,7 +436,7 @@ impl BlobBackend {
         lease: objects::StageLease,
     ) -> Result<Output, crate::object::ObjectError> {
         match self {
-            Self::Memory(store) => Ok(Output::Memory(store.draft(&id.to_hex(), offset)?)),
+            Self::Memory(store) => Ok(Output::Memory(store.draft(*id, offset)?)),
             Self::Disk(root) => {
                 let root = root.clone();
                 let id = *id;
@@ -456,7 +456,7 @@ impl BlobBackend {
         lease: objects::StageLease,
     ) -> Result<CopyOutput, ObjectError> {
         match self {
-            Self::Memory(store) => Ok(Output::Memory(store.draft(&id.to_hex(), offset)?)),
+            Self::Memory(store) => Ok(Output::Memory(store.draft(*id, offset)?)),
             Self::Disk(root) => {
                 open_staged_output(root, id, offset, ReadAccess::WriteOnly, lease).map(Output::Disk)
             }

@@ -302,7 +302,7 @@ async fn ram_appendable_cancelled_flush_rolls_back_candidate_and_allows_takeover
         .append(4, Bytes::from_static(b"lost"), 1024)
         .await
         .unwrap();
-    let id: String = catalog
+    let id: crate::storage::BlobId = catalog
         .run::<_, ObjectError>(|connection| {
             connection
                 .prepare_cached("SELECT blob_id FROM appendable_objects WHERE name='growing'")
@@ -333,7 +333,7 @@ async fn ram_appendable_cancelled_flush_rolls_back_candidate_and_allows_takeover
             .backend
             .memory()
             .unwrap()
-            .open(&id)
+            .open(id)
             .unwrap();
         let mut output = Vec::new();
         std::io::Read::read_to_end(&mut reader, &mut output).unwrap();

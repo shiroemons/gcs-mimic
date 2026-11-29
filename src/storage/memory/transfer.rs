@@ -1,10 +1,10 @@
 use super::*;
 
 impl Store {
-    pub(in crate::storage) fn pin(&self, original: &str, id: String) -> Result<(), BlobError> {
+    pub(in crate::storage) fn pin(&self, original: BlobId, id: BlobId) -> Result<(), BlobError> {
         let mut blobs = crate::sync::lock_checked(&self.blobs).map_err(|_| poisoned())?;
         let original = blobs
-            .get(original)
+            .get(&original)
             .ok_or(BlobError::Missing(Missing::Source))?;
         let blob = self.snapshot(&original.chunks, original.size)?;
         if blobs.contains_key(&id) {
@@ -38,20 +38,20 @@ impl Store {
         }))
     }
 
-    pub(in crate::storage) fn create_draft(self: &Arc<Self>, id: String) -> Result<(), BlobError> {
+    pub(in crate::storage) fn create_draft(self: &Arc<Self>, id: BlobId) -> Result<(), BlobError> {
         self.create_draft_state(id, None)
     }
 
     pub(in crate::storage) fn create_resumable_draft(
         self: &Arc<Self>,
-        id: String,
+        id: BlobId,
     ) -> Result<(), BlobError> {
         self.create_draft_state(id, Some(crate::hashing::Hasher::default()))
     }
 
     fn create_draft_state(
         self: &Arc<Self>,
-        id: String,
+        id: BlobId,
         hasher: Option<crate::hashing::Hasher>,
     ) -> Result<(), BlobError> {
         let mut stage = self.stage()?;
@@ -71,16 +71,16 @@ impl Store {
 
     pub(in crate::storage) fn draft(
         self: &Arc<Self>,
-        id: &str,
+        id: BlobId,
         offset: u64,
     ) -> Result<Draft, BlobError> {
         let stage = crate::sync::lock_checked(&self.drafts)
             .map_err(|_| poisoned())?
-            .remove(id)
+            .remove(&id)
             .ok_or(BlobError::Missing(Missing::Draft))?;
         let mut draft = Draft {
             store: self.clone(),
-            id: id.into(),
+            id,
             acknowledged_hash: stage.hasher.clone(),
             stage: Some(stage),
             acknowledged: offset,
@@ -93,46 +93,46 @@ impl Store {
         Ok(draft)
     }
 
-    pub(in crate::storage) fn remove_draft(&self, id: &str) -> Result<(), BlobError> {
+    pub(in crate::storage) fn remove_draft(&self, id: BlobId) -> Result<(), BlobError> {
         crate::sync::lock_checked(&self.drafts)
             .map_err(|_| poisoned())?
-            .remove(id);
+            .remove(&id);
         Ok(())
     }
 
-    pub(in crate::storage) fn publish_draft(&self, id: &str) -> Result<(), BlobError> {
+    pub(in crate::storage) fn publish_draft(&self, id: BlobId) -> Result<(), BlobError> {
         let mut drafts = crate::sync::lock_checked(&self.drafts).map_err(|_| poisoned())?;
         let stage = drafts
-            .get_mut(id)
+            .get_mut(&id)
             .ok_or(BlobError::Missing(Missing::Draft))?;
         stage.flush_pending()?;
         let mut blobs = crate::sync::lock_checked(&self.blobs).map_err(|_| poisoned())?;
         // A publication retry reuses the immutable candidate after a rolled-back SQL transaction.
-        if !blobs.contains_key(id) {
+        if !blobs.contains_key(&id) {
             let blob = self.snapshot(&stage.chunks, stage.size)?;
             blobs.try_reserve(1)?;
-            blobs.insert(id.into(), blob);
+            blobs.insert(id, blob);
         }
         Ok(())
     }
 
     pub(in crate::storage) fn checkpoint_draft(
         self: &Arc<Self>,
-        id: &str,
+        id: BlobId,
     ) -> Result<Checkpoint, BlobError> {
         let mut drafts = crate::sync::lock_checked(&self.drafts).map_err(|_| poisoned())?;
         let stage = drafts
-            .get_mut(id)
+            .get_mut(&id)
             .ok_or(BlobError::Missing(Missing::Draft))?;
         stage.flush_pending()?;
         let blob = self.snapshot(&stage.chunks, stage.size)?;
         let mut blobs = crate::sync::lock_checked(&self.blobs).map_err(|_| poisoned())?;
         blobs.try_reserve(1)?;
         // Existing readers retain the previous snapshot and its leases until their last clone.
-        let previous = blobs.insert(id.into(), blob.clone());
+        let previous = blobs.insert(id, blob.clone());
         Ok(Checkpoint {
             store: self.clone(),
-            id: id.into(),
+            id,
             previous,
             installed: Some(blob),
             owns_draft: false,
@@ -141,9 +141,9 @@ impl Store {
 
     pub(in crate::storage) fn create_draft_checkpoint(
         self: &Arc<Self>,
-        id: &str,
+        id: BlobId,
     ) -> Result<Checkpoint, BlobError> {
-        self.create_draft(id.into())?;
+        self.create_draft(id)?;
         match self.checkpoint_draft(id) {
             Ok(mut checkpoint) => {
                 checkpoint.owns_draft = true;
@@ -160,7 +160,7 @@ impl Store {
 #[must_use = "dropping an uncommitted checkpoint rolls back its changes"]
 pub(in crate::storage) struct Checkpoint {
     store: Arc<Store>,
-    id: String,
+    id: BlobId,
     previous: Option<Arc<Blob>>,
     installed: Option<Arc<Blob>>,
     owns_draft: bool,
@@ -176,7 +176,7 @@ impl Checkpoint {
 impl Drop for Checkpoint {
     fn drop(&mut self) {
         if self.owns_draft
-            && let Err(error) = self.store.remove_draft(&self.id)
+            && let Err(error) = self.store.remove_draft(self.id)
         {
             self.store.failed.store(true, Ordering::Release);
             crate::diagnostics::emit(
@@ -196,7 +196,7 @@ impl Drop for Checkpoint {
                 {
                     match self.previous.take() {
                         Some(previous) => {
-                            blobs.insert(self.id.clone(), previous);
+                            blobs.insert(self.id, previous);
                         }
                         None => {
                             blobs.remove(&self.id);
@@ -219,7 +219,7 @@ impl Drop for Checkpoint {
 #[must_use = "dropping the draft returns it to the store at its acknowledged offset"]
 pub(in crate::storage) struct Draft {
     store: Arc<Store>,
-    id: String,
+    id: BlobId,
     stage: Option<Box<Stage>>,
     acknowledged: u64,
     acknowledged_hash: Option<crate::hashing::Hasher>,
@@ -266,7 +266,7 @@ impl Drop for Draft {
         let result = stage.truncate(self.acknowledged).and_then(|()| {
             crate::sync::lock_checked(&self.store.drafts)
                 .map_err(|_| poisoned())?
-                .insert(self.id.clone(), stage);
+                .insert(self.id, stage);
             Ok(())
         });
         if let Err(error) = result {
@@ -317,14 +317,15 @@ fn poisoned() -> BlobError {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::id;
     use super::*;
     use std::assert_matches;
 
     #[test]
     fn partial_draft_write_keeps_hashes_aligned_and_rolls_back_on_drop() {
         let store = Store::new(2 * BLOCK_SIZE + 4096);
-        store.create_resumable_draft("draft".into()).unwrap();
-        let mut draft = store.draft("draft", 0).unwrap();
+        store.create_resumable_draft(id(1)).unwrap();
+        let mut draft = store.draft(id(1), 0).unwrap();
         let input = vec![3; 4 * BLOCK_SIZE as usize];
         assert_matches!(draft.write(&input), Err(BlobError::Exhausted));
         let (hashes, size) = draft.hashes().unwrap();
@@ -333,39 +334,40 @@ mod tests {
         expected.update(&input[..size as usize]);
         assert_eq!(hashes, expected.finish());
         drop(draft);
-        let draft = store.draft("draft", 0).unwrap();
+        let draft = store.draft(id(1), 0).unwrap();
         assert_eq!(draft.hashes().unwrap().1, 0);
     }
 
     #[test]
     fn ram_draft_rollback_and_source_aliases_share_the_aggregate_budget() {
         let store = Store::new(3 * BLOCK_SIZE + 4096);
+        let (source, pin, draft_id) = (id(1), id(2), id(3));
         let mut stage = store.stage().unwrap();
         stage.write(&vec![7; BLOCK_SIZE as usize]).unwrap();
-        stage.publish("source".into()).unwrap();
-        store.pin("source", "pin".into()).unwrap();
-        store.create_draft("draft".into()).unwrap();
+        stage.publish(source).unwrap();
+        store.pin(source, pin).unwrap();
+        store.create_draft(draft_id).unwrap();
         let baseline = store.budget.used.load(Ordering::Acquire);
-        let mut draft = store.draft("draft", 0).unwrap();
+        let mut draft = store.draft(draft_id, 0).unwrap();
         draft.write(&[3; 1024]).unwrap();
         draft.acknowledge(1024);
         drop(draft);
-        let mut draft = store.draft("draft", 1024).unwrap();
+        let mut draft = store.draft(draft_id, 1024).unwrap();
         assert!(draft.write(&vec![4; 3 * BLOCK_SIZE as usize]).is_err());
         drop(draft);
         let stage = store.drafts.lock().unwrap();
-        assert_eq!(stage["draft"].size, 1024);
+        assert_eq!(stage[&draft_id].size, 1024);
         drop(stage);
-        store.publish_draft("draft").unwrap();
-        let mut reader = store.open("draft").unwrap();
+        store.publish_draft(draft_id).unwrap();
+        let mut reader = store.open(draft_id).unwrap();
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).unwrap();
         assert_eq!(bytes, vec![3; 1024]);
-        store.remove("source").unwrap();
-        let pinned = store.open("pin").unwrap();
-        store.remove("pin").unwrap();
-        store.remove("draft").unwrap();
-        store.remove_draft("draft").unwrap();
+        store.remove(source).unwrap();
+        let pinned = store.open(pin).unwrap();
+        store.remove(pin).unwrap();
+        store.remove(draft_id).unwrap();
+        store.remove_draft(draft_id).unwrap();
         assert!(store.budget.used.load(Ordering::Acquire) > 0);
         drop(reader);
         drop(pinned);
@@ -376,7 +378,7 @@ mod tests {
     #[test]
     fn ram_draft_registry_does_not_keep_the_store_alive() {
         let store = Store::new(1024);
-        store.create_draft("draft".into()).unwrap();
+        store.create_draft(id(1)).unwrap();
         let weak = Arc::downgrade(&store);
         drop(store);
         assert!(weak.upgrade().is_none());
@@ -385,20 +387,20 @@ mod tests {
     #[test]
     fn ram_draft_rollback_keeps_retained_chunk_table_capacity_charged() {
         let store = Store::new(8 * 1024 * 1024);
-        store.create_draft("draft".into()).unwrap();
-        let mut draft = store.draft("draft", 0).unwrap();
+        store.create_draft(id(1)).unwrap();
+        let mut draft = store.draft(id(1), 0).unwrap();
         draft.write(&vec![1; 64 * BLOCK_SIZE as usize]).unwrap();
         draft.acknowledge(1);
         drop(draft);
         let drafts = store.drafts.lock().unwrap();
-        let stage = &drafts["draft"];
+        let stage = &drafts[&id(1)];
         assert_eq!(stage.size, 1);
         assert_eq!(stage.chunks.len(), 1);
         let descriptors = stage.chunks.capacity() as u64 * std::mem::size_of::<Bytes>() as u64;
         assert!(descriptors > CHUNK_OVERHEAD * 2);
         assert_eq!(stage.reservation.charge, descriptors);
         drop(drafts);
-        store.remove_draft("draft").unwrap();
+        store.remove_draft(id(1)).unwrap();
         assert_eq!(store.budget.used.load(Ordering::Acquire), 0);
     }
 }

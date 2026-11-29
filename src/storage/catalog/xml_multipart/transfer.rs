@@ -180,7 +180,7 @@ impl Catalog {
         let clock = self.0.policy.clock.clone();
         self.run(move |connection| -> Result<_, Error> {
             if let objects::UploadSink::Memory(stage) = file {
-                stage.publish(id.to_hex()).map_err(object_unavailable)?;
+                stage.publish(id).map_err(object_unavailable)?;
             }
             #[cfg(test)]
             super::super::fault::hit(&data_dir, super::super::fault::Step::Checkpoint)

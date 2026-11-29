@@ -53,7 +53,7 @@ impl Data {
         let root = match backend {
             super::super::BlobBackend::Disk(root) => root,
             super::super::BlobBackend::Memory(store) => {
-                let mut draft = store.draft(&id.to_hex(), size)?;
+                let mut draft = store.draft(*id, size)?;
                 draft.acknowledge(size);
                 return Ok(Self::Memory {
                     store: store.clone(),
@@ -112,7 +112,7 @@ impl Data {
                 }
             }
             Self::Memory { store, id } => {
-                let mut draft = store.draft(&id.to_hex(), start)?;
+                let mut draft = store.draft(*id, start)?;
                 draft.write(bytes)?;
                 draft.acknowledge(start + bytes.len() as u64);
                 Ok(())
@@ -135,14 +135,14 @@ impl Data {
                 super::super::fault::file_synced(data_dir, &file.metadata()?);
                 Ok(None)
             }
-            Self::Memory { store, id } => store.checkpoint_draft(&id.to_hex()).map(Some),
+            Self::Memory { store, id } => store.checkpoint_draft(*id).map(Some),
         }
     }
 
     pub(super) fn reader(&self) -> Result<Box<dyn Read + Send>, BlobError> {
         match self {
             Self::Disk { path, .. } => Ok(Box::new(fs::File::open(path)?)),
-            Self::Memory { store, id } => Ok(Box::new(store.open(&id.to_hex())?)),
+            Self::Memory { store, id } => Ok(Box::new(store.open(*id)?)),
         }
     }
 }
