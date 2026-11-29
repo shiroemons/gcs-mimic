@@ -26,7 +26,7 @@ pub struct State {
     pub(crate) clock: Arc<dyn Clock>,
     pub catalog: Catalog,
     pub(crate) api_base_url: String,
-    pub(crate) default_location: String,
+    pub(crate) default_location: crate::bucket::Location,
     pub(crate) auth: Auth,
 }
 
@@ -47,7 +47,7 @@ impl State {
             clock,
             catalog,
             api_base_url,
-            default_location: config.default_location().to_owned(),
+            default_location: config.default_location(),
             auth,
         }
     }

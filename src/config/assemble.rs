@@ -138,7 +138,7 @@ struct Storage {
     backend: Backend,
     memory_max_bytes: u64,
     memory_catalog_max_bytes: u64,
-    default_location: String,
+    default_location: crate::bucket::Location,
     default_soft_delete_retention_seconds: Option<NonZeroU64>,
     lifecycle_execution: LifecycleExecution,
     buckets: Option<DocumentSource>,
@@ -418,8 +418,8 @@ impl Config {
         &self.seed.project
     }
 
-    pub fn default_location(&self) -> &str {
-        &self.storage.default_location
+    pub(crate) fn default_location(&self) -> crate::bucket::Location {
+        self.storage.default_location
     }
 
     pub(crate) fn buckets(&self) -> Option<&DocumentSource> {

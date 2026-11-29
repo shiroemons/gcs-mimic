@@ -4,7 +4,7 @@
 
 use crate::{
     auth::{Policy, valid_project_id},
-    bucket::{BucketRecord, resource::parse_insert},
+    bucket::{BucketRecord, Location, resource::parse_insert},
     cause::MemoryBudget,
     clock::Clock,
     config::{
@@ -221,7 +221,7 @@ async fn read(
 ) -> Result<Read, Diagnostics> {
     let setting = DocumentKind::Buckets.setting(source.form());
     let project = config.seed_project().to_owned();
-    let default_location = config.default_location().to_owned();
+    let default_location = config.default_location();
     let bucket_limit = config.max_buckets_per_batch();
     let (document, entries) = crate::task::run_blocking("bucket-initializer", move || {
         // Parsing first keeps the bytes, which loading the parse validates without a second read.
@@ -230,7 +230,7 @@ async fn read(
             &DocumentSource::Parsed(document.clone()),
             &project,
             clock.as_ref(),
-            &default_location,
+            default_location,
             bucket_limit,
         )?;
         Ok::<_, Diagnostics>((document, entries))
@@ -374,7 +374,7 @@ pub(crate) fn load(
     source: &DocumentSource,
     seed_project: &str,
     clock: &dyn Clock,
-    default_location: &str,
+    default_location: Location,
     bucket_limit: Option<NonZeroUsize>,
 ) -> Result<Vec<InitEntry>, Diagnostics> {
     let check = |bytes: &[u8]| {
@@ -409,7 +409,7 @@ pub(crate) fn parse(
     form: Form,
     seed_project: &str,
     clock: &dyn Clock,
-    default_location: &str,
+    default_location: Location,
     bucket_limit: Option<NonZeroUsize>,
 ) -> Result<Vec<InitEntry>, Diagnostics> {
     json_value(bytes, form, bucket_limit)?;
@@ -430,7 +430,7 @@ fn validate(
     form: Form,
     seed_project: &str,
     clock: &dyn Clock,
-    default_location: &str,
+    default_location: Location,
     bucket_limit: Option<NonZeroUsize>,
 ) -> Result<Vec<InitEntry>, Diagnostics> {
     let setting = DocumentKind::Buckets.setting(form).as_str();
@@ -618,7 +618,7 @@ fn records(
     entries: Vec<CheckedEntry>,
     inherited: &str,
     now: SystemTime,
-    default_location: &str,
+    default_location: Location,
     mut diagnostics: Collected,
 ) -> Result<Vec<InitEntry>, Diagnostics> {
     let failure = |key, fix| Diagnostics::error(DiagnosticSource::Initializer, key, fix);
@@ -753,7 +753,7 @@ mod tests {
         bytes: &[u8],
         seed_project: &str,
         clock: &dyn Clock,
-        default_location: &str,
+        default_location: Location,
     ) -> Result<Vec<BucketRecord>, Diagnostics> {
         records(super::parse(
             bytes,
@@ -773,7 +773,7 @@ mod tests {
         path: &Path,
         seed_project: &str,
         clock: &dyn Clock,
-        default_location: &str,
+        default_location: Location,
     ) -> Result<Vec<BucketRecord>, Diagnostics> {
         records(super::load(
             &file(path),
@@ -790,7 +790,7 @@ mod tests {
             Form::File,
             "seed-project",
             &fixed_clock(),
-            "US",
+            Location::US,
             named(LIMIT),
         )
     }
@@ -804,7 +804,7 @@ mod tests {
             Form::File,
             "seed-project",
             &fixed_clock(),
-            "US",
+            Location::US,
             limit,
         ))
     }
@@ -937,7 +937,7 @@ mod tests {
     proptest! {
         #[test]
         fn arbitrary_bytes_never_panic(bytes in prop::collection::vec(any::<u8>(), 0..4096)) {
-            let result = parse(&bytes, "seed-project", &fixed_clock(), "US");
+            let result = parse(&bytes, "seed-project", &fixed_clock(), Location::US);
             if let Err(errors) = result {
                 prop_assert!(errors.is_err());
                 let mut output = Vec::new();
@@ -951,7 +951,7 @@ mod tests {
             bytes in prop::collection::vec(any::<u8>(), 0..4096),
             limit in prop_oneof![Just(0usize), Just(1), 1usize..=1_000_000, Just(1_000_000)],
         ) {
-            if let Err(errors) = super::parse(&bytes, Form::Inline, "seed-project", &fixed_clock(), "US", named(limit)) {
+            if let Err(errors) = super::parse(&bytes, Form::Inline, "seed-project", &fixed_clock(), Location::US, named(limit)) {
                 prop_assert!(errors.is_err());
                 prop_assert!(rendered_bytes(&errors) <= DIAGNOSTIC_BYTES_LIMIT);
             }
@@ -1344,14 +1344,14 @@ mod tests {
                     &file(&path),
                     "seed-project",
                     &fixed_clock(),
-                    "US",
+                    Location::US,
                     named(limit),
                 )
                 .unwrap_err()
             },
             {
                 fs::write(&path, fill(0)).unwrap();
-                load(&path, "seed-project", &fixed_clock(), "US").unwrap_err()
+                load(&path, "seed-project", &fixed_clock(), Location::US).unwrap_err()
             },
         ] {
             assert_eq!(failure.errors[0].key, "buckets_file");
@@ -1366,7 +1366,7 @@ mod tests {
                 &file(&path),
                 "seed-project",
                 &fixed_clock(),
-                "US",
+                Location::US,
                 named(limit)
             )
             .is_ok()
@@ -1377,7 +1377,7 @@ mod tests {
                 &DocumentSource::Inline(fill(extra).into()),
                 "seed-project",
                 &fixed_clock(),
-                "US",
+                Location::US,
                 named(limit),
             )
         };
@@ -1481,7 +1481,9 @@ mod tests {
 
     #[test]
     fn initializer_location_normalizes_names_and_defaults() {
-        let records = parse(br#"{"version":1,"buckets":[{"name":"default-bucket"},{"name":"explicit-bucket","location":"EU"}]}"#, "seed-project", &fixed_clock(), "ASIA").unwrap();
+        let [asia, nam4] = ["ASIA", "NAM4"].map(|name| name.parse::<Location>().unwrap());
+        let document = br#"{"version":1,"buckets":[{"name":"default-bucket"},{"name":"explicit-bucket","location":"EU"}]}"#;
+        let records = parse(document, "seed-project", &fixed_clock(), asia).unwrap();
         assert_eq!(records[0].location.as_str(), "ASIA");
         assert_eq!(records[1].location.as_str(), "EU");
         for value in [json!(""), Value::Null] {
@@ -1489,7 +1491,7 @@ mod tests {
                 json!({"version":1,"buckets":[{"name":"example-bucket","location":value}]})
                     .to_string();
             assert_eq!(
-                parse(document.as_bytes(), "seed-project", &fixed_clock(), "NAM4").unwrap()[0]
+                parse(document.as_bytes(), "seed-project", &fixed_clock(), nam4).unwrap()[0]
                     .location
                     .as_str(),
                 "NAM4"
@@ -1499,7 +1501,13 @@ mod tests {
             let document =
                 json!({"version":1,"buckets":[{"name":"example-bucket","location":value}]})
                     .to_string();
-            let records = parse(document.as_bytes(), "seed-project", &fixed_clock(), "US").unwrap();
+            let records = parse(
+                document.as_bytes(),
+                "seed-project",
+                &fixed_clock(),
+                Location::US,
+            )
+            .unwrap();
             assert_eq!(records[0].location.as_str(), value.to_ascii_uppercase());
             assert_eq!(records[0].location.kind().as_str(), kind);
         }
@@ -1507,7 +1515,7 @@ mod tests {
             let document =
                 json!({"version":1,"buckets":[{"name":"example-bucket","location":value}]})
                     .to_string();
-            assert!(parse(document.as_bytes(), "seed-project", &fixed_clock(), "ASIA").is_err());
+            assert!(parse(document.as_bytes(), "seed-project", &fixed_clock(), asia).is_err());
         }
     }
 
@@ -1521,16 +1529,21 @@ mod tests {
             b"{/* secret */}",
             b"{\"secret-token\":",
         ] {
-            let errors = parse(bytes, "seed-project", &fixed_clock(), "US").unwrap_err();
+            let errors = parse(bytes, "seed-project", &fixed_clock(), Location::US).unwrap_err();
             assert_eq!(errors.errors.len(), 1);
             assert_eq!(errors.errors[0].key, "buckets_file");
             assert!(!errors.to_string().contains("secret"));
             // The inline form names its own setting and never echoes the text either.
             if let Ok(text) = std::str::from_utf8(bytes) {
                 let inline = DocumentSource::Inline(text.into());
-                let errors =
-                    super::load(&inline, "seed-project", &fixed_clock(), "US", named(LIMIT))
-                        .unwrap_err();
+                let errors = super::load(
+                    &inline,
+                    "seed-project",
+                    &fixed_clock(),
+                    Location::US,
+                    named(LIMIT),
+                )
+                .unwrap_err();
                 assert_eq!(errors.errors.len(), 1);
                 assert_eq!(errors.errors[0].key, "buckets");
                 assert!(!errors.to_string().contains("secret"));
@@ -1624,7 +1637,7 @@ mod tests {
                     "local-project",
                     fixture_time(),
                     CompatProfile::Native,
-                    "US"
+                    Location::US
                 )
                 .is_ok()
             );
@@ -1723,7 +1736,7 @@ mod tests {
                 br#"{"version":1,"buckets":[{"name":"example-bucket","location":"bad"}]}"#,
                 "bad project",
                 &fixed_clock(),
-                "US"
+                Location::US
             )
             .unwrap_err()
             .errors
@@ -2206,7 +2219,7 @@ mod tests {
                 "local-project",
                 fixture_time(),
                 CompatProfile::Native,
-                "US"
+                Location::US
             )
             .is_ok()
         );
@@ -2222,7 +2235,7 @@ mod tests {
                 "local-project",
                 fixture_time(),
                 CompatProfile::FakeGcsServer,
-                "US"
+                Location::US
             )
             .is_ok()
         );
@@ -2272,7 +2285,7 @@ mod tests {
                         &source,
                         "seed-project",
                         &fixed_clock(),
-                        "US",
+                        Location::US,
                         named(LIMIT),
                     ))
                 });
@@ -2321,7 +2334,7 @@ mod tests {
                     &DocumentSource::Parsed(parsed.clone()),
                     "seed-project",
                     &fixed_clock(),
-                    "US",
+                    Location::US,
                     named(LIMIT),
                 ))
                 .unwrap()
@@ -2365,7 +2378,7 @@ mod tests {
                 source,
                 "seed-project",
                 &fixed_clock(),
-                "US",
+                Location::US,
                 named(LIMIT),
             ))
             .unwrap()
@@ -2399,7 +2412,7 @@ mod tests {
                 &source,
                 "seed-project",
                 &fixed_clock(),
-                "US",
+                Location::US,
                 named(LIMIT),
             )) else {
                 panic!("{source:?} loaded");
@@ -2416,15 +2429,23 @@ mod tests {
         let file = root.join("buckets.json");
         fs::write(&file, r#"{"version":1,"buckets":[]}"#).unwrap();
         assert!(
-            load(&file, "seed-project", &fixed_clock(), "US")
+            load(&file, "seed-project", &fixed_clock(), Location::US)
                 .unwrap()
                 .is_empty()
         );
-        assert!(load(root, "seed-project", &fixed_clock(), "US").is_err());
-        assert!(load(&root.join("missing"), "seed-project", &fixed_clock(), "US").is_err());
+        assert!(load(root, "seed-project", &fixed_clock(), Location::US).is_err());
+        assert!(
+            load(
+                &root.join("missing"),
+                "seed-project",
+                &fixed_clock(),
+                Location::US
+            )
+            .is_err()
+        );
         let relative = Path::new("Cargo.toml");
         assert_eq!(
-            load(relative, "seed-project", &fixed_clock(), "US")
+            load(relative, "seed-project", &fixed_clock(), Location::US)
                 .unwrap_err()
                 .errors[0]
                 .key,
@@ -2433,11 +2454,11 @@ mod tests {
         let relative_directory = crate::test_support::TestDir::new_in(Path::new("."));
         let relative = relative_directory.0.join("buckets.json");
         fs::write(&relative, r#"{"version":1,"buckets":[]}"#).unwrap();
-        assert!(load(&relative, "seed-project", &fixed_clock(), "US").is_ok());
+        assert!(load(&relative, "seed-project", &fixed_clock(), Location::US).is_ok());
         fs::remove_file(relative).unwrap();
         fs::write(&file, vec![b' '; FILE_LIMIT + 1]).unwrap();
         assert!(
-            load(&file, "seed-project", &fixed_clock(), "US")
+            load(&file, "seed-project", &fixed_clock(), Location::US)
                 .unwrap_err()
                 .errors[0]
                 .fix
@@ -2449,10 +2470,10 @@ mod tests {
             let link = root.join("link.json");
             fs::write(&file, r#"{"version":1,"buckets":[]}"#).unwrap();
             symlink(&file, &link).unwrap();
-            assert!(load(&link, "seed-project", &fixed_clock(), "US").is_ok());
+            assert!(load(&link, "seed-project", &fixed_clock(), Location::US).is_ok());
             fs::set_permissions(&file, fs::Permissions::from_mode(0o0)).unwrap();
             if std::fs::File::open(&file).is_err() {
-                assert!(load(&file, "seed-project", &fixed_clock(), "US").is_err());
+                assert!(load(&file, "seed-project", &fixed_clock(), Location::US).is_err());
             } else {
                 eprintln!(
                     "Unreadable-file assertion not applicable: this principal can open mode 000 files."
@@ -2461,7 +2482,7 @@ mod tests {
             fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
             let fifo = root.join("fifo");
             crate::test_support::fifo(&fifo);
-            assert!(load(&fifo, "seed-project", &fixed_clock(), "US").is_err());
+            assert!(load(&fifo, "seed-project", &fixed_clock(), Location::US).is_err());
         }
     }
 }

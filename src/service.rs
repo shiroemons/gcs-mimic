@@ -90,7 +90,7 @@ pub(crate) fn parse_bucket(
     project: &str,
     now: SystemTime,
     profile: CompatProfile,
-    default_location: &str,
+    default_location: crate::bucket::Location,
 ) -> Result<BucketRecord, ServiceError> {
     resource::parse_insert(body, project, now, profile, default_location).map_err(Into::into)
 }

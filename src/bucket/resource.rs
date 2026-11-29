@@ -139,23 +139,23 @@ fn fake_gcs_server_accepts_location(location: &str) -> bool {
 fn insert_location(
     body: &Map<String, Value>,
     profile: CompatProfile,
-    default_location: &str,
-) -> Result<String, InputError> {
+    default_location: Location,
+) -> Result<Location, Error> {
     if profile == CompatProfile::FakeGcsServer {
         if body
             .get("location")
             .is_some_and(|value| !value.as_str().is_some_and(fake_gcs_server_accepts_location))
         {
-            return Err(InputError::unsupported_bucket("location"));
+            return Err(InputError::unsupported_bucket("location").into());
         }
-        return Ok("US".into());
+        return Ok(Location::US);
     }
     // An empty string is not an absent location: Cloud Storage rejected `"location":""` with the
     // invalid-location error (recorded 2026-11) while an omitted location gets the default.
     if body.get("location").is_none_or(Value::is_null) {
-        return Ok(default_location.to_owned());
+        return Ok(default_location);
     }
-    insert_string(body, "location", Some(default_location))
+    Ok(insert_string(body, "location", None)?.parse()?)
 }
 
 /// The fake-gcs-server profile ignores labels on insert.
@@ -196,7 +196,7 @@ pub(crate) fn parse_insert(
     project: &str,
     now: SystemTime,
     profile: CompatProfile,
-    default_location: &str,
+    default_location: Location,
 ) -> Result<BucketRecord, Error> {
     crate::auth::validate_project_id(project)?;
     reject_unsupported_insert_fields(body, profile)?;
@@ -231,7 +231,7 @@ pub(crate) fn parse_insert(
         "defaultEventBasedHold",
         profile,
     )?;
-    let location: Location = insert_location(body, profile, default_location)?.parse()?;
+    let location = insert_location(body, profile, default_location)?;
     let storage_class = if profile == CompatProfile::FakeGcsServer {
         "STANDARD".into()
     } else {
@@ -469,7 +469,8 @@ mod tests {
         use std::time::{Duration, UNIX_EPOCH};
         let name = super::super::name::BucketName::try_from("bucket").unwrap();
         let body = Map::from_iter([("name".into(), Value::from(name.as_str()))]);
-        let insert = |project, now| parse_insert(&body, project, now, CompatProfile::Native, "US");
+        let insert =
+            |project, now| parse_insert(&body, project, now, CompatProfile::Native, Location::US);
         assert_eq!(
             BucketRecord::default_for(&name, "project", UNIX_EPOCH).unwrap(),
             insert("project", UNIX_EPOCH).unwrap()

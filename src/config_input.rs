@@ -1496,7 +1496,7 @@ mod tests {
             let args = strings(&["-location", value]);
             let report = crate::config::Config::preflight(&args, &BTreeMap::new());
             assert!(report.diagnostics.is_err());
-            assert_eq!(report.draft().default_location, "US");
+            assert_eq!(report.draft().default_location.as_str(), "US");
             assert_eq!(report.diagnostics.errors[0].key, "-location");
             let advice = if let Some(expected) = expected {
                 let advice = emitted(&report.diagnostics);

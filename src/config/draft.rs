@@ -41,7 +41,7 @@ pub(crate) struct ConfigDraft {
     /// not count, and `None` stops at none. Either is one atomic publication, so its memory grows
     /// with the batch.
     pub(crate) max_buckets_per_batch: Option<NonZeroUsize>,
-    pub(crate) default_location: String,
+    pub(crate) default_location: Location,
     /// Soft delete retention given to a new bucket that names no policy; `None` gives it none.
     pub(crate) default_soft_delete_retention_seconds: Option<NonZeroU64>,
     pub(crate) lifecycle_execution: LifecycleExecution,
@@ -142,7 +142,7 @@ impl Default for ConfigDraft {
             max_seed_depth: None,
             seed_watch_interval: Some(std::time::Duration::from_secs(1)),
             max_buckets_per_batch: None,
-            default_location: "US".into(),
+            default_location: Location::US,
             // Cloud Storage defaults to seven days; the emulator keeps no deleted data unless asked,
             // so a local disk or RAM budget is not spent on bytes nobody will restore.
             default_soft_delete_retention_seconds: None,
@@ -543,15 +543,13 @@ fn seed_project(value: &str) -> Result<String, SettingFix> {
 }
 
 /// An empty value selects Cloud Storage's default location.
-fn default_location(value: &str) -> Result<String, SettingFix> {
-    let value = if value.is_empty() { "US" } else { value };
-    Ok(value
-        .parse::<Location>()
-        .map_err(
-            |_| "default_location must be a supported bucket location; use US or ASIA-NORTHEAST1",
-        )?
-        .as_str()
-        .to_owned())
+fn default_location(value: &str) -> Result<Location, SettingFix> {
+    if value.is_empty() {
+        return Ok(Location::US);
+    }
+    Ok(value.parse::<Location>().map_err(
+        |_| "default_location must be a supported bucket location; use US or ASIA-NORTHEAST1",
+    )?)
 }
 
 fn soft_delete_retention(value: &str) -> Result<Option<NonZeroU64>, SettingFix> {

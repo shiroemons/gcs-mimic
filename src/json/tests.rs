@@ -436,8 +436,14 @@ fn lifecycle_insert_defaults_and_unknown_resource_fields() {
                 serde_json::to_vec(&json!({"name":"lifecycle-invalid","lifecycle":lifecycle}))
                     .unwrap();
             assert!(
-                buckets::parse_insert_with_profile(&bytes, "project", UNIX_EPOCH, profile, "US")
-                    .is_err()
+                buckets::parse_insert_with_profile(
+                    &bytes,
+                    "project",
+                    UNIX_EPOCH,
+                    profile,
+                    crate::bucket::Location::US
+                )
+                .is_err()
             );
             assert!(buckets::parse_bucket_patch(&bytes, profile).is_err());
             assert!(buckets::parse_bucket_replacement(&bytes, profile).is_err());
@@ -445,8 +451,14 @@ fn lifecycle_insert_defaults_and_unknown_resource_fields() {
         // A JSON array is not a lifecycle message; Cloud Storage accepted it and stored nothing.
         let bytes = serde_json::to_vec(&json!({"name":"lifecycle-array","lifecycle":[]})).unwrap();
         assert_eq!(
-            buckets::parse_insert_with_profile(&bytes, "project", UNIX_EPOCH, profile, "US")
-                .is_ok(),
+            buckets::parse_insert_with_profile(
+                &bytes,
+                "project",
+                UNIX_EPOCH,
+                profile,
+                crate::bucket::Location::US
+            )
+            .is_ok(),
             profile == CompatProfile::Native
         );
         for lifecycle in [
@@ -459,9 +471,14 @@ fn lifecycle_insert_defaults_and_unknown_resource_fields() {
             let bytes =
                 serde_json::to_vec(&json!({"name":"lifecycle-defaults","lifecycle":lifecycle}))
                     .unwrap();
-            let bucket =
-                buckets::parse_insert_with_profile(&bytes, "project", UNIX_EPOCH, profile, "US")
-                    .unwrap();
+            let bucket = buckets::parse_insert_with_profile(
+                &bytes,
+                "project",
+                UNIX_EPOCH,
+                profile,
+                crate::bucket::Location::US,
+            )
+            .unwrap();
             assert!(bucket.lifecycle.is_empty());
             assert!(resource(&bucket).get("lifecycle").is_none());
         }
@@ -1202,8 +1219,14 @@ fn bucket_updates_name_each_versioning_change() {
             Unset,
         ),
     ] {
-        let bucket =
-            parse_insert_with_profile(body.as_bytes(), "p", UNIX_EPOCH, profile, "US").unwrap();
+        let bucket = parse_insert_with_profile(
+            body.as_bytes(),
+            "p",
+            UNIX_EPOCH,
+            profile,
+            crate::bucket::Location::US,
+        )
+        .unwrap();
         assert_eq!(bucket.versioning, expected, "{body} {profile:?}");
     }
 }
@@ -1242,11 +1265,22 @@ fn bucket_inserts_from_members_match_inserts_from_json_bodies() {
     for profile in [CompatProfile::Native, CompatProfile::FakeGcsServer] {
         let insert = |body: &Value, project: &str| {
             let members = body.as_object().unwrap();
-            let from_members = crate::service::parse_bucket(members, project, now, profile, "US")
-                .map_err(ApiError::from);
+            let from_members = crate::service::parse_bucket(
+                members,
+                project,
+                now,
+                profile,
+                crate::bucket::Location::US,
+            )
+            .map_err(ApiError::from);
             let bytes = serde_json::to_vec(body).unwrap();
-            let from_bytes =
-                buckets::parse_insert_with_profile(&bytes, project, now, profile, "US");
+            let from_bytes = buckets::parse_insert_with_profile(
+                &bytes,
+                project,
+                now,
+                profile,
+                crate::bucket::Location::US,
+            );
             assert_eq!(from_members, from_bytes, "{profile:?} {project:?} {body}");
             from_members
         };
@@ -1597,7 +1631,7 @@ fn bucket_location_defaults_and_unsupported_placement() {
             "p",
             UNIX_EPOCH,
             crate::profile::CompatProfile::Native,
-            "asia-northeast1",
+            "asia-northeast1".parse().unwrap(),
         )
         .unwrap();
         assert_eq!(bucket.location.as_str(), "ASIA-NORTHEAST1");

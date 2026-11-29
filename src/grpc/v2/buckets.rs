@@ -387,7 +387,7 @@ impl Storage {
             project,
             self.state.clock.now(),
             self.compat_profile,
-            &self.state.default_location,
+            self.state.default_location,
         )?;
         record.object_retention_enabled = request.enable_object_retention;
         let record = self

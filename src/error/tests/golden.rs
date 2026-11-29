@@ -41,7 +41,7 @@ pub(crate) fn bucket_service_errors() -> Vec<(&'static str, crate::service::Serv
             project,
             now,
             CompatProfile::Native,
-            "US",
+            crate::bucket::Location::US,
         )
         .unwrap_err();
         crate::error::assert_distinct_causes(&error);

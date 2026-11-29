@@ -86,7 +86,8 @@ pub(crate) struct Location {
 }
 
 impl Location {
-    pub(super) const US: Self = Self {
+    /// Cloud Storage's default location, which `default_location` falls back to.
+    pub(crate) const US: Self = Self {
         name: "US",
         kind: LocationKind::MultiRegion,
     };
