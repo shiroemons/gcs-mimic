@@ -11,6 +11,10 @@ use crate::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 
+/// The most entries one listing page returns, in every adapter: a request for more, or one that
+/// leaves the size to the server, gets this many.
+pub(crate) const MAX_PAGE: u32 = 1000;
+
 /// The tag that opens a cursor payload. Each listing has its own, so a cursor cannot be
 /// replayed against another listing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

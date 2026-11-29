@@ -6,6 +6,7 @@ use crate::service::body::RequestBody as Incoming;
 use crate::{
     auth,
     object::generation::Generation,
+    page_token::MAX_PAGE,
     service::{
         body::{ResponseBody, boxed},
         context::ObjectCtx,
@@ -86,8 +87,10 @@ pub(super) struct Params {
 }
 
 impl Params {
+    /// The page the catalog reads: `max-keys`, at most the listing cap.
     fn limit(&self) -> usize {
-        self.max_keys.unwrap_or(1000)
+        let cap = MAX_PAGE as usize;
+        self.max_keys.map_or(cap, |keys| keys.min(cap))
     }
 
     /// Only the interoperable format writes `StorageClass` per item; the recorded native
@@ -297,7 +300,7 @@ pub(crate) async fn respond(
     let page = ctx
         .await_catalog(ctx.state.catalog.list_objects(
             params.query.clone(),
-            params.limit().min(1000),
+            params.limit(),
             &access,
         ))
         .await

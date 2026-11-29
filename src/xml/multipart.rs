@@ -6,6 +6,7 @@ use crate::service::upload_drive::{
 };
 use crate::{
     object::{ObjectError, media_headers::CUSTOM_METADATA_PREFIX},
+    page_token::MAX_PAGE,
     service::{
         body::{RequestBody, ResponseBody, boxed, empty_response},
         context::ObjectCtx,
@@ -234,8 +235,8 @@ fn page_limit(query: &mut BTreeMap<String, String>, name: &str) -> Result<usize,
                 .ok_or_else(out_of_range)
         })
         .transpose()?
-        .unwrap_or(1000)
-        .min(1000) as usize;
+        .unwrap_or(MAX_PAGE)
+        .min(MAX_PAGE) as usize;
     if limit == 0 {
         return Err(Error::invalid(format!("{name} must be positive")));
     }

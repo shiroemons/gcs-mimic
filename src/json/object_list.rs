@@ -2,6 +2,7 @@ use super::{
     ApiError, Projection, object_resource,
     query::{boolean, projection, standard_parameters},
 };
+use crate::page_token::MAX_PAGE;
 use crate::percent::RequestUri;
 use crate::storage::{FoldersAsPrefixes, ListQueryError, ObjectListPage, ObjectListQuery};
 use serde_json::{Map, Value};
@@ -43,13 +44,13 @@ pub(super) fn parse_list(bucket: String, uri: &RequestUri) -> Result<ObjectListP
     let projection = projection(&mut params)?;
     let mut empty_page = false;
     let max_results = match super::integer::take_max_results(&mut params)? {
-        None => 1000,
+        None => MAX_PAGE as usize,
         Some(value) => {
             empty_page = value == 0;
             if value == 0 {
-                1000
+                MAX_PAGE as usize
             } else {
-                value.min(1000) as usize
+                value.min(MAX_PAGE) as usize
             }
         }
     };

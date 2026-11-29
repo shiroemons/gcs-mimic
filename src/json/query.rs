@@ -1,5 +1,5 @@
 use super::{ApiError, FieldSelection, Projection, ResponseCache, Schema, integer::take_int64};
-use crate::page_token::decode_page_token;
+use crate::page_token::{MAX_PAGE, decode_page_token};
 use crate::service::object_headers::EtagConditions;
 use crate::{
     bucket::{
@@ -749,7 +749,7 @@ fn parse_bucket_list(
     let page_cap = if projection == Projection::Full {
         200
     } else {
-        1000
+        MAX_PAGE
     };
     let max_results = list_page_size(query, page_cap)?;
     let prefix = query.remove("prefix").unwrap_or_default();

@@ -7,6 +7,7 @@ use crate::{
     auth,
     bucket::name::BucketKey,
     object::ObjectConditions,
+    page_token::MAX_PAGE,
     service::{
         access::bucket_access,
         body::{RequestBody, ResponseBody, boxed, empty_response},
@@ -214,14 +215,15 @@ async fn list(ctx: RequestCtx<'_>, project: &str) -> Result<Response<ResponseBod
     let mut document = XmlWriter::new("ListAllMyBucketsResult", Namespace::Listing);
     // Each page is read across an `.await`, so the list's tags are written apart.
     document.open("Buckets");
+    let cap = MAX_PAGE as usize;
     let mut count = 0;
     let mut after = None;
-    while count < 1000 {
+    while count < cap {
         // Metadata expansion has its own page budget; never load the whole project catalog.
         let page = ctx
             .state
             .catalog
-            .list_buckets_page(project, None, after.as_deref(), 128.min(1000 - count))
+            .list_buckets_page(project, None, after.as_deref(), 128.min(cap - count))
             .await?;
         for bucket in &page.items {
             document.try_group("Bucket", |w| {
