@@ -132,7 +132,7 @@ impl FromStr for StorageClass {
     }
 }
 
-pub(crate) const UNIFORM_ACCESS_LOCK_PERIOD: Duration = Duration::from_secs(90 * 24 * 60 * 60);
+pub(crate) const UNIFORM_ACCESS_LOCK_PERIOD: Duration = Duration::from_hours(90 * 24);
 
 /// Bucket metadata persisted by the catalog. Protocol adapters derive wire fields from it.
 #[derive(Clone, Debug, PartialEq, Eq)]

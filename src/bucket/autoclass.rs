@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub(crate) const AUTOCLASS_STORAGE_CLASS: StorageClass = StorageClass::Standard;
 const DEFAULT_TERMINAL_STORAGE_CLASS: TerminalStorageClass = TerminalStorageClass::Nearline;
 /// The official Autoclass page forbids re-enabling until one day after it was disabled.
-const REENABLE_DELAY: Duration = Duration::from_secs(24 * 60 * 60);
+const REENABLE_DELAY: Duration = Duration::from_hours(24);
 
 crate::choice::string_enum! {
     table
