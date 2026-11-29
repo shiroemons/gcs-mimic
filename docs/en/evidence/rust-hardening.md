@@ -677,7 +677,11 @@ the `appendable` and `resumable` tests now shadow the catalog modules of those
 names, so the appendable test names `catalog::appendable` and
 `catalog::resumable` by path. The three error goldens changed only their
 header lines, which name the test that writes them and the command that
-rewrites them.
+rewrites them. The `.gitattributes` pattern that checks them out with LF now
+matches `src/**/tests/**/*.txt`. Under the old `golden_tests/` pattern, a
+checkout with `core.autocrlf=true` converted all three to CRLF, and the
+Windows portability job failed on them; with the new one, none has a
+carriage return.
 
 The library listed 2,861 tests before both commits and after each. After the
 move, every name was the old one with its module path mapped, and the 477
