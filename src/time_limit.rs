@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 /// How far ahead a disabled or oversized limit ends. It outlives any process, and tokio uses
 /// the same span for its own unlimited sleeps, so its timer wheel handles it.
-const FAR_FUTURE: Duration = Duration::from_secs(30 * 365 * 24 * 60 * 60);
+const FAR_FUTURE: Duration = Duration::from_hours(30 * 365 * 24);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct TimeLimit(Option<NonZeroU64>);
@@ -24,7 +24,7 @@ impl TimeLimit {
 
     /// The setting's own form, where zero means disabled.
     pub(crate) fn as_millis(self) -> u64 {
-        self.0.map_or(0, NonZeroU64::get)
+        self.0.map_or_default(NonZeroU64::get)
     }
 
     /// The limit, or `None` when disabled. It stays small enough for code outside this crate
