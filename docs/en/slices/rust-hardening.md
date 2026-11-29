@@ -929,7 +929,7 @@ rusqlite writes that bypass those helpers.
 ### Catalog structure and shutdown
 
 - **`Inner` split.** Its fifty fields group into:
-  - immutable `Policy`;
+  - immutable `RequestPolicy`;
   - `Storage`, `Writer` and `Reads`;
   - `Admission` and `AdminState`;
   - `WriterRegistry`, with the deferred flag;
