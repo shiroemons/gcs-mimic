@@ -524,7 +524,7 @@ impl Catalog {
 
 pub(in crate::storage::catalog) enum UploadSink {
     Disk(StagedFile),
-    Memory(super::super::super::memory::Stage),
+    Memory(crate::storage::memory::Stage),
 }
 
 /// Streams the body into `file`, also feeding `sha256` when the caller needs that digest.

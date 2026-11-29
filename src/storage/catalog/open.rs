@@ -595,7 +595,7 @@ impl RecoveredCatalog {
             )),
         };
         Ok(Catalog(Arc::new(Inner {
-            policy: state::Policy {
+            policy: state::RequestPolicy {
                 principals,
                 clock,
                 session_limits,

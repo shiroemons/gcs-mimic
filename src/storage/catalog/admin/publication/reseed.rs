@@ -447,9 +447,9 @@ async fn prepare_entry(catalog: Catalog, mut entry: SeedEntry) -> Result<SeedEnt
         let source = id.staging_path(&catalog.0.storage.data_dir);
         let destination = id.blob_path(&catalog.0.storage.data_dir);
         #[cfg(test)]
-        super::super::super::fault::hit(
+        crate::storage::catalog::fault::hit(
             &catalog.0.storage.data_dir,
-            super::super::super::fault::Step::BeforePublish,
+            crate::storage::catalog::fault::Step::BeforePublish,
         )
         .map_err(objects_error)?;
         catalog
@@ -462,9 +462,9 @@ async fn prepare_entry(catalog: Catalog, mut entry: SeedEntry) -> Result<SeedEnt
             })
             .await?;
         #[cfg(test)]
-        super::super::super::fault::hit(
+        crate::storage::catalog::fault::hit(
             &catalog.0.storage.data_dir,
-            super::super::super::fault::Step::AfterPublish,
+            crate::storage::catalog::fault::Step::AfterPublish,
         )
         .map_err(objects_error)?;
         staged.published = true;

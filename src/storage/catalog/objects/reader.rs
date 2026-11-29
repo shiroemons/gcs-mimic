@@ -61,7 +61,7 @@ pub(in crate::storage::catalog) enum ReaderData {
     /// Every read names its offset, so nothing depends on the file's cursor, a cancelled read
     /// changes no state, and a read still running on a blocking thread keeps the file open.
     Disk(Arc<File>),
-    Memory(super::super::super::memory::Reader),
+    Memory(crate::storage::memory::Reader),
 }
 
 impl ReaderData {

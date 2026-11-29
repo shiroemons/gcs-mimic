@@ -201,7 +201,7 @@ mod tests {
         }
         for micros in [i64::MIN, 0, i64::MAX] {
             // Windows SystemTime spans only 1601-30828, so the extremes cannot be built there.
-            let time = super::super::super::system_time_micros(micros);
+            let time = crate::storage::catalog::system_time_micros(micros);
             assert!(time.is_ok() || cfg!(windows), "{micros}");
             let Ok(time) = time else {
                 continue;
