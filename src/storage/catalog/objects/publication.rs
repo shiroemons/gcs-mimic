@@ -529,8 +529,6 @@ pub(in crate::storage::catalog) fn publish_in_transaction<T>(
     retention::validate_publication(transaction, &record, now)?;
     validate_timestamps(&record)?;
     let retention = retention::columns(record.retention.as_ref())?;
-    let event = HoldColumns::from(record.event_based_hold);
-    let temporary = HoldColumns::from(record.temporary_hold);
     if matches!(assignment, GenerationAssignment::Imported(_)) {
         let exists: bool = sql::scalar(
             transaction,
@@ -541,13 +539,6 @@ pub(in crate::storage::catalog) fn publish_in_transaction<T>(
             return Err(ObjectError::PreconditionFailed);
         }
     }
-    let metadata = serde_json::to_string(&record.metadata).map_err(object_unavailable)?;
-    let owner = record
-        .owner
-        .as_ref()
-        .map(serde_json::to_string)
-        .transpose()
-        .map_err(object_unavailable)?;
     let retirement = match bucket.versioning {
         Versioning::Enabled => Retirement::Noncurrent,
         Versioning::Disabled => Retirement::Removed,
@@ -568,25 +559,7 @@ pub(in crate::storage::catalog) fn publish_in_transaction<T>(
         "UPDATE object_generation SET last_generation = ?1 WHERE singleton = 1",
         [last.max(generation.get())],
     )?;
-    let size = i64::try_from(record.size).map_err(object_unavailable)?;
-    let time_created = unix_micros(record.time_created)?;
-    let updated = unix_micros(record.updated)?;
-    let class_updated = record
-        .time_storage_class_updated
-        .map(unix_micros)
-        .transpose()?;
-    transaction.prepare_cached(
-        "INSERT INTO objects (bucket,name,generation,metageneration,content_type,size,md5,crc32c,storage_class,time_created,updated,blob_id,content_encoding,content_disposition,content_language,cache_control,metadata,event_based_hold,component_count,temporary_hold,custom_time,retention_mode,retain_until_time,customer_key_sha256,md5_available,owner,retain_until_sub_micro_nanos,temporary_hold_released,event_based_hold_released,time_storage_class_updated) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?19,?11,?12,?13,?14,?15,?16,?17,?18,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)",
-    ).and_then(|mut statement| statement.execute(params![record.bucket, record.name, generation, record.metageneration,
-            record.content_type, size,
-            &record.md5[..], record.crc32c, record.storage_class, time_created, blob_id,
-            record.content_encoding, record.content_disposition, record.content_language,
-            record.cache_control, metadata, event.held, record.component_count,
-            updated, temporary.held, record.custom_time,
-            retention.mode, retention.until,
-            record.customer_key_sha256.as_ref().map(|sha256| &sha256[..]),
-            record.md5_availability == crate::object::Md5Availability::Available, owner,
-            retention.sub_micro, temporary.released, event.released, class_updated]))?;
+    insert_version(transaction, &record, generation, blob_id, &retention)?;
     super::super::acl::publish_object_acl(transaction, &record, acl, bucket)?;
     if notification_mode == NotificationMode::Emit {
         super::super::notification_outbox::published(transaction, &record, previous, now)?;
@@ -596,6 +569,79 @@ pub(in crate::storage::catalog) fn publish_in_transaction<T>(
         retired,
         prepared,
     })
+}
+
+// Each column takes the parameter of its own name, which
+// `version_insert_binds_each_column_by_its_name` checks.
+const INSERT_VERSION: &str = "INSERT INTO objects (bucket, name, generation, metageneration,
+    content_type, size, md5, crc32c, storage_class, time_created, updated, blob_id,
+    content_encoding, content_disposition, content_language, cache_control, metadata,
+    event_based_hold, component_count, temporary_hold, custom_time, retention_mode,
+    retain_until_time, customer_key_sha256, md5_available, owner, retain_until_sub_micro_nanos,
+    temporary_hold_released, event_based_hold_released, time_storage_class_updated)
+    VALUES (:bucket, :name, :generation, :metageneration,
+    :content_type, :size, :md5, :crc32c, :storage_class, :time_created, :updated, :blob_id,
+    :content_encoding, :content_disposition, :content_language, :cache_control, :metadata,
+    :event_based_hold, :component_count, :temporary_hold, :custom_time, :retention_mode,
+    :retain_until_time, :customer_key_sha256, :md5_available, :owner, :retain_until_sub_micro_nanos,
+    :temporary_hold_released, :event_based_hold_released, :time_storage_class_updated)";
+
+/// Inserts the row of a new version. Its retention columns were derived before the previous
+/// version retired, so a refused retention is reported before anything is written.
+fn insert_version(
+    transaction: &sql::WriteTx<'_>,
+    record: &ObjectRecord,
+    generation: Generation,
+    blob_id: BlobId,
+    retention: &retention::RetentionValues,
+) -> Result<(), ObjectError> {
+    let event = HoldColumns::from(record.event_based_hold);
+    let temporary = HoldColumns::from(record.temporary_hold);
+    let size = i64::try_from(record.size).map_err(object_unavailable)?;
+    let time_created = unix_micros(record.time_created)?;
+    let updated = unix_micros(record.updated)?;
+    let class_updated = record
+        .time_storage_class_updated
+        .map(unix_micros)
+        .transpose()?;
+    let md5_available = record.md5_availability == crate::object::Md5Availability::Available;
+    sql::exec(
+        transaction,
+        INSERT_VERSION,
+        named_params! {
+            ":bucket": record.bucket,
+            ":name": record.name,
+            ":generation": generation,
+            ":metageneration": record.metageneration,
+            ":content_type": record.content_type,
+            ":size": size,
+            ":md5": &record.md5[..],
+            ":crc32c": record.crc32c,
+            ":storage_class": record.storage_class,
+            ":time_created": time_created,
+            ":updated": updated,
+            ":blob_id": blob_id,
+            ":content_encoding": record.content_encoding,
+            ":content_disposition": record.content_disposition,
+            ":content_language": record.content_language,
+            ":cache_control": record.cache_control,
+            ":metadata": sql::Json(&record.metadata),
+            ":event_based_hold": event.held,
+            ":component_count": record.component_count,
+            ":temporary_hold": temporary.held,
+            ":custom_time": record.custom_time,
+            ":retention_mode": retention.mode,
+            ":retain_until_time": retention.until,
+            ":customer_key_sha256": record.customer_key_sha256.as_ref().map(|sha256| &sha256[..]),
+            ":md5_available": md5_available,
+            ":owner": record.owner.as_ref().map(sql::Json),
+            ":retain_until_sub_micro_nanos": retention.sub_micro,
+            ":temporary_hold_released": temporary.released,
+            ":event_based_hold_released": event.released,
+            ":time_storage_class_updated": class_updated,
+        },
+    )?;
+    Ok(())
 }
 
 /// Refuses a record whose times, or the retention deadline computed from them, a response could
@@ -687,6 +733,27 @@ pub(super) fn retire_previous(
                 journal_new_deletion(connection, id)?;
                 Ok(Retired::Journaled)
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::INSERT_VERSION;
+
+    /// A parameter without a binding reads as NULL, so the insert must name each column's own.
+    #[test]
+    fn version_insert_binds_each_column_by_its_name() {
+        let (columns, parameters) = INSERT_VERSION
+            .strip_prefix("INSERT INTO objects (")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .and_then(|rest| rest.split_once(")\n    VALUES ("))
+            .unwrap();
+        let columns: Vec<_> = columns.split(',').map(str::trim).collect();
+        let parameters: Vec<_> = parameters.split(',').map(str::trim).collect();
+        assert_eq!(parameters.len(), columns.len());
+        for (parameter, column) in parameters.iter().zip(&columns) {
+            assert_eq!(*parameter, format!(":{column}"));
         }
     }
 }

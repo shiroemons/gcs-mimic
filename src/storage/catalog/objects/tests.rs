@@ -43,6 +43,24 @@ async fn object_columns_match_their_positions() {
     }
 }
 
+/// A parameter without a binding reads as NULL, so the update must name each column's own.
+#[test]
+fn metadata_update_binds_each_column_by_its_name() {
+    let (assignments, filter) = UPDATE_METADATA
+        .strip_prefix("UPDATE objects SET ")
+        .and_then(|rest| rest.split_once(" WHERE "))
+        .unwrap();
+    let pairs: Vec<_> = assignments
+        .split(',')
+        .chain(filter.split(" AND "))
+        .map(|pair| pair.split_once(" = ").unwrap())
+        .collect();
+    assert_eq!(pairs.len(), 20);
+    for (column, parameter) in pairs {
+        assert_eq!(parameter.trim(), format!(":{}", column.trim()));
+    }
+}
+
 #[tokio::test]
 async fn bucket_settings_migrate_supported_catalogs() {
     use crate::storage::catalog::test_support as common;
