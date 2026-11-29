@@ -1,3 +1,8 @@
+//! The bucket metadata a Storage v2 request sets: the update an UpdateBucket mask makes, the
+//! retention, soft-delete and CORS conversions CreateBucket shares, the ACL entry parsing that
+//! object metadata reuses, and catalog refusals as statuses that name proto fields. The
+//! UpdateBucket and LockBucketRetentionPolicy handlers are in `update_bucket`.
+
 use super::{
     convert,
     mask::{BucketField, UnappliedUpdatePath, update_paths},

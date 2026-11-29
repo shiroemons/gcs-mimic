@@ -1,7 +1,7 @@
 use super::{
     Storage, convert, names,
     object_io::ObjectField,
-    object_update::canned_acl,
+    object_metadata::canned_acl,
     pb,
     routing::{Admitted, Route},
     status::{invalid_field, unsupported},
@@ -510,8 +510,8 @@ impl Storage {
             .verify(&source.object.hashes())
             .map_err(|mismatch| checksum_mismatch(mismatch.algorithm()))?;
         let mut metadata = resource.map_or_else(
-            || super::object_update::inherited(&source.object),
-            super::object_update::for_write,
+            || super::object_metadata::inherited(&source.object),
+            super::object_metadata::for_write,
         );
         // The destination key alone decides the new object's encryption; rewriting an object
         // onto itself with a new key rotates it.
@@ -519,11 +519,11 @@ impl Storage {
         // A hold and a custom time apply as on a JSON rewrite: Cloud Storage stored the custom
         // time (case grpc-unsupported-options, recorded 2026-11-13).
         metadata.acl = acl;
-        super::object_update::validate(&metadata)?;
+        super::object_metadata::validate(&metadata)?;
         let class = match resource.filter(|object| !object.storage_class.is_empty()) {
             Some(object) => Some(
                 crate::bucket::validate_storage_class(&object.storage_class)
-                    .map_err(super::bucket_update::input_error)?,
+                    .map_err(super::bucket_metadata::input_error)?,
             ),
             None => metadata.storage_class.take(),
         };
@@ -605,7 +605,7 @@ impl Storage {
             )
             .await?;
         validate_derived_fields(&o)?;
-        let mut metadata = super::object_update::for_write(&o);
+        let mut metadata = super::object_metadata::for_write(&o);
         // The catalog applies this one key to every source and to the result.
         metadata.customer_key_sha256 = key.map(CustomerKey::sha256);
         metadata.acl = destination_acl(&r.destination_predefined_acl, &access)?;
@@ -636,8 +636,8 @@ impl Storage {
         let storage_class = (!o.storage_class.is_empty())
             .then(|| crate::bucket::validate_storage_class(&o.storage_class))
             .transpose()
-            .map_err(super::bucket_update::input_error)?;
-        super::object_update::validate(&metadata)?;
+            .map_err(super::bucket_metadata::input_error)?;
+        super::object_metadata::validate(&metadata)?;
         let destination = DerivedDestination {
             bucket: destination.bucket().into_inner().into(),
             name: destination.name().into(),

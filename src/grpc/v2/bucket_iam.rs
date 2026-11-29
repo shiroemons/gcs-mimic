@@ -165,7 +165,7 @@ impl Storage {
 
 #[cfg(test)]
 mod tests {
-    use super::super::bucket_update::from_proto as bucket_patch;
+    use super::super::bucket_metadata::from_proto as bucket_patch;
     use super::super::pb;
     use super::super::test_support::{RESOURCE, setup};
     use super::*;

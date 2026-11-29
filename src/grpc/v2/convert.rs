@@ -113,7 +113,7 @@ pub(super) fn lifecycle_rules(
         "rule".into(),
         Value::Array(rules),
     )])))
-    .map_err(super::bucket_update::input_error)
+    .map_err(super::bucket_metadata::input_error)
 }
 
 /// The JSON spelling of a proto date, which the lifecycle contract then validates like any

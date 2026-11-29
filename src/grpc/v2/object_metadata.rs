@@ -1,5 +1,9 @@
+//! The object metadata a Storage v2 request sets: the update an UpdateObject mask makes, and
+//! the metadata a new generation takes from WriteObject, ComposeObject or RewriteObject. The
+//! UpdateObject handler is in `update_object`.
+
 use super::{
-    bucket_update::acl_entries,
+    bucket_metadata::acl_entries,
     mask::{UnappliedUpdatePath, update_paths},
     object_io::ObjectField,
     pb,
@@ -200,7 +204,7 @@ pub(super) fn input_error(error: ObjectError) -> Status {
     if let ObjectError::Metadata(metadata) = &error
         && !matches!(metadata, MetadataError::ClassLocation(_))
     {
-        let message = metadata.message(super::bucket_update::proto_field);
+        let message = metadata.message(super::bucket_metadata::proto_field);
         return if metadata.unsupported() {
             super::status::unsupported(&format!("unsupported metadata change: {message}"))
         } else {
