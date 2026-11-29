@@ -27,6 +27,23 @@ plans. Each changes an answer that a client or an operator can observe. The
   `Duplicate x-goog-gcs-idempotency-token` or
   `Invalid x-goog-gcs-idempotency-token`, as other object headers do, instead
   of `Expected a single non-empty x-goog-gcs-idempotency-token header`.
+- Every JSON object route now refuses a negative `ifGenerationMatch`,
+  `ifGenerationNotMatch`, `ifMetagenerationMatch` or
+  `ifMetagenerationNotMatch`, and a negative `ifSource*` condition on copy,
+  rewrite and move, with 400 `invalidParameter` and `Invalid <parameter>`
+  before it reads an object. Uploads, get, patch, update, delete, copy,
+  rewrite, move and restore used to compare the value, so a negative match
+  answered 412 and a negative not-match always held. Compose already refused
+  one in these words; it now reads `-0` as 0, as the other routes do. A move
+  that pairs a negative value with its mutually exclusive condition answers
+  this 400 instead of 409 `conflict`. Zero keeps its meaning everywhere, and
+  bucket metageneration conditions do not change.
+- An upload reports a refused precondition before it checks the upload type
+  and object name, as it already reported a malformed one. A resumable upload
+  initiation now names the parameter, for example `Invalid
+  ifMetagenerationMatch`, labelled `text/html` like the other query errors of
+  an upload, instead of `Invalid upload precondition`. It still refuses a
+  metageneration of 0.
 - A `setIamPolicy` refusal of a basic or custom role, a `group:`, `domain:` or
   `deleted:` member or a federated principal now names the IAM policy input,
   for example `gcs-mimic does not support IAM policy basic or custom role; omit
@@ -65,6 +82,24 @@ plans. Each changes an answer that a client or an operator can observe. The
   `UNAUTHENTICATED`. A refusal that names no permission, such as a held
   object, still answers `Login Required`.
 
+## Storage v2 uploads
+
+- A WriteObject, BidiWriteObject, resumable or appendable upload whose
+  resource sends no content type, which proto3 cannot tell from an empty one,
+  now stores the object without one, as JSON media and multipart uploads do.
+  The object reports an empty content type and a media read serves
+  `application/octet-stream`. These uploads used to store
+  `application/octet-stream`. XML uploads keep that default.
+
+## Import
+
+- Import preflight now refuses a custom time that publication refuses, a year
+  `0000` or a fraction of ten or more digits, as a blocking `CustomTime`
+  finding. A dry run reports it, and an import stops before it creates the
+  destination. Such an import used to pass the dry run and fail during
+  publication, leaving the destination it had created and an import journal in
+  progress.
+
 ## XML reads
 
 - An XML HEAD now answers from the object's metadata without opening the
@@ -89,6 +124,10 @@ plans. Each changes an answer that a client or an operator can observe. The
 
 No configuration, catalog schema or stored data changes. A client that matched
 the field named in an unsupported-field error or the text of another error
-above, that sent a non-text idempotency token to a read, or that relied on HEAD
-failing for an object with missing data, sees the answers above. The pinned
-SDKs send a UUID as the idempotency token.
+above, that sent a non-text idempotency token to a read, that sent a negative
+object precondition to a JSON route, that expected `application/octet-stream`
+as the stored type of a Storage v2 upload sent without one, or that relied on
+HEAD failing for an object with missing data, sees the answers above. The
+pinned SDKs send a UUID as the idempotency token and no negative precondition.
+A dry run of an import source whose custom time publication refuses now
+reports a blocking finding instead of passing.

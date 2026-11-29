@@ -275,15 +275,40 @@ with the tests of that time; the Done notes name the tests that replaced them.
     API's words, not a bucket setting
     (`unsupported_policy_input_names_the_iam_policy`).
   - Retention lock keeps accepting a leading `+`: no pinned SDK sends one.
-- **Boundaries and defaults.** Still to do:
-  - Import preflight refuses custom times that publication refuses: year
-    `0000` and fractions with ten or more digits.
-  - Every JSON object route refuses negative preconditions with 400 and
-    compose's wording, through one `PreconditionPolicy` shared by JSON and
-    XML.
+- **Boundaries and defaults.** Done:
+  - Import preflight parses a set custom time with `CustomTime::parse`, the
+    parser publication validates it with, so year `0000` and fractions with
+    ten or more digits are blocking `CustomTime` findings and an import stops
+    before it creates the destination
+    (`import_preflight_refuses_the_custom_times_that_publication_refuses`,
+    `filesystem_import_preflight_blocks_custom_times_that_publication_refuses`).
   - The trailing DNS root dot keeps its current handling.
-  - No upload gets a default content type at publication. gRPC uploads store
-    an empty type as JSON uploads do. XML uploads keep their default.
+  - Publication applies no default content type, and the Storage v2 write
+    spec keeps the client's type, so WriteObject, BidiWriteObject, resumable
+    and appendable uploads store an omitted type empty, as JSON media and
+    multipart uploads do. A media read still serves
+    `application/octet-stream`
+    (`grpc_uploads_store_an_omitted_content_type_empty`,
+    `append_stores_an_omitted_content_type_empty`, Go
+    `TestGRPCWriterKeepsAnEmptyContentType`). XML uploads, JSON resumable
+    initiation, rewrite, compose, XML copy and emulator fixtures keep their
+    adapter defaults.
+  - `object::precondition::PreconditionPolicy` decides which values an
+    object precondition may name. JSON object routes read `NonNegative`, and
+    XML precondition headers and JSON resumable initiation read
+    `PositiveMetageneration`; each adapter keeps its own envelope and wording.
+    Every JSON object route, uploads, get, patch, update, delete, copy,
+    rewrite, move, restore and compose, refuses a negative precondition with
+    400 `Invalid <parameter>`, compose's wording, before it reads an object
+    (`every_json_object_route_refuses_negative_preconditions_in_the_compose_wording`,
+    `basic_contract_negative_object_preconditions_are_refused_on_every_json_route`).
+    Zero keeps its meaning
+    (`json_object_routes_keep_admitting_zero_preconditions`), and a move
+    refuses a negative value before a conflicting pair
+    (`a_negative_precondition_is_refused_before_a_conflicting_pair`).
+    `json::integer::admitted` words the refusal for every JSON route, and
+    `UploadType` reads `uploadType` once for the policy and the upload name.
+    Bucket metageneration conditions and gRPC compare as before.
 - **Resumable sessions.** Still to do:
   - A status or cancellation request for a session that another adapter
     completed fails with a typed error that clients do not retry, on JSON and
@@ -1267,6 +1292,7 @@ literal object-name spelling in
 | Default content type | `object::content_type::{DEFAULT, or_default}` |
 | Calendar math | `time_format::civil`, including weekday calculation and checked against an independent day-by-day test. The standalone `xtask` keeps its ledger date implementation so it can validate ledgers without depending on the server. |
 | XML precondition headers | `xml::conditions(headers)`, with one wording on every route |
+| Object precondition range | `object::precondition::PreconditionPolicy`, read by JSON object routes and XML precondition headers, each with its own wording |
 | Bucket conditions from the query | `json::query::bucket_conditions` and one table of parameter names |
 | Host lowercase and trailing-dot removal | `net::normalized_host` |
 | List page cap of 1,000 | `page_token::MAX_PAGE`, only where it is the list cap |

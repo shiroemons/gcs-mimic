@@ -12365,7 +12365,8 @@
             "compose_body_rejects_recognized_unsupported_and_unknown_semantics",
             "compose_body_checks_final_custom_metadata_size_before_transfer",
             "compose_rejects_invalid_or_unsupported_input_without_mutation",
-            "compose_method_body_and_selector_boundaries"
+            "compose_method_body_and_selector_boundaries",
+            "compose_query_preconditions_share_one_wording_and_the_json_policy"
           ]
         },
         {
@@ -12507,7 +12508,8 @@
         "getting-started:copy-rewrite-compose:native",
         "getting-started:copy-rewrite-compose:docker",
         "a_configured_rewrite_limit_preserves_copy_and_compose_capacity_after_restart",
-        "storage::catalog::derived::tests::transfers_past_the_former_quota_survive_reopening_and_recovery_pages_through_them"
+        "storage::catalog::derived::tests::transfers_past_the_former_quota_survive_reopening_and_recovery_pages_through_them",
+        "compose_query_preconditions_share_one_wording_and_the_json_policy"
       ],
       "verification": [
         {
@@ -12644,6 +12646,15 @@
             "a_configured_rewrite_limit_preserves_copy_and_compose_capacity_after_restart",
             "storage::catalog::derived::tests::transfers_past_the_former_quota_survive_reopening_and_recovery_pages_through_them"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "compose_query_preconditions_share_one_wording_and_the_json_policy"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -12681,7 +12692,7 @@
       ],
       "known_deviations": [],
       "implemented_in": "285d92f7eec57340c3f4e678761fb118c4d579cf",
-      "last_verified": "2026-11-13",
+      "last_verified": "2026-11-29",
       "http_method": "POST",
       "path": "b/{destinationBucket}/o/{destinationObject}/compose",
       "path_role": "DISCOVERY_GENERIC_METHOD_PATH",
@@ -16883,9 +16894,9 @@
         },
         {
           "id": "MOVE-PRECONDITIONS",
-          "description": "Eight atomic source/destination conditions; a Match and NotMatch pair answers 409 conflict, as Cloud Storage did (recorded 2026-11-15).",
+          "description": "Eight atomic source/destination conditions; a Match and NotMatch pair answers 409 conflict, as Cloud Storage did (recorded 2026-11-15). A negative condition is refused with 400 Invalid <parameter> before the pair is checked (owner decision of 2026-11-29).",
           "result": "PASS",
-          "test_ids": ["move_checks_all_conditions_before_mutation"]
+          "test_ids": ["move_checks_all_conditions_before_mutation", "a_negative_precondition_is_refused_before_a_conflicting_pair"]
         },
         {
           "id": "MOVE-ERRORS",
@@ -16918,7 +16929,7 @@
           "test_ids": []
         }
       ],
-      "test_ids": ["move_preserves_bytes_metadata_blob_and_restart", "move_route_decodes_names_once_and_keeps_conditions_separate", "move_rolls_back_source_deletion_when_destination_insert_fails", "concurrent_moves_create_if_absent_have_one_winner", "move_reuses_blob_and_preserves_failed_source_conditions", "move_checks_all_conditions_before_mutation", "move_rejects_missing_same_name_holds_and_unsupported_inputs", "strict_move_requires_source_read_delete_and_destination_create", "move_versioning_deletes_live_source_and_archives_replaced_destination", "TestObjectMove", "ruby-object-move"],
+      "test_ids": ["move_preserves_bytes_metadata_blob_and_restart", "move_route_decodes_names_once_and_keeps_conditions_separate", "move_rolls_back_source_deletion_when_destination_insert_fails", "concurrent_moves_create_if_absent_have_one_winner", "move_reuses_blob_and_preserves_failed_source_conditions", "move_checks_all_conditions_before_mutation", "move_rejects_missing_same_name_holds_and_unsupported_inputs", "strict_move_requires_source_read_delete_and_destination_create", "move_versioning_deletes_live_source_and_archives_replaced_destination", "TestObjectMove", "ruby-object-move", "a_negative_precondition_is_refused_before_a_conflicting_pair"],
       "verification": [
         {
           "command": "just check",
@@ -16933,6 +16944,13 @@
           "verified_at": "2026-10-27",
           "artifact": "docs/en/slices/sdk-object-move.md",
           "test_ids": ["TestObjectMove", "ruby-object-move"]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": ["a_negative_precondition_is_refused_before_a_conflicting_pair"]
         }
       ],
       "sdk_evidence": [
@@ -16945,7 +16963,7 @@
       ],
       "known_deviations": ["SPEC-001: flat/HNS eligibility sources conflict; source live-generation hard deletion and same-name error reason are local choices without real-cloud evidence.", "HNS, folders, cross-bucket moves and move-only authorization remain unsupported."],
       "implemented_in": "aae3703",
-      "last_verified": "2026-10-27",
+      "last_verified": "2026-11-29",
       "http_method": "POST",
       "path": "b/{bucket}/o/{sourceObject}/moveTo/o/{destinationObject}",
       "path_role": "DISCOVERY_GENERIC_METHOD_PATH",
@@ -24265,6 +24283,15 @@
             "write_and_delete_object_compare_negative_conditions",
             "grpc_io_single_shot_conditions_are_rechecked_at_publication"
           ]
+        },
+        {
+          "id": "write_content_type",
+          "description": "A write resource without a content type, which proto3 sends as an empty one, stores the object without one, as JSON media uploads do: the finished resource, GetObject and the catalog report it empty and a media read serves application/octet-stream, while a resource with a type keeps it (owner decision of 2026-11-29). The pinned Go Writer with ForceEmptyContentType reads it back empty over both transports.",
+          "result": "PASS",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty",
+            "TestGRPCWriterKeepsAnEmptyContentType"
+          ]
         }
       ],
       "test_ids": [
@@ -24299,7 +24326,9 @@
         "grpc_io_resumed_write_compares_the_routed_bucket_after_authorization",
         "grpc_resumable_write_waits_for_a_leased_session",
         "grpc_resumable_write_to_a_session_leased_past_the_catalog_wait_is_unavailable",
-        "grpc_resumable_write_to_a_leased_session_fails_without_waiting"
+        "grpc_resumable_write_to_a_leased_session_fails_without_waiting",
+        "grpc_uploads_store_an_omitted_content_type_empty",
+        "TestGRPCWriterKeepsAnEmptyContentType"
       ],
       "verification": [
         {
@@ -24389,6 +24418,24 @@
           "test_ids": [
             "TestGRPCObjectIOWire"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty"
+          ]
+        },
+        {
+          "command": "GOPROXY=off GCSM_GO_TEST_RUN='^TestGRPCWriterKeepsAnEmptyContentType$' bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "TestGRPCWriterKeepsAnEmptyContentType"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -24464,7 +24511,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-10-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-019",
@@ -24563,6 +24610,14 @@
           "description": "A WriteObjectSpec's generation and metageneration conditions are compared as they arrive, as RPC-STORAGE-018 write_condition_validation records for WriteObject (recorded 2026-11-18, case grpc-probe-object-conditions, steps write-*); BidiWriteObject takes the same write_spec and publication. The conditions of an AppendObjectSpec and of an appendable WriteObjectSpec go through the same shared conditions check, but appendable objects need a zonal bucket, so Cloud Storage's answer was not recorded and no test pins a metageneration condition of 0 or a match beside a not-match on them.",
           "result": "PENDING",
           "test_ids": []
+        },
+        {
+          "id": "bidi_write_content_type",
+          "description": "A BidiWriteObject resource without a content type stores the object without one, through the write_spec shared with WriteObject; see RPC-STORAGE-018 write_content_type.",
+          "result": "PASS",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty"
+          ]
         }
       ],
       "test_ids": [
@@ -24585,7 +24640,8 @@
         "grpc_resumable_persisted_sizes_carry_the_persisted_checksums",
         "grpc_io_resumable_close_drops_bytes_past_the_last_granule",
         "grpc-probe-bidi-write",
-        "grpc-probe-inferred-granules"
+        "grpc-probe-inferred-granules",
+        "grpc_uploads_store_an_omitted_content_type_empty"
       ],
       "verification": [
         {
@@ -24672,6 +24728,15 @@
             "TestGRPCObjectIOStrict",
             "TestGRPCObjectIOWire"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -24741,7 +24806,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-020",
@@ -25348,6 +25413,15 @@
           "description": "The conditions of the WriteObjectSpec are persisted with the session and compared at publication and on each resumed message as they arrive, as RPC-STORAGE-018 write_condition_validation records for a WriteObject stream (recorded 2026-11-18, case grpc-probe-object-conditions). Cloud Storage was recorded only with the spec on a WriteObject stream, and no test sends a metageneration condition of 0 or a match beside a not-match to StartResumableWrite itself; pin it with a test.",
           "result": "PENDING",
           "test_ids": []
+        },
+        {
+          "id": "start_resumable_content_type",
+          "description": "A StartResumableWrite resource without a content type stores the object without one when the resumed write finishes; see RPC-STORAGE-018 write_content_type.",
+          "result": "PASS",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty",
+            "TestGRPCWriterKeepsAnEmptyContentType"
+          ]
         }
       ],
       "test_ids": [
@@ -25360,7 +25434,9 @@
         "grpc_io_strict_uses_shared_permissions_and_rejects_unsupported_values",
         "grpc_io_resumable_sessions_expire_seven_days_after_start",
         "grpc-probe-inferred-routing",
-        "routing_requires_the_metadata"
+        "routing_requires_the_metadata",
+        "grpc_uploads_store_an_omitted_content_type_empty",
+        "TestGRPCWriterKeepsAnEmptyContentType"
       ],
       "verification": [
         {
@@ -25404,6 +25480,24 @@
           "test_ids": [
             "TestGRPCObjectIOWire"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "grpc_uploads_store_an_omitted_content_type_empty"
+          ]
+        },
+        {
+          "command": "GOPROXY=off GCSM_GO_TEST_RUN='^TestGRPCWriterKeepsAnEmptyContentType$' bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "TestGRPCWriterKeepsAnEmptyContentType"
+          ]
         }
       ],
       "sdk_evidence": [
@@ -25443,7 +25537,7 @@
         }
       ],
       "implemented_in": null,
-      "last_verified": "2026-10-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "RPC-STORAGE-023",
@@ -26153,11 +26247,15 @@
         },
         {
           "id": "BEHAVIOR-COMMON-003-MEDIA",
-          "description": "OBJ-MEDIA-005/016: wire numeric strings and signed request boundaries, overflow/leading-plus rejection.",
+          "description": "OBJ-MEDIA-005/016: wire numeric strings and signed request boundaries, overflow/leading-plus rejection. Every JSON object route refuses a negative precondition with 400 Invalid <parameter> and keeps the meaning of zero (owner decision of 2026-11-29).",
           "result": "PASS",
           "test_ids": [
             "obj_http_round_trip_exact_metadata_media_headers_and_nonempty_bucket",
-            "json::object_tests::obj_signed_int64_and_download_endpoint_regressions"
+            "json::object_tests::obj_signed_int64_and_download_endpoint_regressions",
+            "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording",
+            "json::object_tests::json_object_routes_keep_admitting_zero_preconditions",
+            "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition",
+            "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route"
           ]
         },
         {
@@ -26171,7 +26269,11 @@
         "bkt_http_crud_metadata_conditions_and_errors",
         "bkt_get_001_and_id_001_bucket_wire_fields",
         "obj_http_round_trip_exact_metadata_media_headers_and_nonempty_bucket",
-        "json::object_tests::obj_signed_int64_and_download_endpoint_regressions"
+        "json::object_tests::obj_signed_int64_and_download_endpoint_regressions",
+        "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording",
+        "json::object_tests::json_object_routes_keep_admitting_zero_preconditions",
+        "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition",
+        "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route"
       ],
       "verification": [
         {
@@ -26193,6 +26295,19 @@
             "obj_http_round_trip_exact_metadata_media_headers_and_nonempty_bucket",
             "json::object_tests::obj_signed_int64_and_download_endpoint_regressions"
           ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "json::object_tests::obj_signed_int64_and_download_endpoint_regressions",
+            "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording",
+            "json::object_tests::json_object_routes_keep_admitting_zero_preconditions",
+            "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition",
+            "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route"
+          ]
         }
       ],
       "sdk_evidence": [],
@@ -26200,7 +26315,7 @@
         "projectNumber remains a local simulation; unmodeled fields and other protocols remain pending."
       ],
       "implemented_in": "39ea714194c25fa06b1a6c6a933f0d946bb2db9e",
-      "last_verified": "2026-10-21"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-COMMON-004",
@@ -38252,6 +38367,14 @@
           "description": "Early namespace visibility through JSON, XML and ListObjects, appendable generations replacing an existing object, and zonal-bucket restrictions remain pending.",
           "result": "PENDING",
           "test_ids": []
+        },
+        {
+          "id": "appendable_content_type",
+          "description": "An appendable object created without a content type keeps none while it is unfinalized and once it is finalized, and a media read serves application/octet-stream (owner decision of 2026-11-29).",
+          "result": "PASS",
+          "test_ids": [
+            "append_stores_an_omitted_content_type_empty"
+          ]
         }
       ],
       "test_ids": [
@@ -38260,7 +38383,8 @@
         "append_strict_requires_create_and_allows_viewer_reads",
         "append_acknowledges_a_spec_only_open_with_the_unfinalized_resource",
         "TestGRPCAppendable",
-        "TestGRPCFoundationFailsFast"
+        "TestGRPCFoundationFailsFast",
+        "append_stores_an_omitted_content_type_empty"
       ],
       "verification": [
         {
@@ -38291,6 +38415,15 @@
           "test_ids": [
             "TestGRPCAppendable",
             "TestGRPCFoundationFailsFast"
+          ]
+        },
+        {
+          "command": "just check",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/behavior-decisions.md",
+          "test_ids": [
+            "append_stores_an_omitted_content_type_empty"
           ]
         }
       ],
@@ -38343,7 +38476,7 @@
         "Unfinalized objects are visible only through gRPC GetObject, ReadObject, BidiReadObject and DeleteObject; JSON, XML and ListObjects see them after finalization. Creating an appendable generation over an existing object returns UNIMPLEMENTED. Appendable objects are accepted in any bucket."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-15"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-RAPID-003",
@@ -59392,7 +59525,9 @@
             "exact_times_offsets_zero_and_negative_epoch",
             "import::codec::tests::the_go_zero_time_is_unset",
             "import::codec::tests::names_escape_like_go_path_escape",
-            "checkpoint_resumes_both_digests"
+            "checkpoint_resumes_both_digests",
+            "import_preflight_refuses_the_custom_times_that_publication_refuses",
+            "filesystem_import_preflight_blocks_custom_times_that_publication_refuses"
           ]
         },
         {
@@ -59632,7 +59767,9 @@
         "scripts/smoke-containers.sh:sync-compose-host-user:linux/arm64",
         "sync-listing-bench:bind-mount-1000-files:linux/arm64",
         "sync-listing-attribute-cache:docker-desktop:linux/arm64",
-        "sync-one-change-bench:bind-mount-1000-files:linux/arm64"
+        "sync-one-change-bench:bind-mount-1000-files:linux/arm64",
+        "import_preflight_refuses_the_custom_times_that_publication_refuses",
+        "filesystem_import_preflight_blocks_custom_times_that_publication_refuses"
       ],
       "verification": [
         {"command":"cargo test --locked --all-targets --no-fail-fast (2,653 passed, 1 ignored)","result":"PASS","verified_at":"2026-11-07","artifact":"docs/en/evidence/zero-config-defaults.md","test_ids":["an_import_identity_tells_no_limit_from_the_former_defaults_and_can_reach_both","the_default_object_size_is_cloud_storages_own_and_a_named_limit_stops_short_of_it","a_snapshot_past_ten_thousand_rows_reaches_the_body_listing_unless_a_limit_stops_it"]},
@@ -59943,7 +60080,8 @@
         },
         {"command": "cargo test --locked --workspace --no-fail-fast", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["overlap_and_walk_fail_closed_without_creating_destination", "source_tree::tests::os_detritus_and_paths_inside_the_source_are_recognized"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["arbitrary_times_never_panic", "exact_times_offsets_zero_and_negative_epoch", "import::codec::tests::the_go_zero_time_is_unset", "import::codec::tests::names_escape_like_go_path_escape"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["metadata_errno_retains_platform_distinctions", "a_directory_reports_its_uncached_identity_as_fstat_does"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["metadata_errno_retains_platform_distinctions", "a_directory_reports_its_uncached_identity_as_fstat_does"]},
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["import_preflight_refuses_the_custom_times_that_publication_refuses", "filesystem_import_preflight_blocks_custom_times_that_publication_refuses"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [
@@ -59960,7 +60098,7 @@
         "Deferred blob reclamation retries at startup; a repeated failure names the blob ID and blocks readiness until fixed. No background retry scheduler is implemented."
       ],
       "implemented_in": "56a701b3905f43af372f861307863c0e3104de42",
-      "last_verified": "2026-11-28"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-073",
@@ -64607,6 +64745,29 @@
           ]
         },
         {
+          "id": "DESIGN-105-BEHAVIOR-BOUNDARIES",
+          "description": "Boundaries and defaults follow the owner's decisions of 2026-11-29 (docs/en/evidence/behavior-decisions.md): import preflight parses a set custom time with the parser publication uses, so year 0000 and fractions of ten or more digits are blocking findings and an import stops before it creates the destination; publication applies no default content type, so Storage v2 WriteObject, BidiWriteObject, resumable and appendable uploads store an omitted type empty while XML uploads keep their default; every JSON object route refuses a negative precondition with 400 Invalid <parameter> through the PreconditionPolicy that XML precondition headers share, zero keeps its meaning, and gRPC and bucket conditions compare as before; the trailing DNS root dot keeps its handling.",
+          "result": "PASS",
+          "test_ids": [
+            "import::codec::tests::import_preflight_refuses_the_custom_times_that_publication_refuses",
+            "import_filesystem::filesystem_import_preflight_blocks_custom_times_that_publication_refuses",
+            "grpc::v2::object_io::tests::grpc_uploads_store_an_omitted_content_type_empty",
+            "grpc::v2::append::tests::append_stores_an_omitted_content_type_empty",
+            "TestGRPCWriterKeepsAnEmptyContentType",
+            "object::precondition::tests::every_policy_refuses_negative_values_and_admits_positive_ones",
+            "object::precondition::tests::zero_is_refused_only_for_a_metageneration_that_must_be_positive",
+            "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording",
+            "json::object_tests::json_object_routes_keep_admitting_zero_preconditions",
+            "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition",
+            "json::object_tests::obj_signed_int64_and_download_endpoint_regressions",
+            "json::compose::tests::compose_query_preconditions_share_one_wording_and_the_json_policy",
+            "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route",
+            "json::error::golden_tests::every_error_keeps_its_json_response",
+            "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording",
+            "json::object_move::tests::a_negative_precondition_is_refused_before_a_conflicting_pair"
+          ]
+        },
+        {
           "id": "DESIGN-105-BEHAVIOR",
           "description": "The owner's behavior decisions ship with tests, ledger updates and a release note.",
           "result": "PENDING",
@@ -64763,7 +64924,21 @@
         "lint::tests::workspace_denied_lints_are_not_downgraded_by_the_gate",
         "storage::catalog::sql::bucket_keys_bind_the_original_text",
         "json::tests::legacy_bucket_item_admits_a_name_object_routes_refuse",
-        "lint::layers::tests::the_library_exposes_only_the_app_and_testing_modules"
+        "lint::layers::tests::the_library_exposes_only_the_app_and_testing_modules",
+        "import::codec::tests::import_preflight_refuses_the_custom_times_that_publication_refuses",
+        "import_filesystem::filesystem_import_preflight_blocks_custom_times_that_publication_refuses",
+        "grpc::v2::object_io::tests::grpc_uploads_store_an_omitted_content_type_empty",
+        "grpc::v2::append::tests::append_stores_an_omitted_content_type_empty",
+        "TestGRPCWriterKeepsAnEmptyContentType",
+        "object::precondition::tests::every_policy_refuses_negative_values_and_admits_positive_ones",
+        "object::precondition::tests::zero_is_refused_only_for_a_metageneration_that_must_be_positive",
+        "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording",
+        "json::object_tests::json_object_routes_keep_admitting_zero_preconditions",
+        "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition",
+        "json::object_tests::obj_signed_int64_and_download_endpoint_regressions",
+        "json::compose::tests::compose_query_preconditions_share_one_wording_and_the_json_policy",
+        "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route",
+        "json::object_move::tests::a_negative_precondition_is_refused_before_a_conflicting_pair"
       ],
       "verification": [
         {
@@ -64964,7 +65139,9 @@
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["lint::layers::tests::adapters_may_not_name_each_other", "lint::layers::tests::same_and_lower_layers_are_allowed_and_higher_layers_are_reported", "lint::layers::tests::super_and_self_resolve_from_the_file_path", "lint::layers::tests::dollar_crate_in_a_macro_is_reported_where_the_macro_is_written", "lint::layers::tests::only_the_top_level_members_of_a_crate_group_are_modules", "lint::layers::tests::re_exports_are_reported_where_they_are_written", "lint::layers::tests::tests_comments_strings_binary_files_and_the_library_root_are_skipped", "lint::layers::tests::every_library_module_has_exactly_one_layer", "lint::layers::tests::the_design_guide_shows_the_same_layer_table", "lint::layers::tests::both_rules_take_a_reasoned_suppression", "lint::tests::test_items_include_multi_line_attributes_after_the_cfg", "lint::ratchet::tests::the_layer_rules_take_no_baseline_row", "lint::tests::every_gate_rule_has_one_row_in_the_development_guide"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["grpc::v2::stored::tests::completions_decode_alike_whatever_order_their_metadata_was_written_in", "grpc::v2::stored::tests::completion_text_is_a_bare_array_of_protobuf_bytes", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "lint::layers::tests::naming_the_generated_protobuf_crate_names_the_grpc_adapter"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["json::multipart::tests::the_first_unsupported_field_in_request_order_is_named", "json::resumable::the_first_unsupported_field_in_request_order_is_named", "json::derived_metadata::tests::the_first_unsupported_field_in_request_order_is_named", "json::compose::tests::the_first_unsupported_destination_field_in_request_order_is_named", "server::admin::fixtures::tests::the_first_unsupported_field_in_request_order_is_named", "server::xml_read_tests::head_answers_from_metadata_when_the_data_is_unreadable", "xml::resumable::tests::a_completion_names_the_customer_key_that_encrypts_the_object", "xml::resumable::tests::a_completion_whose_stored_key_has_no_valid_fingerprint_is_unavailable", "storage::resumable_http_tests::csek::csek_json_session_completed_at_its_xml_uri_names_the_key", "app::startup::tests::opening::close_diagnostics_follow_the_original_startup_failure"]},
-        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["service::object_headers::tests::a_repeated_resumable_header_wins_over_a_non_text_first_value", "object::upload_headers::tests::custom_metadata_reports_repetition_before_a_non_text_first_value", "service::resumable::session_headers::tests::a_repeated_final_metadata_header_wins_over_a_non_text_first_value", "http_header::tests::text_reports_repetition_before_a_non_text_first_value_and_keeps_spelling", "object::idempotency::tests::tokens_require_one_visible_text_value", "object::idempotency::tests::tokens_refuse_empty_values_and_keep_nonempty_spelling", "json::object_tests::json_get_header_validation_requires_a_text_token", "xml::json_get_requires_a_text_token", "xml::xml_get_requires_a_text_token", "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording", "xml::render_tests::xml_writes_refuse_precondition_headers_in_the_precondition_wording", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details", "grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::the_object_naming_path_reports_object_errors_alike", "grpc::v2::buckets::tests::delete_bucket_reports_authorization_existence_conditions_then_contents", "grpc::v2::update_bucket::tests::grpc_retention_lock_requires_bucket_update_permission", "grpc::v2::object_io::read::order_tests::a_missing_bucket_is_authorized_before_the_generation_and_the_conditions", "grpc::v2::object_io::read::order_tests::read_object_reports_each_failure_before_the_ones_it_precedes", "grpc::v2::object_io::read::mask_tests::an_invalid_read_mask_precedes_authorization_and_the_other_checks", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "json::error::golden_tests::every_error_keeps_its_json_response", "json::iam::tests::unsupported_policy_input_names_the_iam_policy", "iam::iam_rejects_unsupported_policy_semantics", "json::tests::bucket_and_default_acl_queries_share_conditions_and_failure_order", "json::object_tests::obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditions", "xml::xml_read_idempotency_tokens_require_one_nonempty_value", "xml::xml_put_names_the_refused_token_header"]}
+        {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["service::object_headers::tests::a_repeated_resumable_header_wins_over_a_non_text_first_value", "object::upload_headers::tests::custom_metadata_reports_repetition_before_a_non_text_first_value", "service::resumable::session_headers::tests::a_repeated_final_metadata_header_wins_over_a_non_text_first_value", "http_header::tests::text_reports_repetition_before_a_non_text_first_value_and_keeps_spelling", "object::idempotency::tests::tokens_require_one_visible_text_value", "object::idempotency::tests::tokens_refuse_empty_values_and_keep_nonempty_spelling", "json::object_tests::json_get_header_validation_requires_a_text_token", "xml::json_get_requires_a_text_token", "xml::xml_get_requires_a_text_token", "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording", "xml::render_tests::xml_writes_refuse_precondition_headers_in_the_precondition_wording", "xml_canned::xml_canned_acl_needs_a_caller_and_respects_public_access_prevention", "grpc::v2::status::domain_tests::authentication_failures_preserve_their_codes_messages_and_empty_details", "grpc::v2::status::domain_tests::every_object_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::every_catalog_error_has_its_storage_v2_status", "grpc::v2::status::domain_tests::the_object_naming_path_reports_object_errors_alike", "grpc::v2::buckets::tests::delete_bucket_reports_authorization_existence_conditions_then_contents", "grpc::v2::update_bucket::tests::grpc_retention_lock_requires_bucket_update_permission", "grpc::v2::object_io::read::order_tests::a_missing_bucket_is_authorized_before_the_generation_and_the_conditions", "grpc::v2::object_io::read::order_tests::read_object_reports_each_failure_before_the_ones_it_precedes", "grpc::v2::object_io::read::mask_tests::an_invalid_read_mask_precedes_authorization_and_the_other_checks", "grpc::v2::status::golden_tests::every_error_keeps_its_storage_v2_status", "json::error::golden_tests::every_error_keeps_its_json_response", "json::iam::tests::unsupported_policy_input_names_the_iam_policy", "iam::iam_rejects_unsupported_policy_semantics", "json::tests::bucket_and_default_acl_queries_share_conditions_and_failure_order", "json::object_tests::obj_headers_upload_tokens_require_one_nonempty_value_with_or_without_conditions", "xml::xml_read_idempotency_tokens_require_one_nonempty_value", "xml::xml_put_names_the_refused_token_header"]},
+         {"command": "just check", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["import::codec::tests::import_preflight_refuses_the_custom_times_that_publication_refuses", "import_filesystem::filesystem_import_preflight_blocks_custom_times_that_publication_refuses", "grpc::v2::object_io::tests::grpc_uploads_store_an_omitted_content_type_empty", "grpc::v2::append::tests::append_stores_an_omitted_content_type_empty", "object::precondition::tests::every_policy_refuses_negative_values_and_admits_positive_ones", "object::precondition::tests::zero_is_refused_only_for_a_metageneration_that_must_be_positive", "json::object_tests::every_json_object_route_refuses_negative_preconditions_in_the_compose_wording", "json::object_tests::json_object_routes_keep_admitting_zero_preconditions", "json::object_tests::json_precondition_errors_name_the_first_invalid_precondition", "json::object_tests::obj_signed_int64_and_download_endpoint_regressions", "json::compose::tests::compose_query_preconditions_share_one_wording_and_the_json_policy", "basic_contract_http::basic_contract_negative_object_preconditions_are_refused_on_every_json_route", "json::object_move::tests::a_negative_precondition_is_refused_before_a_conflicting_pair", "json::error::golden_tests::every_error_keeps_its_json_response", "xml::render_tests::xml_condition_headers_share_one_grammar_and_wording"]},
+         {"command": "GOPROXY=off GCSM_GO_TEST_RUN='^TestGRPCWriterKeepsAnEmptyContentType$' bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh", "result": "PASS", "verified_at": "2026-11-29", "artifact": "docs/en/evidence/behavior-decisions.md", "test_ids": ["TestGRPCWriterKeepsAnEmptyContentType"]}
       ],
       "sdk_evidence": [],
       "known_deviations": [],
