@@ -173,8 +173,10 @@ pub(super) enum UpperBound {
 }
 
 // Every list statement numbers its parameters the same way: bucket ?1, lower bound ?2, upper
-// bound ?3, generation ?4 and the current time ?5. Binding the time instead of embedding it
-// gives each listing shape one static text that the connection cache reuses.
+// bound ?3, generation ?4, the current time ?5 and the bucket retention period ?6. Binding the
+// time instead of embedding it gives each listing shape one static text that the connection
+// cache reuses. Binding the period read once per page spares each seek the correlated lookup
+// of the bucket row that `object_columns!()` makes for a point read.
 macro_rules! visible_live {
     () => {
         "soft_delete_time IS NULL"
@@ -194,7 +196,7 @@ macro_rules! list_seek {
     ($source:literal, $comparison:literal, $upper:expr, $visible:expr, $order:literal) => {
         concat!(
             "SELECT ",
-            object_columns!(),
+            object_columns!("?6 * 1000000"),
             " FROM ",
             $source,
             " WHERE bucket = ?1 AND name ",
@@ -213,7 +215,7 @@ macro_rules! list_versioned {
     ($upper:expr, $visible:expr) => {
         concat!(
             "SELECT ",
-            object_columns!(),
+            object_columns!("?6 * 1000000"),
             " FROM objects WHERE bucket = ?1 AND (name, generation) > (CAST(?2 AS TEXT), ?4) ",
             $upper,
             " AND ",
@@ -292,10 +294,10 @@ fn later_generation_sql(source: ListSource) -> &'static str {
 }
 
 /// Runs a list statement with the leading parameters it declares, so shapes that omit the
-/// upper bound, generation or time share one binding convention.
+/// upper bound, generation, time or retention period share one binding convention.
 fn query_list_row<T>(
     statement: &mut rusqlite::CachedStatement<'_>,
-    values: [&dyn rusqlite::ToSql; 5],
+    values: [&dyn rusqlite::ToSql; 6],
     read: impl FnOnce(&Row<'_>) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<T> {
     let count = statement.parameter_count();
@@ -387,6 +389,7 @@ fn seek_position(
                             &none,
                             &previous.generation,
                             &now,
+                            &none,
                         ],
                         |row| row.get(0),
                     )
@@ -459,6 +462,8 @@ pub(super) fn list_page_within(
         UpperBound::Open
     };
     let mut statements = ListStatements::prepare(connection, ListSource::of(query), bound)?;
+    // A page reads in one snapshot or on the serialized writer, so every row would see this.
+    let retention_period = bucket_retention_period(connection, &query.bucket)?;
     let mut scratch = Vec::new();
     let mut examined = 0;
     let mut page_bytes = 0usize;
@@ -495,6 +500,7 @@ pub(super) fn list_page_within(
                 &upper,
                 &position.after_generation,
                 &now,
+                &retention_period,
             ],
             read_object,
         )
@@ -573,6 +579,18 @@ fn trailing_marker(name: &str, query: &ObjectListQuery) -> bool {
         && name
             .strip_suffix(&query.delimiter)
             .is_some_and(|stem| !stem.ends_with(&query.delimiter))
+}
+
+/// The bucket retention period in seconds that a listed row's retention expiration adds,
+/// `None` without a policy or a bucket row.
+fn bucket_retention_period(
+    connection: &Connection,
+    bucket: &str,
+) -> Result<Option<u64>, ObjectError> {
+    const RETENTION_PERIOD: &str =
+        "SELECT json_extract(retention_policy, '$.retention_period') FROM buckets WHERE name = ?1";
+    let period = sql::optional_scalar::<Option<u64>>(connection, RETENTION_PERIOD, [bucket])?;
+    Ok(period.flatten())
 }
 
 /// The current metageneration of a bucket that `authorized_bucket` has just found.
