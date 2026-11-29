@@ -259,7 +259,7 @@ fn publish_isolated(
     // A panicking upload's changes are rolled back to its savepoint below, so nothing it left
     // half done is committed or read afterwards.
     let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| commit.apply(transaction)))
-        .unwrap_or_else(|_| Err(super::super::super::ConnectionUnavailable::Panicked.into()));
+        .unwrap_or_else(|_| Err(crate::storage::catalog::ConnectionUnavailable::Panicked.into()));
     match outcome {
         Ok(published) => {
             sql::exec(transaction, "RELEASE upload", [])?;

@@ -2,7 +2,8 @@
 
 use super::*;
 
-pub(super) struct Policy {
+/// The settings the catalog applies to every request, unlike an IAM `crate::auth::Policy`.
+pub(super) struct RequestPolicy {
     pub(super) principals: Option<principals::Profile>,
     pub(super) clock: Arc<dyn Clock>,
     pub(super) session_limits: session_limits::SessionLimits,

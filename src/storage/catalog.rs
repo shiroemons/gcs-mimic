@@ -203,7 +203,7 @@ fn bucket_incarnation(connection: &Connection, bucket: &str) -> rusqlite::Result
 }
 
 struct Inner {
-    policy: state::Policy,
+    policy: state::RequestPolicy,
     storage: state::Storage,
     writer: state::Writer,
     reads: state::Reads,
