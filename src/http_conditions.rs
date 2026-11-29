@@ -104,7 +104,7 @@ fn matches_field(
     // A JSON API validator is an unquoted base64 token that clients copy verbatim from a
     // resource's `etag`, so a bare list member names the same tag as its quoted form. Quoted
     // validators (the XML API) keep strict RFC 9110 syntax.
-    let (syntax, target) = match etag.strip_prefix('"').and_then(|tag| tag.strip_suffix('"')) {
+    let (syntax, target) = match etag.strip_circumfix('"', '"') {
         Some(inner) => (TagSyntax::Quoted, inner.as_bytes()),
         None => (TagSyntax::Opaque, etag.as_bytes()),
     };
