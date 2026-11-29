@@ -74,8 +74,11 @@ async fn a_new_binding_does_not_recompile_a_pooled_read() {
         permission: crate::auth::Permission::ObjectsGet,
         project: None,
     };
+    let view = super::super::bucket_view::BucketView::load(&reader.connection, "bucket")
+        .unwrap()
+        .unwrap();
     for record in [&first, &second] {
-        super::super::acl::object_granted(
+        view.object_granted(
             &reader.connection,
             ObjectKey::from_parts_unchecked("bucket", &record.name),
             record.generation.get(),

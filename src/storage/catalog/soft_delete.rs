@@ -290,7 +290,8 @@ impl Catalog {
             let snapshot = sql::read_snapshot(connection)?;
             let key = target.key();
             let bucket = key.bucket().into_inner();
-            let object_acl = objects::object_acl_authority(&snapshot, bucket, &access)?;
+            let view = objects::bucket_view(&snapshot, bucket)?;
+            let object_acl = view.object_acl_authority(&snapshot, &access)?;
             let now = unix_micros(clock.now())?;
             let selection = require_policy(&snapshot, bucket, SoftDeletedRequest::Get)
                 .and_then(|()| selected(&snapshot, key, target.generation, now));
@@ -304,7 +305,7 @@ impl Catalog {
                 ) => return Err(check.refusal()),
                 (Err(error), _) => return Err(error),
                 (Ok(stored), Some(check)) => {
-                    if !super::acl::object_granted(
+                    if !view.object_granted(
                         &snapshot,
                         key,
                         stored.record.generation.get(),

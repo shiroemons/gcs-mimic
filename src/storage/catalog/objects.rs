@@ -31,6 +31,7 @@ mod list_query;
 pub(super) mod retention;
 pub(crate) use list_query::{FoldersAsPrefixes, ListQueryError};
 
+use super::bucket_view::BucketView;
 use super::object_hold::HoldColumns;
 
 const CHUNK_SIZE: usize = 64 * 1024;
@@ -481,15 +482,17 @@ fn select_in(
     conditions: ObjectConditions,
     access: &BucketAccess,
 ) -> Result<Selected, ObjectError> {
-    let StoredObject { record, blob } = selected(
+    let key = target.key();
+    let view = bucket_view(connection, key.bucket().into_inner())?;
+    let StoredObject { record, blob } = view.selected(
         connection,
-        target.key(),
+        key,
         target.generation,
         conditions,
         RequestKind::Read,
         access,
     )?;
-    let publicly_readable = publicly_readable(connection, target.key(), record.generation.get())?;
+    let publicly_readable = view.publicly_readable(connection, key, record.generation.get())?;
     Ok(Selected {
         record,
         publicly_readable,
@@ -510,29 +513,30 @@ pub(super) fn select_metadata(
     select_in(&snapshot, target, conditions, access)
 }
 
-/// Whether an anonymous caller could read this generation, which decides the response's caching
-/// headers. The read cache keeps the answer, so a repeated download does not decode the policy
-/// and the ACL again.
-fn publicly_readable(
-    connection: &Connection,
-    key: ObjectKey<'_>,
-    generation: i64,
-) -> Result<bool, ObjectError> {
-    let bucket = key.bucket().into_inner();
-    Ok(super::policies::read_policy(connection, bucket)?.allows(
-        None,
-        crate::auth::OBJECTS_GET,
-        super::policies::policy_public_access(connection, bucket)?,
-    ) || super::acl::object_granted(
-        connection,
-        key,
-        generation,
-        &BucketAccess::Policy {
-            identity: None,
-            permission: crate::auth::Permission::ObjectsGet,
-            project: None,
-        },
-    )?)
+impl BucketView<'_> {
+    /// Whether an anonymous caller could read this generation, which decides the response's
+    /// caching headers. The read cache keeps the answer, so a repeated download does not decode
+    /// the policy and the ACL again.
+    fn publicly_readable(
+        &self,
+        connection: &Connection,
+        key: ObjectKey<'_>,
+        generation: i64,
+    ) -> Result<bool, ObjectError> {
+        Ok(self
+            .policy(connection)?
+            .allows(None, crate::auth::OBJECTS_GET, self.public_access)
+            || self.object_granted(
+                connection,
+                key,
+                generation,
+                &BucketAccess::Policy {
+                    identity: None,
+                    permission: crate::auth::Permission::ObjectsGet,
+                    project: None,
+                },
+            )?)
+    }
 }
 
 /// Shared selection preserves protocol conditions and access.
@@ -662,17 +666,18 @@ pub(super) fn authorized_bucket<'a>(
     bucket: &'a str,
     access: &'a BucketAccess,
 ) -> Result<(StorageClass, DeletePermission<'a>), ObjectError> {
-    let (storage_class, project): (StorageClass, String) = sql::row(
-        connection,
-        "SELECT storage_class, project FROM buckets WHERE name = ?1",
-        [bucket],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )
-    .optional()?
-    .ok_or(ObjectError::BucketNotFound)?;
-    let delete_permission =
-        super::check_access(connection, bucket, &project, access).map_err(ObjectError::from)?;
-    Ok((storage_class, delete_permission))
+    let view = bucket_view(connection, bucket)?;
+    let delete_permission = view.check_access(connection, access)?;
+    Ok((view.storage_class, delete_permission))
+}
+
+/// The bucket a request names, as this connection's snapshot reads it. A missing bucket is
+/// reported before authorization, matching the adapter's missing-bucket rule.
+pub(super) fn bucket_view<'a>(
+    connection: &Connection,
+    bucket: &'a str,
+) -> Result<BucketView<'a>, ObjectError> {
+    BucketView::load(connection, bucket)?.ok_or(ObjectError::BucketNotFound)
 }
 
 pub(super) fn lookup(
@@ -697,29 +702,96 @@ pub(super) fn selected(
     request: RequestKind,
     access: &BucketAccess,
 ) -> Result<StoredObject, ObjectError> {
-    let bucket = key.bucket().into_inner();
-    let object_acl = object_acl_authority(connection, bucket, access)?;
-    let record = lookup_generation(connection, key, generation)?;
-    if let Some(check) = object_acl {
-        let granted = record
-            .as_ref()
-            .map(|stored| {
-                super::acl::object_granted(
-                    connection,
-                    key,
-                    stored.record.generation.get(),
-                    check.access,
-                )
-            })
-            .transpose()?
-            .unwrap_or(false);
-        if !granted {
-            return Err(check.refusal());
+    bucket_view(connection, key.bucket().into_inner())?
+        .selected(connection, key, generation, conditions, request, access)
+}
+
+impl BucketView<'_> {
+    /// [`selected`] in this bucket.
+    pub(super) fn selected(
+        &self,
+        connection: &Connection,
+        key: ObjectKey<'_>,
+        generation: Option<i64>,
+        conditions: ObjectConditions,
+        request: RequestKind,
+        access: &BucketAccess,
+    ) -> Result<StoredObject, ObjectError> {
+        let object_acl = self.object_acl_authority(connection, access)?;
+        let record = lookup_at_period(connection, key, generation, self.retention_period)?;
+        if let Some(check) = object_acl {
+            let granted = record
+                .as_ref()
+                .map(|stored| {
+                    self.object_granted(
+                        connection,
+                        key,
+                        stored.record.generation.get(),
+                        check.access,
+                    )
+                })
+                .transpose()?
+                .unwrap_or(false);
+            if !granted {
+                return Err(check.refusal());
+            }
+        }
+        let stored = record.ok_or(ObjectError::ObjectNotFound)?;
+        check_conditions(Some(&stored.record), conditions, request)?;
+        Ok(stored)
+    }
+
+    pub(super) fn object_acl_authority<'a>(
+        &self,
+        connection: &Connection,
+        access: &'a BucketAccess,
+    ) -> Result<Option<ObjectAclCheck<'a>>, ObjectError> {
+        match self.check_access(connection, access) {
+            Ok(_) => Ok(None),
+            Err(CatalogError::Denied(denied)) if object_acls_can_grant(access) => {
+                Ok(Some(ObjectAclCheck { access, denied }))
+            }
+            Err(error) => Err(error.into()),
         }
     }
-    let stored = record.ok_or(ObjectError::ObjectNotFound)?;
-    check_conditions(Some(&stored.record), conditions, request)?;
-    Ok(stored)
+}
+
+// The bucket's retention period is bound as the last parameter, for a caller that read the
+// bucket row in the same snapshot; the forms above look it up for each row.
+const SELECT_LIVE_OBJECT_AT_PERIOD: &str = concat!(
+    "SELECT ",
+    object_columns!("?3 * 1000000"),
+    " FROM objects WHERE bucket = ?1 AND name = ?2 AND time_deleted IS NULL"
+);
+const SELECT_OBJECT_GENERATION_AT_PERIOD: &str = concat!(
+    "SELECT ",
+    object_columns!("?4 * 1000000"),
+    " FROM objects WHERE bucket = ?1 AND name = ?2 AND generation = ?3 AND soft_delete_time IS NULL"
+);
+
+/// The live version, or the given generation, projected with the bucket's `retention_period`.
+pub(super) fn lookup_at_period(
+    connection: &Connection,
+    key: ObjectKey<'_>,
+    generation: Option<i64>,
+    retention_period: Option<u64>,
+) -> Result<Option<StoredObject>, ObjectError> {
+    let (bucket, name) = key.parts();
+    let stored = match generation {
+        Some(generation) => sql::row(
+            connection,
+            SELECT_OBJECT_GENERATION_AT_PERIOD,
+            params![bucket, name, generation, retention_period],
+            read_object,
+        ),
+        None => sql::row(
+            connection,
+            SELECT_LIVE_OBJECT_AT_PERIOD,
+            params![bucket, name, retention_period],
+            read_object,
+        ),
+    };
+    Ok(stored.optional()?)
 }
 
 fn lookup_generation(
@@ -758,13 +830,7 @@ pub(super) fn object_acl_authority<'a>(
     bucket: &str,
     access: &'a BucketAccess,
 ) -> Result<Option<ObjectAclCheck<'a>>, ObjectError> {
-    match authorized_bucket(connection, bucket, access) {
-        Ok(_) => Ok(None),
-        Err(ObjectError::Denied(denied)) if object_acls_can_grant(access) => {
-            Ok(Some(ObjectAclCheck { access, denied }))
-        }
-        Err(error) => Err(error),
-    }
+    bucket_view(connection, bucket)?.object_acl_authority(connection, access)
 }
 
 /// Whether object ACLs can grant the permission a policy caller needs.
@@ -782,9 +848,9 @@ pub(super) fn authorize_generation(
     generation: i64,
     access: &BucketAccess,
 ) -> Result<(), ObjectError> {
-    let bucket = key.bucket().into_inner();
-    if let Some(check) = object_acl_authority(connection, bucket, access)?
-        && !super::acl::object_granted(connection, key, generation, check.access)?
+    let view = bucket_view(connection, key.bucket().into_inner())?;
+    if let Some(check) = view.object_acl_authority(connection, access)?
+        && !view.object_granted(connection, key, generation, check.access)?
     {
         return Err(check.refusal());
     }

@@ -1,9 +1,10 @@
 use super::{
-    BucketAccess, Catalog, CatalogError, Identity, OBJECTS_DELETE, Policy,
+    BucketAccess, Catalog, CatalogError, Identity, OBJECTS_DELETE, Policy, bucket_view::BucketView,
     objects::DeletePermission, unavailable,
 };
 use crate::storage::catalog::sql;
 use rusqlite::{Connection, OptionalExtension, params};
+use std::borrow::Borrow;
 
 pub(super) const SCHEMA: &str = "CREATE TABLE bucket_policies (
     bucket TEXT PRIMARY KEY COLLATE BINARY,
@@ -200,17 +201,35 @@ pub(super) fn check_access<'a>(
     project: &str,
     access: &'a BucketAccess,
 ) -> Result<DeletePermission<'a>, CatalogError> {
-    check_access_with_public(connection, bucket, project, access, || {
-        policy_public_access(connection, bucket)
+    check_access_with(connection, bucket, project, access, || {
+        Ok((
+            read_policy(connection, bucket)?,
+            policy_public_access(connection, bucket)?,
+        ))
     })
 }
 
-pub(super) fn check_access_with_public<'a>(
+impl<'a> BucketView<'a> {
+    /// [`check_access`] against the settings this view already read.
+    pub(super) fn check_access(
+        &self,
+        connection: &Connection,
+        access: &'a BucketAccess,
+    ) -> Result<DeletePermission<'a>, CatalogError> {
+        check_access_with(connection, self.name, &self.project, access, || {
+            Ok((self.policy(connection)?, self.public_access))
+        })
+    }
+}
+
+/// Checks `access` with the bucket's IAM policy and public access prevention from `settings`,
+/// which runs only for a policy caller whose observed project still owns the bucket.
+pub(super) fn check_access_with<'a, P: Borrow<Policy>>(
     connection: &Connection,
     bucket: &'a str,
     project: &str,
     access: &'a BucketAccess,
-    public: impl FnOnce() -> Result<crate::auth::PublicAccess, CatalogError>,
+    settings: impl FnOnce() -> Result<(P, crate::auth::PublicAccess), CatalogError>,
 ) -> Result<DeletePermission<'a>, CatalogError> {
     if let BucketAccess::Policy {
         identity,
@@ -223,8 +242,8 @@ pub(super) fn check_access_with_public<'a>(
         if observed.as_deref().is_some_and(|owner| owner != project) {
             return Err(denied(identity, *permission, bucket));
         }
-        let policy = read_policy(connection, bucket)?;
-        let pap = public()?;
+        let (policy, pap) = settings()?;
+        let policy = policy.borrow();
         let mut entries = None;
         let mut allows = |permission| -> Result<bool, CatalogError> {
             if identity.is_some_and(|identity| identity.allows(permission, project))

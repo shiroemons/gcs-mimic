@@ -7,7 +7,9 @@
 //! Foreign keys remove ACL rows together with their bucket or object generation.
 
 use super::{
-    Catalog, notification_outbox,
+    Catalog,
+    bucket_view::BucketView,
+    notification_outbox,
     objects::{object_unavailable, selected},
     policies::{check_access, policy_public_access},
     read_pool::ReadOutcome,
@@ -494,64 +496,66 @@ fn object_entries_grant(
 
 pub(super) const OBJECT_GRANT_INPUTS: &str = "SELECT o.owner, e.entries FROM objects o LEFT JOIN acl_object_entries e ON e.bucket=o.bucket AND e.name=o.name AND e.generation=o.generation WHERE o.bucket=?1 AND o.name=?2 AND o.generation=?3";
 
-pub(super) fn object_granted(
-    connection: &Connection,
-    key: ObjectKey<'_>,
-    generation: i64,
-    access: &BucketAccess,
-) -> Result<bool, CatalogError> {
-    let (bucket, name) = key.parts();
-    let BucketAccess::Policy {
-        identity,
-        permission,
-        project,
-    } = access
-    else {
-        return Ok(false);
-    };
-    if !crate::acl::object_permission(*permission) {
-        return Ok(false);
-    }
-    let row = bucket_row(connection, bucket)?.ok_or(CatalogError::NotFound)?;
-    if row.uniform_access
-        || project
+impl BucketView<'_> {
+    /// Whether the object ACL of `generation` in this bucket grants a policy caller's object
+    /// permission.
+    pub(super) fn object_granted(
+        &self,
+        connection: &Connection,
+        key: ObjectKey<'_>,
+        generation: i64,
+        access: &BucketAccess,
+    ) -> Result<bool, CatalogError> {
+        let (bucket, name) = key.parts();
+        let BucketAccess::Policy {
+            identity,
+            permission,
+            project,
+        } = access
+        else {
+            return Ok(false);
+        };
+        if !crate::acl::object_permission(*permission)
+            || self.uniform_access
+            || project
+                .as_ref()
+                .is_some_and(|project| project != &self.project)
+        {
+            return Ok(false);
+        }
+        let stored = sql::row(
+            connection,
+            OBJECT_GRANT_INPUTS,
+            params![bucket, name, generation],
+            |row| {
+                Ok((
+                    super::object_owner::read(row, 0)?,
+                    row.get::<_, Option<String>>(1)?,
+                ))
+            },
+        )
+        .optional()?;
+        let Some((owner, stored)) = stored else {
+            return Ok(false);
+        };
+        if owner
             .as_ref()
-            .is_some_and(|project| project != &row.project)
-    {
-        return Ok(false);
+            .is_some_and(|owner| owner.is_principal(identity.as_ref()))
+        {
+            return Ok(true);
+        }
+        let entries = stored
+            .map(|entries| decode(&entries, AclKind::Object))
+            .transpose()?
+            .unwrap_or_else(|| project_private(&self.project));
+        object_entries_grant(
+            owner.as_ref(),
+            &entries,
+            identity.as_ref(),
+            *permission,
+            || Ok(self.public_access),
+        )
     }
-    let stored = sql::row(
-        connection,
-        OBJECT_GRANT_INPUTS,
-        params![bucket, name, generation],
-        |row| {
-            Ok((
-                super::object_owner::read(row, 0)?,
-                row.get::<_, Option<String>>(1)?,
-            ))
-        },
-    )
-    .optional()?;
-    let Some((owner, stored)) = stored else {
-        return Ok(false);
-    };
-    if owner
-        .as_ref()
-        .is_some_and(|owner| owner.is_principal(identity.as_ref()))
-    {
-        return Ok(true);
-    }
-    let entries = stored
-        .map(|entries| decode(&entries, AclKind::Object))
-        .transpose()?
-        .unwrap_or_else(|| project_private(&row.project));
-    object_entries_grant(
-        owner.as_ref(),
-        &entries,
-        identity.as_ref(),
-        *permission,
-        || super::policies::policy_public_access(connection, bucket),
-    )
 }
 
 fn stored_object_entries(
