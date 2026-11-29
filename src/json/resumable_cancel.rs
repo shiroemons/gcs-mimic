@@ -18,12 +18,16 @@ pub(crate) enum Cancellation {
     },
 }
 
-pub(crate) async fn cancel_response<B: Body + Unpin>(
+pub(crate) async fn cancel_response<B>(
     request: Request<B>,
     bucket: &str,
     id: &str,
     catalog: &Catalog,
-) -> Result<Cancellation, ApiError> {
+) -> Result<Cancellation, ApiError>
+where
+    B: Body + Unpin,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
     read_body(request.into_body(), 0)
         .await
         .map_err(|_| ApiError::invalid_parameter("Cancellation requires an empty body"))?;

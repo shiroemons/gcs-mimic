@@ -104,7 +104,7 @@ impl From<ServiceError> for Error {
                 let code = match error {
                     BodyError::TooLarge => XmlCode::forwarded(StatusCode::PAYLOAD_TOO_LARGE),
                     BodyError::OutOfMemory => XmlCode::ServiceUnavailable,
-                    BodyError::Unreadable => XmlCode::InvalidArgument,
+                    BodyError::Unreadable(_) => XmlCode::InvalidArgument,
                 };
                 Self::new(code, error.to_string())
             }

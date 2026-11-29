@@ -108,6 +108,7 @@ async fn first_bytes(body: &mut RequestBody) -> Result<(Bytes, bool), ApiError> 
             return Ok((prefix, true));
         };
         let data = frame
+            .inspect_err(|error| crate::bounded_body::report_unreadable(error))
             .map_err(|_| bad_request("Could not read compressed request body"))?
             .into_data()
             .map_err(|_| bad_request("Gzip request trailers are unsupported"))?;

@@ -1005,6 +1005,7 @@ fn sha256_mismatch(declared: Option<[u8; 32]>, body: &[u8]) -> bool {
 pub(crate) async fn empty_body<B>(mut body: B) -> Result<(), Error>
 where
     B: hyper::body::Body<Data = Bytes> + Unpin,
+    B::Error: std::error::Error + 'static,
 {
     let unexpected = || {
         Error::new(
@@ -1016,7 +1017,9 @@ where
         return Err(unexpected());
     }
     while let Some(frame) = body.frame().await {
-        let frame = frame.map_err(|_| Error::invalid("Could not read request body."))?;
+        let frame = frame
+            .inspect_err(|error| crate::bounded_body::report_unreadable(error))
+            .map_err(|_| Error::invalid("Could not read request body."))?;
         let data = frame
             .into_data()
             .map_err(|_| Error::unsupported("request trailers"))?;

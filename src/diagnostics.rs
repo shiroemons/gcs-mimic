@@ -138,6 +138,7 @@ crate::choice::string_enum! {
         PublicationCleanupFailed => "publication_cleanup_failed",
         RamCheckpointCleanupFailed => "ram_checkpoint_cleanup_failed",
         RamDraftCleanupFailed => "ram_draft_cleanup_failed",
+        RequestBodyReadFailed => "request_body_read_failed",
         ResetCleanupDeferred => "reset_cleanup_deferred",
         ResumableMaintenanceRetry => "resumable_maintenance_retry",
         RewriteCleanupDeferred => "rewrite_cleanup_deferred",

@@ -94,10 +94,14 @@ pub(super) async fn respond(
     }
 }
 
-async fn execute<B: Body<Data = Bytes> + Unpin>(
+async fn execute<B>(
     request: Request<B>,
     ctx: RequestCtx<'_>,
-) -> Result<Response<BatchBody>, ApiError> {
+) -> Result<Response<BatchBody>, ApiError>
+where
+    B: Body<Data = Bytes> + Unpin,
+    B::Error: std::error::Error + 'static,
+{
     if request.method() != Method::POST {
         return Err(invalid("Batch requests require POST /batch/storage/v1"));
     }
@@ -122,6 +126,7 @@ async fn execute<B: Body<Data = Bytes> + Unpin>(
     let mut bytes = Vec::new();
     while let Some(frame) = body.frame().await {
         let data = frame
+            .inspect_err(|error| crate::bounded_body::report_unreadable(error))
             .map_err(|_| invalid("Could not read batch request"))?
             .into_data()
             .map_err(|_| invalid("Batch request trailers are unsupported"))?;
