@@ -782,7 +782,10 @@ mod tests {
     proptest::proptest! {
         #[test]
         fn randomly_split_delimiter_prefixes_match_the_whole_body(
-            prefixes in proptest::collection::vec((1usize..12, proptest::option::of(proptest::num::u8::ANY)), 1..64),
+            prefixes in proptest::collection::vec(
+                (1usize..12, proptest::option::of(proptest::num::u8::ANY)),
+                1..64,
+            ),
             widths in proptest::collection::vec(1usize..32, 1..32),
             boundary_len in 1usize..=MAX_BOUNDARY,
             lf in proptest::bool::ANY,
@@ -793,7 +796,8 @@ mod tests {
                 let delimiter = format!("{nl}--{boundary}");
                 let mut media = Vec::new();
                 for (missing, byte) in prefixes {
-                    media.extend_from_slice(&delimiter.as_bytes()[..delimiter.len().saturating_sub(missing)]);
+                    let kept = delimiter.len().saturating_sub(missing);
+                    media.extend_from_slice(&delimiter.as_bytes()[..kept]);
                     if let Some(byte) = byte {
                         media.extend_from_slice(&[0xff, byte]);
                     }
@@ -803,7 +807,9 @@ mod tests {
                 body.extend_from_slice(&media);
                 body.extend_from_slice(format!("{delimiter}--{nl}").as_bytes());
                 let body = Bytes::from(body);
-                let whole = parse_bounded(Full::new(body.clone()), &boundary, Framing::Detect).await.unwrap();
+                let whole = parse_bounded(Full::new(body.clone()), &boundary, Framing::Detect)
+                    .await
+                    .unwrap();
                 assert_eq!(whole.1, media);
                 let (sender, receiver) = chunk_body::channel();
                 let producer = tokio::spawn(async move {
@@ -815,7 +821,8 @@ mod tests {
                         sender.send(Ok(body.split_to(width.min(body.len())))).await.unwrap();
                     }
                 });
-                assert_eq!(parse_bounded(receiver, &boundary, Framing::Detect).await.unwrap(), whole);
+                let chunked = parse_bounded(receiver, &boundary, Framing::Detect).await.unwrap();
+                assert_eq!(chunked, whole);
                 producer.await.unwrap();
             });
         }

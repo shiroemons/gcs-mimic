@@ -199,7 +199,10 @@ mod tests {
         }
 
         #[test]
-        fn encoded_query_separators_stay_inside_their_components(key in any::<String>(), value in any::<String>()) {
+        fn encoded_query_separators_stay_inside_their_components(
+            key in any::<String>(),
+            value in any::<String>(),
+        ) {
             let query = format!("{}={}", encode_unreserved(&key), encode_unreserved(&value));
             let parsed = parse_query(&query).unwrap();
             prop_assert_eq!(parsed, BTreeMap::from([(key, value)]));
