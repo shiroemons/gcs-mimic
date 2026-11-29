@@ -17,6 +17,7 @@ use crate::{
     xml,
 };
 use hyper::{HeaderMap, Method, Request, Response, StatusCode, header::HeaderValue};
+use std::sync::Arc;
 
 pub(crate) async fn respond(
     mut request: Request<Incoming>,
@@ -222,7 +223,7 @@ enum Payload {
 /// The generation a read selected, whether an anonymous caller could read it, which decides the
 /// caching headers, and what follows the headers.
 struct Selected {
-    record: ObjectRecord,
+    record: Arc<ObjectRecord>,
     publicly_readable: bool,
     payload: Payload,
 }
@@ -251,7 +252,7 @@ async fn select(
             })
             .map_err(|error| xml::Error::from(error).for_caller(ctx.caller))?;
         return Ok(Selected {
-            record: metadata.record,
+            record: Arc::new(metadata.record),
             publicly_readable: metadata.publicly_readable,
             payload: Payload::Head,
         });

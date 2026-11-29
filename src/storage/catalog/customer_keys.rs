@@ -17,6 +17,7 @@ use crate::{
     csek::{CustomerKey, StoredHashes, check_data},
     object::{ObjectConditions, ObjectError, ObjectRecord, ObjectTarget, ReadAhead},
 };
+use std::sync::Arc;
 
 /// An object read for its metadata alone. Its data is never opened.
 pub(crate) struct KeyedMetadata {
@@ -56,7 +57,7 @@ impl Catalog {
         access: &BucketAccess,
         key: Option<CustomerKey>,
         read_ahead: ReadAhead,
-    ) -> Result<(ObjectRecord, ObjectReader), ObjectError> {
+    ) -> Result<(Arc<ObjectRecord>, ObjectReader), ObjectError> {
         let shareable = key.is_none() && read_cache::is_shareable(&target, access);
         let hit = if shareable {
             self.cached_object(&target).await
@@ -69,7 +70,7 @@ impl Catalog {
                 if wants_read_ahead(&hit.record, read_ahead) {
                     reader.read_ahead_cached();
                 }
-                return Ok((hit.record.clone(), reader));
+                return Ok((Arc::clone(&hit.record), reader));
             }
         }
         let revision = self.0.reads.cache.revision();
@@ -82,11 +83,12 @@ impl Catalog {
             if path == ReadPath::Pooled && wants_read_ahead(&record, read_ahead) {
                 reader.read_ahead_on_pool();
             }
+            let record = Arc::new(record);
             if shareable && path.stores_answers() {
                 catalog.0.reads.cache.store_object(
                     revision,
                     CachedObject {
-                        record: record.clone(),
+                        record: Arc::clone(&record),
                         download: Some(reader.cached_download()),
                     },
                 );

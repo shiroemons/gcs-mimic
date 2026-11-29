@@ -45,7 +45,8 @@ const MAX_OPEN_FILES: usize = 1024;
 const MAX_BUCKETS: usize = 1024;
 
 pub(super) struct CachedObject {
-    pub(super) record: ObjectRecord,
+    /// Shared with every caller a hit answers, so a hit copies none of its strings or metadata.
+    pub(super) record: Arc<ObjectRecord>,
     /// Absent until a download stores it, since a metadata read needs neither part.
     pub(super) download: Option<CachedDownload>,
 }
@@ -77,7 +78,7 @@ impl CachedObject {
             custom_time,
             metadata,
             ..
-        } = &self.record;
+        } = &*self.record;
         let optional = [
             content_encoding,
             content_disposition,
@@ -94,7 +95,9 @@ impl CachedObject {
             .iter()
             .map(|(key, value)| key.len() + value.len())
             .sum::<usize>();
+        // The record lives behind its `Arc`, outside the entry's own size.
         size_of::<Self>()
+            + size_of::<ObjectRecord>()
             + 2 * (bucket.len() + name.len())
             + content_type.len()
             + optional

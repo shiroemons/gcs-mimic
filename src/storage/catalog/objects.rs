@@ -199,10 +199,23 @@ impl Catalog {
         conditions: ObjectConditions,
         access: &BucketAccess,
     ) -> Result<ObjectRecord, ObjectError> {
+        self.shared_object(target, conditions, access)
+            .await
+            .map(Arc::unwrap_or_clone)
+    }
+
+    /// [`Self::get_object`] for a caller that only reads the record: a read-cache hit hands out
+    /// the cached record itself instead of a copy.
+    pub(crate) async fn shared_object(
+        &self,
+        target: ObjectTarget,
+        conditions: ObjectConditions,
+        access: &BucketAccess,
+    ) -> Result<Arc<ObjectRecord>, ObjectError> {
         let shareable = read_cache::is_shareable(&target, access);
         if shareable && let Some(hit) = self.cached_object(&target).await {
             check_conditions(Some(&hit.record), conditions, RequestKind::Read)?;
-            return Ok(hit.record.clone());
+            return Ok(Arc::clone(&hit.record));
         }
         let revision = self.0.reads.cache.revision();
         let inner = self.0.clone();
@@ -217,11 +230,12 @@ impl Catalog {
                 RequestKind::Read,
                 &access,
             )?;
+            let record = Arc::new(record);
             if shareable && path.stores_answers() {
                 inner.reads.cache.store_object(
                     revision,
                     CachedObject {
-                        record: record.clone(),
+                        record: Arc::clone(&record),
                         download: None,
                     },
                 );
@@ -249,6 +263,7 @@ impl Catalog {
             crate::object::ReadAhead::None,
         )
         .await
+        .map(|(record, reader)| (Arc::unwrap_or_clone(record), reader))
     }
 
     /// Applies the public update contract after rechecking the caller's authorization.

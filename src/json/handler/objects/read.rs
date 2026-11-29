@@ -23,6 +23,7 @@ use crate::{
 };
 use http_body_util::{BodyExt, Full};
 use hyper::{HeaderMap, Method, Request, Response, StatusCode, body::Bytes, header::HeaderValue};
+use std::sync::Arc;
 
 pub(super) async fn get(
     request: &Request<Incoming>,
@@ -398,11 +399,13 @@ async fn metadata(
         let generation = generation
             .ok_or_else(|| ApiError::invalid_argument("softDeleted=true requires generation"))?;
         let object = ObjectTarget::new(bucket, name, generation);
-        catalog
-            .get_soft_deleted_object(object, conditions, access)
-            .await?
+        Arc::new(
+            catalog
+                .get_soft_deleted_object(object, conditions, access)
+                .await?,
+        )
     } else {
-        catalog.get_object(object, conditions, access).await?
+        catalog.shared_object(object, conditions, access).await?
     };
     object_headers::validate_read_condition_headers(request.headers(), EtagConditions::Supported)?;
     object_headers::validate_keyed_object_headers(
@@ -419,7 +422,7 @@ async fn metadata(
             params.projection,
             key,
         )?,
-        subjects: acl::AclSubjects::Object((&record).into()),
+        subjects: acl::AclSubjects::Object((&*record).into()),
     };
     if params.projection == crate::acl::Projection::Full {
         acl::add_full_projection(

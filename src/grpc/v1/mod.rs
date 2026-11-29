@@ -609,7 +609,7 @@ impl Storage {
         let record = self
             .state
             .catalog
-            .get_object(target, conditions(ObjectConditions::from(&r))?, &access)
+            .shared_object(target, conditions(ObjectConditions::from(&r))?, &access)
             .await
             .map_err(|error| object_access_error(error, caller))?;
         Ok(Response::new(convert::object(&record)?))
