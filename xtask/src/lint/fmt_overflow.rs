@@ -10,7 +10,11 @@
 //! keeps as written.
 
 use super::{mask, normalize, production_file, test_lines};
-use std::{env, fs, path::Path, process::Command};
+use std::{
+    env, fs,
+    path::{Component, Path},
+    process::Command,
+};
 
 /// The check's name in the Rules table of `docs/en/development.md` and in its errors.
 pub(super) const RULE: &str = "fmt::line_overflow";
@@ -105,12 +109,18 @@ fn location_of(location: &str) -> Result<(&str, usize), String> {
 }
 
 /// `path` relative to the repository. An absolute path outside `root` fails rather than being
-/// read as a non-production file, which would drop its overflow unchecked.
+/// read as a non-production file, which would drop its overflow unchecked. A path that starts
+/// at a root or a drive counts as absolute: on Windows `/src/url.rs` has no drive, so
+/// `Path::is_relative` holds for it although it does not name a file under `root`.
 fn repository_relative(path: &str, root: &Path) -> Result<String, String> {
     let path = Path::new(path);
+    let anchored = matches!(
+        path.components().next(),
+        Some(Component::Prefix(_) | Component::RootDir)
+    );
     let relative = match path.strip_prefix(root) {
         Ok(relative) => relative,
-        Err(_) if path.is_relative() => path,
+        Err(_) if !anchored => path,
         Err(_) => {
             return Err(format!(
                 "{RULE}: rustfmt reported {}, outside {}",
@@ -217,6 +227,9 @@ mod tests {
             "src/url.rs"
         );
         assert!(repository_relative("/elsewhere/src/url.rs", root).is_err());
+        // Only Windows parses a drive; elsewhere `C:\..` is one relative file name.
+        #[cfg(windows)]
+        assert!(repository_relative(r"C:\elsewhere\src\url.rs", root).is_err());
     }
 
     #[test]
