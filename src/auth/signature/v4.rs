@@ -218,10 +218,15 @@ pub(super) fn prepare(
     let query = crate::percent::parse_query(uri.query().unwrap_or_default())
         .map_err(|_| Failure::Malformed)?;
     let header = has_v4_header(headers);
+    // The query parsed, so its names decode exactly as the lenient dispatch decoded them: V2
+    // parameters, or any signing parameter beside a V4 header, mix two signatures.
     if query
         .keys()
-        .any(|name| signing_param(name.as_bytes()) == Some(SigningParams::V2))
-        || (header && is_signed(uri.query()))
+        .any(|name| match signing_param(name.as_bytes()) {
+            Some(SigningParams::V2) => true,
+            Some(SigningParams::V4) => header,
+            None => false,
+        })
     {
         return Err(Failure::Malformed);
     }

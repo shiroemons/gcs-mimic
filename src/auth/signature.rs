@@ -11,6 +11,7 @@ use crate::{
 use hyper::{HeaderMap, Method, Uri, header::HeaderValue};
 use ring::{digest, rand::SystemRandom, signature};
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
     fmt,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -397,7 +398,7 @@ fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, Fai
 }
 
 /// The percent-decoded name of each query pair.
-fn decoded_query_names(query: Option<&str>) -> impl Iterator<Item = Vec<u8>> {
+fn decoded_query_names(query: Option<&str>) -> impl Iterator<Item = Cow<'_, [u8]>> {
     query
         .into_iter()
         .flat_map(|query| query.split('&'))
@@ -406,6 +407,20 @@ fn decoded_query_names(query: Option<&str>) -> impl Iterator<Item = Vec<u8>> {
 
 pub(crate) fn is_signed(query: Option<&str>) -> bool {
     decoded_query_names(query).any(|key| signing_param(&key).is_some())
+}
+
+/// The signing family a query's parameters name, read in one pass: V2 when any name is a V2
+/// parameter, otherwise V4 when any is a V4 one.
+fn query_signing_params(query: Option<&str>) -> Option<SigningParams> {
+    let mut found = None;
+    for name in decoded_query_names(query) {
+        match signing_param(&name) {
+            Some(SigningParams::V2) => return Some(SigningParams::V2),
+            Some(SigningParams::V4) => found = Some(SigningParams::V4),
+            None => {}
+        }
+    }
+    found
 }
 
 /// The signature scheme an `Authorization` value names by its leading bytes. Dispatch reads
@@ -491,14 +506,11 @@ impl SignatureKind {
     /// `None` when the request carries no signing query parameter and no signature
     /// `Authorization` value, so it authenticates with OAuth or anonymously.
     pub(crate) fn of(query: Option<&str>, headers: &HeaderMap) -> Option<Self> {
-        if v2::is_v2(query) {
-            Some(Self::V2Query)
-        } else if has_legacy_header(headers) {
-            Some(Self::LegacyHeader)
-        } else if is_signed(query) || has_v4_header(headers) {
-            Some(Self::V4)
-        } else {
-            None
+        match query_signing_params(query) {
+            Some(SigningParams::V2) => Some(Self::V2Query),
+            _ if has_legacy_header(headers) => Some(Self::LegacyHeader),
+            Some(SigningParams::V4) => Some(Self::V4),
+            None => has_v4_header(headers).then_some(Self::V4),
         }
     }
 }
