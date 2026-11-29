@@ -33863,6 +33863,20 @@
             "TestObjectResumableRetriesLostChunkResponse",
             "TestObjectResumableWriter"
           ]
+        },
+        {
+          "language": "Node.js",
+          "toolchain": "Node.js 24.22.1",
+          "sdk": "@google-cloud/storage",
+          "version": "9.0.0",
+          "transport": "HTTP JSON default single-request resumable File#save with Content-Range bytes 0-*/*; anonymous permissive local endpoint",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/node-sdk-9.0.0.md",
+          "test_ids": [
+            "node-migration-default-save"
+          ]
         }
       ],
       "known_deviations": [],
