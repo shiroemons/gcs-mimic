@@ -71,7 +71,8 @@ crate::choice::string_enum! {
         JsonApiV1 => "JSON_API_V1",
         None => "NONE",
     };
-    from_str(NotificationError, value => Err(NotificationError::InvalidPayloadFormat(value.to_owned())))
+    from_str(NotificationError,
+        value => Err(NotificationError::InvalidPayloadFormat(value.to_owned())))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
