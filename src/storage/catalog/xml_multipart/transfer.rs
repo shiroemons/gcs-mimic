@@ -23,6 +23,16 @@ struct CompletionParts {
 /// to refuse early, and in its commit, because parts in flight have not counted each other yet.
 const OTHER_PARTS_BYTES: &str =
     "SELECT coalesce(sum(size),0) FROM xml_multipart_parts WHERE upload_id=?1 AND number!=?2";
+const JOURNAL_REPLACED_PART: &str = "INSERT OR IGNORE INTO xml_multipart_deletions SELECT blob_id FROM xml_multipart_parts WHERE upload_id=?1 AND number=?2";
+const UPSERT_PART: &str = "INSERT INTO xml_multipart_parts (upload_id,number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros) VALUES (?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(upload_id,number) DO UPDATE SET blob_id=excluded.blob_id,size=excluded.size,md5=excluded.md5,crc32c=excluded.crc32c,updated=excluded.updated,updated_sub_milli_micros=excluded.updated_sub_milli_micros";
+
+/// A fully staged part body that waits for its row.
+struct StagedPart {
+    file: objects::UploadSink,
+    id: BlobId,
+    body: objects::UploadedBody,
+    max_bytes: u64,
+}
 
 /// Sync the directory on the blocking pool before committing the row that names the new entry.
 #[cfg(unix)]
@@ -61,50 +71,54 @@ impl Catalog {
         let permit = self.admit_object_upload()?;
         let catalog = self.clone();
         let (_request, cancellation) = oneshot::channel();
-        crate::task::spawn_supervised("xml-multipart-part",async move {
-            let (_permit,lease)=(permit,lease);
-            let number=lease.number;
-            let now=UnixMillis::try_from(catalog.0.policy.clock.now())?;
-            let target=lease.upload.target.clone();
-            let access=lease.access.clone();
-            let retained=catalog.run(move |connection| -> Result<_, Error> {
-                let transaction=connection.transaction().map_err(object_unavailable)?;
-                active(&transaction,&target,&access,now)?;
-                objects::authorized_bucket(&transaction,&target.bucket,&access.with_permission(Permission::ObjectsCreate))?;
-                sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id,number]).map_err(object_unavailable).map_err(Error::from)
-            }).await?;
-            let budget=request.max_bytes.checked_sub(retained).ok_or(ObjectError::TooLarge)?.min(MAX_PART_BYTES);
-            let blob=super::super::super::blob_id::BlobId::generate().map_err(object_unavailable)?;
-            let id=blob;
-            let mut file=catalog.0.storage.backend.stage(&id, lease.guard.clone()).await?;
-            let result=async {
-                let objects::UploadedBody{size,md5,crc32c}=objects::write_stream(&mut file,request.expected,budget,body,cancellation,&catalog,None).await?;
-                #[cfg(test)]
-                let data_dir=catalog.0.storage.data_dir.clone();
-                let target=lease.upload.target.clone();
-                let access=lease.access.clone();
-                let clock=catalog.0.policy.clock.clone();
+        crate::task::spawn_supervised("xml-multipart-part", async move {
+            let (_permit, lease) = (permit, lease);
+            let retained = catalog.other_parts_bytes(&lease).await?;
+            let budget = request
+                .max_bytes
+                .checked_sub(retained)
+                .ok_or(ObjectError::TooLarge)?
+                .min(MAX_PART_BYTES);
+            let id = BlobId::generate().map_err(object_unavailable)?;
+            let mut file = catalog
+                .0
+                .storage
+                .backend
+                .stage(&id, lease.guard.clone())
+                .await?;
+            let result = async {
+                let body = objects::write_stream(
+                    &mut file,
+                    request.expected,
+                    budget,
+                    body,
+                    cancellation,
+                    &catalog,
+                    None,
+                )
+                .await?;
                 #[cfg(unix)]
                 if !catalog.0.storage.backend.is_memory() {
                     let syncing = catalog.clone();
-                    crate::task::run_blocking("xml-multipart-part-sync", move || sync_staging_entry(&syncing, #[cfg(test)] super::super::fault::Step::MultipartPartSync)).await.map_err(object_unavailable)??;
+                    crate::task::run_blocking("xml-multipart-part-sync", move || {
+                        sync_staging_entry(
+                            &syncing,
+                            #[cfg(test)]
+                            super::super::fault::Step::MultipartPartSync,
+                        )
+                    })
+                    .await
+                    .map_err(object_unavailable)??;
                 }
-                catalog.run(move |connection| -> Result<_, Error> {
-                    if let objects::UploadSink::Memory(stage)=file { stage.publish(id.to_hex()).map_err(object_unavailable)?; }
-                    #[cfg(test)] super::super::fault::hit(&data_dir,super::super::fault::Step::Checkpoint).map_err(object_unavailable)?;
-                    let transaction=sql::immediate(connection).map_err(object_unavailable)?;
-                    let now=StoredTime::try_from(clock.now())?;
-                    active(&transaction,&target,&access,now.millis)?;
-                    objects::authorized_bucket(&transaction,&target.bucket,&access.with_permission(Permission::ObjectsCreate))?;
-                    let others=sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id,number]).map_err(object_unavailable)?;
-                    others.checked_add(size).filter(|total| *total<=request.max_bytes).ok_or(ObjectError::TooLarge)?;
-                    sql::exec(&transaction, "INSERT OR IGNORE INTO xml_multipart_deletions SELECT blob_id FROM xml_multipart_parts WHERE upload_id=?1 AND number=?2", params![target.id,number]).map_err(object_unavailable)?;
-                    sql::exec(&transaction, "INSERT INTO xml_multipart_parts (upload_id,number,blob_id,size,md5,crc32c,updated,updated_sub_milli_micros) VALUES (?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(upload_id,number) DO UPDATE SET blob_id=excluded.blob_id,size=excluded.size,md5=excluded.md5,crc32c=excluded.crc32c,updated=excluded.updated,updated_sub_milli_micros=excluded.updated_sub_milli_micros", params![target.id,number,id,size,md5.as_slice(),crc32c,now.millis,now.micros]).map_err(object_unavailable)?;
-                    let stored=part(&transaction,&target.id,number)?;
-                    objects::commit_publication(transaction)?;
-                    Ok((stored, maintenance::pending(connection)))
-                }).await
-            }.await;
+                let staged = StagedPart {
+                    file,
+                    id,
+                    body,
+                    max_bytes: request.max_bytes,
+                };
+                catalog.commit_xml_part(&lease, staged).await
+            }
+            .await;
             let (result, cleanup) = match result {
                 Ok((stored, pending)) => (Ok(stored), pending),
                 Err(error) => (Err(error), catalog.journal_unreferenced_xml_part(id).await),
@@ -114,10 +128,100 @@ impl Catalog {
                 Ok(false) => Ok(()),
                 Err(error) => Err(error),
             };
-            if let Err(error) = cleanup {catalog.multipart_cleanup_failed(error);}
+            if let Err(error) = cleanup {
+                catalog.multipart_cleanup_failed(error);
+            }
             drop(lease);
             result
-        }).await.map_err(object_unavailable)?
+        })
+        .await
+        .map_err(object_unavailable)?
+    }
+
+    /// The bytes the upload's other parts retain, read before the body to refuse early.
+    async fn other_parts_bytes(&self, lease: &PartLease) -> Result<u64, Error> {
+        let number = lease.number;
+        let now = UnixMillis::try_from(self.0.policy.clock.now())?;
+        let target = lease.upload.target.clone();
+        let access = lease.access.clone();
+        self.run(move |connection| -> Result<_, Error> {
+            let transaction = connection.transaction().map_err(object_unavailable)?;
+            active(&transaction, &target, &access, now)?;
+            objects::authorized_bucket(
+                &transaction,
+                &target.bucket,
+                &access.with_permission(Permission::ObjectsCreate),
+            )?;
+            sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id, number])
+                .map_err(object_unavailable)
+                .map_err(Error::from)
+        })
+        .await
+    }
+
+    /// Records a durable staged part under its number, queueing any part it replaces for
+    /// deletion. The result also says whether cleanup is pending.
+    async fn commit_xml_part(
+        &self,
+        lease: &PartLease,
+        staged: StagedPart,
+    ) -> Result<(Part, Result<bool, ObjectError>), Error> {
+        let StagedPart {
+            file,
+            id,
+            body: objects::UploadedBody { size, md5, crc32c },
+            max_bytes,
+        } = staged;
+        let number = lease.number;
+        #[cfg(test)]
+        let data_dir = self.0.storage.data_dir.clone();
+        let target = lease.upload.target.clone();
+        let access = lease.access.clone();
+        let clock = self.0.policy.clock.clone();
+        self.run(move |connection| -> Result<_, Error> {
+            if let objects::UploadSink::Memory(stage) = file {
+                stage.publish(id.to_hex()).map_err(object_unavailable)?;
+            }
+            #[cfg(test)]
+            super::super::fault::hit(&data_dir, super::super::fault::Step::Checkpoint)
+                .map_err(object_unavailable)?;
+            let transaction = sql::immediate(connection).map_err(object_unavailable)?;
+            let now = StoredTime::try_from(clock.now())?;
+            active(&transaction, &target, &access, now.millis)?;
+            objects::authorized_bucket(
+                &transaction,
+                &target.bucket,
+                &access.with_permission(Permission::ObjectsCreate),
+            )?;
+            let others =
+                sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id, number])
+                    .map_err(object_unavailable)?;
+            others
+                .checked_add(size)
+                .filter(|total| *total <= max_bytes)
+                .ok_or(ObjectError::TooLarge)?;
+            sql::exec(
+                &transaction,
+                JOURNAL_REPLACED_PART,
+                params![target.id, number],
+            )
+            .map_err(object_unavailable)?;
+            let row = params![
+                target.id,
+                number,
+                id,
+                size,
+                md5.as_slice(),
+                crc32c,
+                now.millis,
+                now.micros
+            ];
+            sql::exec(&transaction, UPSERT_PART, row).map_err(object_unavailable)?;
+            let stored = part(&transaction, &target.id, number)?;
+            objects::commit_publication(transaction)?;
+            Ok((stored, maintenance::pending(connection)))
+        })
+        .await
     }
 
     /// A commit error can arrive after the row was published. Check ownership before queuing

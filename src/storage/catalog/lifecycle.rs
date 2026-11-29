@@ -60,6 +60,9 @@ macro_rules! version_page {
 
 const VERSION_SCAN: &str = version_page!(" AND (name, generation) < (?2, ?3)", "?4");
 const VERSION_FIRST: &str = version_page!("", "?2");
+/// Quarantine entries whose bucket incarnation or object generation is gone.
+const FORGET_STALE_QUARANTINE: &str = "DELETE FROM lifecycle_quarantine WHERE NOT EXISTS (SELECT 1 FROM bucket_incarnations b WHERE b.bucket = lifecycle_quarantine.bucket AND b.incarnation = lifecycle_quarantine.incarnation) OR (generation != 0 AND NOT EXISTS (SELECT 1 FROM objects o WHERE o.bucket = lifecycle_quarantine.bucket AND o.name = lifecycle_quarantine.name AND o.generation = lifecycle_quarantine.generation))";
+const LIFECYCLE_BUCKETS: &str = "SELECT name, incarnation FROM buckets JOIN bucket_incarnations ON bucket = name WHERE lifecycle != '[]' AND name > ?1 ORDER BY name LIMIT ?2";
 
 /// Where the catalog writer's thread stands on lifecycle rule writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +76,10 @@ enum RuleWrites {
 }
 
 // Only the catalog writer touches this marker; even rolled-back writes may harmlessly rearm it.
-thread_local! { static RULES_WRITTEN: std::cell::Cell<RuleWrites> = const { std::cell::Cell::new(RuleWrites::OutsideScope) }; }
+thread_local! {
+    static RULES_WRITTEN: std::cell::Cell<RuleWrites> =
+        const { std::cell::Cell::new(RuleWrites::OutsideScope) };
+}
 
 pub(super) fn rules_written() {
     debug_assert!(
@@ -366,19 +372,25 @@ impl Catalog {
 
     async fn sweep_lifecycle(&self, now: SystemTime) -> Result<LifecycleCounts, CatalogError> {
         self.run::<_, CatalogError>(|connection| {
-            sql::exec_on_writer(connection, "DELETE FROM lifecycle_quarantine WHERE NOT EXISTS (SELECT 1 FROM bucket_incarnations b WHERE b.bucket = lifecycle_quarantine.bucket AND b.incarnation = lifecycle_quarantine.incarnation) OR (generation != 0 AND NOT EXISTS (SELECT 1 FROM objects o WHERE o.bucket = lifecycle_quarantine.bucket AND o.name = lifecycle_quarantine.name AND o.generation = lifecycle_quarantine.generation))", [])?;
+            sql::exec_on_writer(connection, FORGET_STALE_QUARANTINE, [])?;
             Ok(())
-        }).await?;
+        })
+        .await?;
         let mut outcome = LifecycleCounts::default();
         let mut after = super::After::Start;
         let mut failure = None;
         loop {
             let cursor = after.clone();
-            let buckets = self.run::<_, CatalogError>(move |connection| {
-                Ok(connection.prepare_cached("SELECT name, incarnation FROM buckets JOIN bucket_incarnations ON bucket = name WHERE lifecycle != '[]' AND name > ?1 ORDER BY name LIMIT ?2")?
-                    .query_map(params![cursor, BUCKET_PAGE], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Incarnation>(1)?)))?
-                    .collect::<rusqlite::Result<Vec<_>>>()?)
-            }).await?;
+            let buckets = self
+                .run::<_, CatalogError>(move |connection| {
+                    Ok(connection
+                        .prepare_cached(LIFECYCLE_BUCKETS)?
+                        .query_map(params![cursor, BUCKET_PAGE], |row| {
+                            Ok((row.get::<_, String>(0)?, row.get::<_, Incarnation>(1)?))
+                        })?
+                        .collect::<rusqlite::Result<Vec<_>>>()?)
+                })
+                .await?;
             if buckets.is_empty() {
                 break;
             }
@@ -1030,11 +1042,27 @@ fn quarantine(
     error: &dyn std::error::Error,
 ) -> Result<Option<QuarantineEvent>, ObjectError> {
     // History uses SQLite's bounded cache (and the memory backend's existing TEMP quota).
-    let changed = transaction.prepare_cached("INSERT INTO lifecycle_quarantine (bucket, incarnation, name, generation, revision) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (bucket, incarnation, name, generation) DO UPDATE SET revision = excluded.revision WHERE revision != excluded.revision")?
-        .execute(params![key.bucket(), key.incarnation(), key.name(), key.generation(), revision])?;
-    Ok((changed > 0).then(|| QuarantineEvent {
-        event,
-        fields: serde_json::json!({"bucket":key.bucket(),"name":key.name(),"generation":key.generation(),"message":format!("Stored lifecycle input cannot be restored; it is skipped until repaired: {error}")}),
+    const QUARANTINE: &str = "INSERT INTO lifecycle_quarantine (bucket, incarnation, name, generation, revision) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (bucket, incarnation, name, generation) DO UPDATE SET revision = excluded.revision WHERE revision != excluded.revision";
+    let changed = transaction.prepare_cached(QUARANTINE)?.execute(params![
+        key.bucket(),
+        key.incarnation(),
+        key.name(),
+        key.generation(),
+        revision
+    ])?;
+    Ok((changed > 0).then(|| {
+        let message = format!(
+            "Stored lifecycle input cannot be restored; it is skipped until repaired: {error}"
+        );
+        QuarantineEvent {
+            event,
+            fields: serde_json::json!({
+                "bucket": key.bucket(),
+                "name": key.name(),
+                "generation": key.generation(),
+                "message": message,
+            }),
+        }
     }))
 }
 

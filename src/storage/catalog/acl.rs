@@ -17,6 +17,7 @@ use crate::cause::{Link, TypedSource};
 use crate::storage::catalog::{Incarnation, bucket_incarnation, sql};
 use crate::{
     acl::{AclEntry, AclKind, AclRole, AclTarget, Entity, MAX_ENTRIES, project_private},
+    auth::{Permission, PublicAccess},
     bucket::{BucketAccess, BucketConditions, CatalogError},
     object::{ObjectConditions, ObjectError, ObjectKey},
 };
@@ -54,6 +55,10 @@ const UPSERT_BUCKET_ENTRIES: &str =
 const UPSERT_OBJECT_ENTRIES: &str =
     "INSERT INTO acl_object_entries (bucket, name, generation, entries) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT(bucket, name, generation) DO UPDATE SET entries = excluded.entries";
+const ADVANCE_BUCKET_METAGENERATION: &str =
+    "UPDATE buckets SET metageneration = ?2, updated = ?3, updated_nanos = 0 WHERE name = ?1";
+const ADVANCE_OBJECT_METAGENERATION: &str = "UPDATE objects SET metageneration = ?4, updated = ?5 WHERE bucket = ?1 AND name = ?2 AND generation = ?3";
+const OBJECT_ACL_INPUTS: &str = "SELECT o.generation IS NOT NULL, o.owner, e.entries FROM json_each(?2) j LEFT JOIN objects o ON o.bucket=?1 AND o.name=json_extract(j.value,'$[0]') AND o.generation=json_extract(j.value,'$[1]') LEFT JOIN acl_object_entries e ON e.bucket=o.bucket AND e.name=o.name AND e.generation=o.generation ORDER BY j.key";
 
 /// An owner without a canonical alias still consumes one logical ACL grant.
 fn validate_effective_entries(
@@ -859,6 +864,60 @@ fn encode_entries(
     serde_json::to_string(&state.entries).map_err(unavailable)
 }
 
+/// Applies one entry change to the loaded list; an upsert names the entity whose stored entry
+/// the change returns.
+fn apply_change(
+    connection: &Connection,
+    bucket: &str,
+    state: &mut AclState,
+    change: AclChange,
+) -> Result<Option<Entity>, AclError> {
+    match change {
+        AclChange::Upsert { entity, role } => {
+            // Public access prevention blocks new public grants, as it does for IAM.
+            if entity.is_public()
+                && policy_public_access(connection, bucket)? == PublicAccess::Prevented
+            {
+                return Err(CatalogError::PublicAccessPrevention.into());
+            }
+            let existing = state
+                .entries
+                .iter_mut()
+                .find(|entry| entry.entity == entity);
+            let role = match (role, existing.as_deref()) {
+                (Some(role), _) => role,
+                (None, Some(entry)) => entry.role,
+                (None, None) => return Err(AclError::RoleRequired),
+            };
+            let entry = AclEntry {
+                entity: entity.clone(),
+                role,
+            };
+            if let Some(existing) = existing {
+                *existing = entry;
+            } else {
+                if state.entries.len() >= MAX_ENTRIES {
+                    return Err(AclError::TooManyEntries);
+                }
+                state.entries.push(entry);
+            }
+            Ok(Some(entity))
+        }
+        AclChange::Delete { entity } => {
+            let index = state
+                .entries
+                .iter()
+                .position(|entry| entry.entity.as_str() == entity)
+                .ok_or_else(|| AclError::EntityNotFound {
+                    entity: entity.clone(),
+                    project_number: state.project_number,
+                })?;
+            state.entries.remove(index);
+            Ok(None)
+        }
+    }
+}
+
 impl Catalog {
     pub(crate) async fn object_acl_snapshot(
         &self,
@@ -965,44 +1024,7 @@ impl Catalog {
             let transaction = sql::immediate(connection).map_err(unavailable)?;
             let (mut state, loaded) = load(&transaction, &target, &access)?;
             let bucket = target.bucket();
-            let changed = match change {
-                AclChange::Upsert { entity, role } => {
-                    // Public access prevention blocks new public grants, as it does for IAM.
-                    if entity.is_public()
-                        && policy_public_access(&transaction, bucket)? == crate::auth::PublicAccess::Prevented
-                    {
-                        return Err(CatalogError::PublicAccessPrevention.into());
-                    }
-                    let existing = state.entries.iter_mut().find(|entry| entry.entity == entity);
-                    let role = match (role, existing.as_deref()) {
-                        (Some(role), _) => role,
-                        (None, Some(entry)) => entry.role,
-                        (None, None) => return Err(AclError::RoleRequired),
-                    };
-                    let entry = AclEntry { entity: entity.clone(), role };
-                    if let Some(existing) = existing {
-                        *existing = entry;
-                    } else {
-                        if state.entries.len() >= MAX_ENTRIES {
-                            return Err(AclError::TooManyEntries);
-                        }
-                        state.entries.push(entry);
-                    }
-                    Some(entity)
-                }
-                AclChange::Delete { entity } => {
-                    let index = state
-                        .entries
-                        .iter()
-                        .position(|entry| entry.entity.as_str() == entity)
-                        .ok_or_else(|| AclError::EntityNotFound {
-                            entity: entity.clone(),
-                            project_number: state.project_number,
-                        })?;
-                    state.entries.remove(index);
-                    None
-                }
-            };
+            let changed = apply_change(&transaction, bucket, &mut state, change)?;
             let entries = encode_entries(&mut state, loaded.owner(), loaded.kind())?;
             // The owner's grant may have replaced the role the change asked for.
             let changed = changed
@@ -1023,22 +1045,43 @@ impl Catalog {
                         .checked_add(1)
                         .ok_or_else(|| unavailable("metageneration exhausted"))?;
                     if scope == BucketScope::Bucket {
-                        bucket_policy::replace_policy(&transaction, bucket, &state.entries, principals.as_ref())?;
+                        bucket_policy::replace_policy(
+                            &transaction,
+                            bucket,
+                            &state.entries,
+                            principals.as_ref(),
+                        )?;
                     }
-                    sql::exec(&transaction, UPSERT_BUCKET_ENTRIES, params![bucket, scope, entries])
-                        .map_err(unavailable)?;
-                    sql::exec(&transaction,
-                            "UPDATE buckets SET metageneration = ?2, updated = ?3, updated_nanos = 0 WHERE name = ?1", params![bucket, state.metageneration, micros])
-                        .map_err(unavailable)?;
+                    sql::exec(
+                        &transaction,
+                        UPSERT_BUCKET_ENTRIES,
+                        params![bucket, scope, entries],
+                    )
+                    .map_err(unavailable)?;
+                    sql::exec(
+                        &transaction,
+                        ADVANCE_BUCKET_METAGENERATION,
+                        params![bucket, state.metageneration, micros],
+                    )
+                    .map_err(unavailable)?;
                 }
                 Loaded::Object(mut record) => {
-                    let next = record.metageneration.checked_next()
+                    let next = record
+                        .metageneration
+                        .checked_next()
                         .ok_or_else(|| unavailable("metageneration exhausted"))?;
-                    sql::exec(&transaction, UPSERT_OBJECT_ENTRIES, params![bucket, record.name, record.generation, entries])
-                        .map_err(unavailable)?;
-                    sql::exec(&transaction,
-                            "UPDATE objects SET metageneration = ?4, updated = ?5 WHERE bucket = ?1 AND name = ?2 AND generation = ?3", params![bucket, record.name, record.generation, next, micros])
-                        .map_err(unavailable)?;
+                    sql::exec(
+                        &transaction,
+                        UPSERT_OBJECT_ENTRIES,
+                        params![bucket, record.name, record.generation, entries],
+                    )
+                    .map_err(unavailable)?;
+                    sql::exec(
+                        &transaction,
+                        ADVANCE_OBJECT_METAGENERATION,
+                        params![bucket, record.name, record.generation, next, micros],
+                    )
+                    .map_err(unavailable)?;
                     record.metageneration = next;
                     state.metageneration = next.get();
                     record.updated = super::system_time_micros(micros).map_err(unavailable)?;
@@ -1071,7 +1114,8 @@ impl Catalog {
         access: &BucketAccess,
         missing: MissingBucket,
     ) -> Result<Vec<Option<AclProjection>>, CatalogError> {
-        if matches!(access, BucketAccess::Policy { permission, .. } if *permission != crate::auth::Permission::BucketsGetIam)
+        if let BucketAccess::Policy { permission, .. } = access
+            && *permission != Permission::BucketsGetIam
         {
             return Err(CatalogError::Forbidden);
         }
@@ -1106,7 +1150,8 @@ impl Catalog {
         objects: Vec<(String, i64)>,
         access: &BucketAccess,
     ) -> Result<Option<AclProjection>, CatalogError> {
-        if matches!(access, BucketAccess::Policy { permission, .. } if *permission != crate::auth::Permission::ObjectsGetIam)
+        if let BucketAccess::Policy { permission, .. } = access
+            && *permission != Permission::ObjectsGetIam
         {
             return Err(CatalogError::Forbidden);
         }
@@ -1126,34 +1171,66 @@ impl Catalog {
             super::fault::hit(
                 &super::fault::database_dir(connection),
                 super::fault::Step::BeforeObjectAclProjection,
-            ).map_err(unavailable)?;
+            )
+            .map_err(unavailable)?;
             let Some(row) = bucket_row(&transaction, &bucket)? else {
                 return Ok(None);
             };
             let default = || project_private(&row.project);
-            let object_access = access.as_ref().map(|access| super::objects::object_acl_authority(&transaction, &bucket, access))
-                .transpose().map_err(unavailable)?.flatten().map(|check| check.access);
+            let object_access = access
+                .as_ref()
+                .map(|access| super::objects::object_acl_authority(&transaction, &bucket, access))
+                .transpose()
+                .map_err(unavailable)?
+                .flatten()
+                .map(|check| check.access);
             let page = serde_json::to_string(&objects).map_err(unavailable)?;
-            let records = transaction.prepare_cached(
-                "SELECT o.generation IS NOT NULL, o.owner, e.entries FROM json_each(?2) j LEFT JOIN objects o ON o.bucket=?1 AND o.name=json_extract(j.value,'$[0]') AND o.generation=json_extract(j.value,'$[1]') LEFT JOIN acl_object_entries e ON e.bucket=o.bucket AND e.name=o.name AND e.generation=o.generation ORDER BY j.key"
-            )?.query_map(params![bucket, page], |row| Ok((row.get::<_, bool>(0)?, super::object_owner::read(row, 1)?, row.get::<_, Option<String>>(2)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            let records = transaction
+                .prepare_cached(OBJECT_ACL_INPUTS)?
+                .query_map(params![bucket, page], |row| {
+                    Ok((
+                        row.get::<_, bool>(0)?,
+                        super::object_owner::read(row, 1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
             let mut acls = Vec::with_capacity(objects.len());
             let mut cached_public = None;
             for (exists, owner, stored) in records {
-                let mut object_entries = stored.map(|entries| decode(&entries, AclKind::Object)).transpose()?.unwrap_or_else(default);
-                let allowed = exists && match object_access {
-                    Some(BucketAccess::Policy { identity, permission, project }) => {
-                        !row.uniform_access && project.as_ref().is_none_or(|project| project == &row.project)
-                            && object_entries_grant(owner.as_ref(), &object_entries, identity.as_ref(), *permission, || {
-                                if let Some(public) = cached_public { return Ok(public); }
-                                let public = super::policies::policy_public_access(&transaction, &bucket)?;
-                                cached_public = Some(public);
-                                Ok(public)
-                            })?
-                    }
-                    Some(BucketAccess::Permissive | BucketAccess::Admin(_)) => false,
-                    None => true,
-                };
+                let mut object_entries = stored
+                    .map(|entries| decode(&entries, AclKind::Object))
+                    .transpose()?
+                    .unwrap_or_else(default);
+                let allowed = exists
+                    && match object_access {
+                        Some(BucketAccess::Policy {
+                            identity,
+                            permission,
+                            project,
+                        }) => {
+                            !row.uniform_access
+                                && project
+                                    .as_ref()
+                                    .is_none_or(|project| project == &row.project)
+                                && object_entries_grant(
+                                    owner.as_ref(),
+                                    &object_entries,
+                                    identity.as_ref(),
+                                    *permission,
+                                    || {
+                                        if let Some(public) = cached_public {
+                                            return Ok(public);
+                                        }
+                                        let public = policy_public_access(&transaction, &bucket)?;
+                                        cached_public = Some(public);
+                                        Ok(public)
+                                    },
+                                )?
+                        }
+                        Some(BucketAccess::Permissive | BucketAccess::Admin(_)) => false,
+                        None => true,
+                    };
                 if !allowed {
                     acls.push(ObjectAcl::Hidden);
                     continue;
@@ -1161,7 +1238,10 @@ impl Catalog {
                 if let Some(owner) = &owner {
                     owner.preserve_grant(&mut object_entries);
                 }
-                acls.push(ObjectAcl::Visible { entries: object_entries, owner });
+                acls.push(ObjectAcl::Visible {
+                    entries: object_entries,
+                    owner,
+                });
             }
             let mut projection = bucket_projection(&transaction, &bucket, &row)?;
             projection.objects = acls;

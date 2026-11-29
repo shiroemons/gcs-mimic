@@ -37,32 +37,52 @@ impl Catalog {
             .load(Ordering::Acquire);
         self.run_read(move |connection| {
             let snapshot = sql::read_snapshot(connection)?;
-            let (derived, resumable, rewrite, multipart, cancelled, parts) = sql::row(
-                &snapshot,
-                "SELECT (SELECT min(deadline) FROM derived_transfers),
+            let (derived, resumable, rewrite, multipart, cancelled, parts) =
+                sql::row(&snapshot, DUE_DEADLINES, [], |row| {
+                    let deadline = |column| {
+                        row.get::<_, Option<UnixMillis>>(column)?
+                            .map(UnixMillis::system_time)
+                            .transpose()
+                    };
+                    Ok((
+                        deadline(0)?,
+                        deadline(1)?,
+                        deadline(2)?,
+                        deadline(3)?,
+                        row.get::<_, bool>(4)?,
+                        row.get::<_, bool>(5)?,
+                    ))
+                })?;
+            let buckets = bucket_soft_delete::earliest_hard_delete(&snapshot)?
+                .map(UnixMicros::system_time)
+                .transpose()?;
+            Ok(DueWork {
+                derived,
+                resumable: if cancelled { Some(now) } else { resumable },
+                rewrite,
+                multipart: if parts || orphans {
+                    Some(now)
+                } else {
+                    multipart
+                },
+                buckets,
+                objects: object_expiry(&snapshot)?,
+                journal: journal_due(&snapshot)?,
+            })
+        })
+        .await
+    }
+}
+
+/// The earliest deadline of each session kind, and whether cancelled sessions or multipart parts
+/// wait for deletion.
+const DUE_DEADLINES: &str = "SELECT (SELECT min(deadline) FROM derived_transfers),
                         (SELECT min(deadline) FROM resumable_sessions),
                         (SELECT min(deadline) FROM rewrite_sessions),
                         (SELECT min(deadline) FROM xml_multipart_uploads),
                         EXISTS(SELECT 1 FROM pending_blob_deletions p CROSS JOIN resumable_sessions s
                                ON s.blob_id = p.blob_id WHERE s.state = 'CANCELLED'),
-                        EXISTS(SELECT 1 FROM xml_multipart_deletions)",
-                [], |row| {
-                    let deadline = |column| row.get::<_, Option<UnixMillis>>(column)?.map(UnixMillis::system_time).transpose();
-                    Ok((deadline(0)?, deadline(1)?, deadline(2)?, deadline(3)?, row.get::<_, bool>(4)?, row.get::<_, bool>(5)?))
-                },
-            )?;
-            Ok(DueWork {
-                derived,
-                resumable: if cancelled { Some(now) } else { resumable },
-                rewrite,
-                multipart: if parts || orphans { Some(now) } else { multipart },
-                buckets: bucket_soft_delete::earliest_hard_delete(&snapshot)?.map(UnixMicros::system_time).transpose()?,
-                objects: object_expiry(&snapshot)?,
-                journal: journal_due(&snapshot)?,
-            })
-        }).await
-    }
-}
+                        EXISTS(SELECT 1 FROM xml_multipart_deletions)";
 
 pub(super) fn object_expiry(connection: &Connection) -> Result<Option<SystemTime>, CatalogError> {
     Ok(soft_delete::earliest_expiry(connection)?

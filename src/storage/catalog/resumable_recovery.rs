@@ -3,13 +3,22 @@ use crate::storage::blob_id::BlobId;
 use rusqlite::Connection;
 use std::{fs, io, path::Path};
 
+const ACTIVE_SESSIONS: &str = "SELECT id, blob_id, offset FROM resumable_sessions WHERE id > ?1 AND state = 'ACTIVE' ORDER BY id LIMIT 16";
+
 /// Directory ownership excludes writers; the committed offset is the only acknowledged prefix.
 pub(super) fn recover(connection: &Connection, data_dir: &Path) -> Result<(), CatalogError> {
     // Opening validated every stored session ID, so reading them as `SessionId` cannot fail here.
     let mut after = After::Start;
     loop {
-        let rows = connection.prepare_cached("SELECT id, blob_id, offset FROM resumable_sessions WHERE id > ?1 AND state = 'ACTIVE' ORDER BY id LIMIT 16")?
-            .query_map([&after], |row| Ok((row.get::<_, SessionId>(0)?, row.get::<_, BlobId>(1)?, row.get::<_, u64>(2)?)))?
+        let rows = connection
+            .prepare_cached(ACTIVE_SESSIONS)?
+            .query_map([&after], |row| {
+                Ok((
+                    row.get::<_, SessionId>(0)?,
+                    row.get::<_, BlobId>(1)?,
+                    row.get::<_, u64>(2)?,
+                ))
+            })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         if rows.is_empty() {
             return Ok(());

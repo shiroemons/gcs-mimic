@@ -14,6 +14,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use std::{error::Error, fmt};
 
 pub(crate) const MAX_PAGE: usize = 256;
+const OBSERVATION_PAGE: &str = "SELECT ordinal, fingerprint, inode, ctime_ns FROM import_observations WHERE ordinal > ?1 ORDER BY ordinal LIMIT ?2";
+const REVALIDATE_OBSERVATION: &str = "UPDATE import_observations SET inode = ?1, ctime_ns = ?2 WHERE ordinal = ?3 AND fingerprint = ?4 AND inode IS ?5 AND ctime_ns IS ?6";
 pub(super) const SCHEMA: &str = "CREATE TABLE import_journal (
     singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
     source BLOB NOT NULL CHECK(typeof(source) = 'blob' AND length(source) = 32),
@@ -502,12 +504,16 @@ impl ImportJournal {
                 "import page requires a valid cursor and limit 1..=256".into(),
             ));
         }
-        self.0.run_admin(move |connection| {
-            matching(connection, &binding)?;
-            connection.prepare_cached(
-                "SELECT ordinal, fingerprint, inode, ctime_ns FROM import_observations WHERE ordinal > ?1 ORDER BY ordinal LIMIT ?2",
-            )?.query_map(params![after, limit], ImportElement::read)?.collect::<rusqlite::Result<Vec<_>>>().map_err(unavailable)
-        }).await
+        self.0
+            .run_admin(move |connection| {
+                matching(connection, &binding)?;
+                connection
+                    .prepare_cached(OBSERVATION_PAGE)?
+                    .query_map(params![after, limit], ImportElement::read)?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map_err(unavailable)
+            })
+            .await
     }
 
     /// Caller must verify unchanged body digests before replacing a drifted observation.
@@ -522,18 +528,29 @@ impl ImportJournal {
                 "revalidation may only replace inode and ctime".into(),
             ));
         }
-        self.0.run_admin(move |connection| {
-            let transaction = connection.transaction()?;
-            matching(&transaction, &binding)?;
-            let (after_inode, after_ctime) = after.stat_columns();
-            let (before_inode, before_ctime) = before.stat_columns();
-            let updated = transaction.execute(
-                "UPDATE import_observations SET inode = ?1, ctime_ns = ?2 WHERE ordinal = ?3 AND fingerprint = ?4 AND inode IS ?5 AND ctime_ns IS ?6",
-                params![after_inode, after_ctime, before.ordinal, before.fingerprint, before_inode, before_ctime],
-            )?;
-            if updated != 1 { return Err(CatalogError::PreconditionFailed); }
-            transaction.commit().map_err(unavailable)
-        }).await
+        self.0
+            .run_admin(move |connection| {
+                let transaction = connection.transaction()?;
+                matching(&transaction, &binding)?;
+                let (after_inode, after_ctime) = after.stat_columns();
+                let (before_inode, before_ctime) = before.stat_columns();
+                let updated = transaction.execute(
+                    REVALIDATE_OBSERVATION,
+                    params![
+                        after_inode,
+                        after_ctime,
+                        before.ordinal,
+                        before.fingerprint,
+                        before_inode,
+                        before_ctime
+                    ],
+                )?;
+                if updated != 1 {
+                    return Err(CatalogError::PreconditionFailed);
+                }
+                transaction.commit().map_err(unavailable)
+            })
+            .await
     }
 
     /// Adapter calls only after final fingerprint/count/digest validation succeeds.

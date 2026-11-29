@@ -754,16 +754,19 @@ pub(super) fn object_acl_authority<'a>(
 ) -> Result<Option<ObjectAclCheck<'a>>, ObjectError> {
     match authorized_bucket(connection, bucket, access) {
         Ok(_) => Ok(None),
-        Err(ObjectError::Denied(denied))
-            if matches!(
-                access,
-                BucketAccess::Policy { permission, .. } if crate::acl::object_permission(*permission)
-            ) =>
-        {
+        Err(ObjectError::Denied(denied)) if object_acls_can_grant(access) => {
             Ok(Some(ObjectAclCheck { access, denied }))
         }
         Err(error) => Err(error),
     }
+}
+
+/// Whether object ACLs can grant the permission a policy caller needs.
+fn object_acls_can_grant(access: &BucketAccess) -> bool {
+    let BucketAccess::Policy { permission, .. } = access else {
+        return false;
+    };
+    crate::acl::object_permission(*permission)
 }
 
 /// Rechecks a pinned source without selecting a newer generation.

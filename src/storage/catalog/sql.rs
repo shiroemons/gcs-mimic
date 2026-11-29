@@ -122,9 +122,14 @@ macro_rules! integer_enum {
             }
         }
         impl rusqlite::types::FromSql for $name {
-            fn column_result(value: rusqlite::types::ValueRef<'_>) -> rusqlite::types::FromSqlResult<Self> {
+            fn column_result(
+                value: rusqlite::types::ValueRef<'_>,
+            ) -> rusqlite::types::FromSqlResult<Self> {
                 let value = <i64 as rusqlite::types::FromSql>::column_result(value)?;
-                match value { $($value => Ok(Self::$variant)),+, _ => Err(rusqlite::types::FromSqlError::OutOfRange(value)) }
+                match value {
+                    $($value => Ok(Self::$variant)),+,
+                    _ => Err(rusqlite::types::FromSqlError::OutOfRange(value)),
+                }
             }
         }
     };

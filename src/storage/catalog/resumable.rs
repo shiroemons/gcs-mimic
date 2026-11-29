@@ -77,6 +77,7 @@ pub(super) const SELECT_SESSION: &str = concat!(
     session_columns!(),
     " FROM resumable_sessions WHERE id = ?1"
 );
+const CHECKPOINT: &str = "UPDATE resumable_sessions SET offset = ?1, total = ?2, options = coalesce(?6, options), running_hash = iif(?1 = ?4, coalesce(?7, running_hash), ?7) WHERE id = ?3 AND offset = ?4 AND state = 'ACTIVE' AND deadline > ?5";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SessionState {
@@ -654,9 +655,17 @@ impl Catalog {
             let _activity = activity;
             let blob_id = request.blob_id;
             let files = catalog.clone();
-            crate::task::run_blocking("session-create", move || create_session_bytes(&files, &blob_id)).await.map_err(unavailable)??;
+            crate::task::run_blocking("session-create", move || {
+                create_session_bytes(&files, &blob_id)
+            })
+            .await
+            .map_err(unavailable)??;
             let metadata = catalog.clone();
-            let result = catalog.run(move |connection| Ok::<_, ResumableError>(insert_session(connection, &metadata, &request))).await;
+            let result = catalog
+                .run(move |connection| {
+                    Ok::<_, ResumableError>(insert_session(connection, &metadata, &request))
+                })
+                .await;
             let result = result.unwrap_or_else(|error| Err(CommitFailure::Ambiguous(error)));
             catalog.0.maintenance.wake.notify_one();
             match result {
@@ -664,15 +673,25 @@ impl Catalog {
                 Err(CommitFailure::Ambiguous(error)) => Err(error),
                 Err(CommitFailure::Rejected(error)) => {
                     let files = catalog.clone();
-                    let cleanup = crate::task::run_blocking("session-reject-cleanup", move || remove_session_stage(&files, &blob_id)).await;
+                    let cleanup = crate::task::run_blocking("session-reject-cleanup", move || {
+                        remove_session_stage(&files, &blob_id)
+                    })
+                    .await;
                     let cleanup = cleanup.map_err(unavailable).and_then(|result| result);
                     if let Err(error) = cleanup {
-                        crate::diagnostics::emit(crate::diagnostics::LogLevel::Warn, crate::diagnostics::Event::UploadCleanupDeferred, json!({"message":format!("rejected session draft cleanup failed: {error}")}));
+                        let message = format!("rejected session draft cleanup failed: {error}");
+                        crate::diagnostics::emit(
+                            crate::diagnostics::LogLevel::Warn,
+                            crate::diagnostics::Event::UploadCleanupDeferred,
+                            json!({"message": message}),
+                        );
                     }
                     Err(error)
                 }
             }
-        }).await.map_err(unavailable)?
+        })
+        .await
+        .map_err(unavailable)?
     }
 
     /// The session a client names by the `upload_id` of its session URI. An ID that is not a
@@ -870,11 +889,21 @@ impl Catalog {
         }
         let stored_hash = running_hash.as_ref().map(HasherState::to_bytes);
         // Bytes the catalog did not digest leave the session without a running digest.
-        let (changed, output) = self.run::<_, CatalogError>(move |connection| {
-            let changed = sql::exec_on_writer(connection, "UPDATE resumable_sessions SET offset = ?1, total = ?2, options = coalesce(?6, options), running_hash = iif(?1 = ?4, coalesce(?7, running_hash), ?7) WHERE id = ?3 AND offset = ?4 AND state = 'ACTIVE' AND deadline > ?5", params![offset, total, id, old, now, encoded, stored_hash])?;
-            if changed == 1 && let Some(output) = &mut output { output.acknowledge(offset); }
-            Ok((changed, output))
-        }).await?;
+        let (changed, output) = self
+            .run::<_, CatalogError>(move |connection| {
+                let changed = sql::exec_on_writer(
+                    connection,
+                    CHECKPOINT,
+                    params![offset, total, id, old, now, encoded, stored_hash],
+                )?;
+                if changed == 1
+                    && let Some(output) = &mut output
+                {
+                    output.acknowledge(offset);
+                }
+                Ok((changed, output))
+            })
+            .await?;
         if changed != 1 {
             self.resumable_session(&lease.session.id.to_string(), &lease.session.bucket)
                 .await?;

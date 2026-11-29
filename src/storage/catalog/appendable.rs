@@ -67,6 +67,10 @@ PRAGMA user_version = 34;";
 
 const COPY_CHUNK: usize = 64 * 1024;
 const COPY_READ_LIMIT: usize = 1024 * 1024;
+const INSERT_APPENDABLE: &str =
+    "INSERT INTO appendable_objects VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7, ?7, ?8, 0)";
+const SET_WRITE_HANDLE: &str =
+    "UPDATE appendable_objects SET write_handle = ?1 WHERE bucket = ?2 AND name = ?3";
 
 /// Only appendable state can construct an identity reserved before its bytes arrived.
 #[derive(Clone, Copy, Debug)]
@@ -879,6 +883,41 @@ fn unreference(
     }
 }
 
+/// The generation already at the name, unfinalized or published. A stale appendable row is
+/// deleted first, and the data it named is returned unreferenced.
+fn existing_generation(
+    transaction: &sql::WriteTx<'_>,
+    key: ObjectKey<'_>,
+    storage_class: crate::bucket::StorageClass,
+    principals: Option<&super::principals::Profile>,
+    backend: crate::config::Backend,
+) -> Result<(Option<ObjectRecord>, Option<Unreferenced>), AppendError> {
+    let (bucket, name) = key.parts();
+    let (current, stale) = match select(transaction, bucket, name)? {
+        Lookup::Live(row) => {
+            let live = record(transaction, bucket, name, storage_class, &row, principals)?;
+            (Some(live), None)
+        }
+        Lookup::Stale(id) => (None, Some(id)),
+        Lookup::Absent => (None, None),
+    };
+    if let Some(id) = &stale {
+        sql::exec(
+            transaction,
+            "DELETE FROM appendable_objects WHERE blob_id = ?1",
+            [id],
+        )?;
+    }
+    let stale = stale
+        .map(|id| unreference(transaction, backend, &id))
+        .transpose()?;
+    let current = match current {
+        Some(record) => Some(record),
+        None => lookup(transaction, key)?.map(|stored| stored.record),
+    };
+    Ok((current, stale))
+}
+
 impl Catalog {
     async fn release_appendable_data(&self, data: Unreferenced) {
         #[cfg(test)]
@@ -996,20 +1035,18 @@ impl Catalog {
         self.run_upload::<_, AppendError>(move |connection| {
             let transaction = sql::immediate(connection)?;
             let (storage_class, _) = authorized_bucket(&transaction, &bucket, &options.access)?;
-            let (current, stale) = match select(&transaction, &bucket, &name)? {
-                Lookup::Live(row) => (Some(record(&transaction, &bucket, &name, storage_class, &row, principals.as_ref())?), None),
-                Lookup::Stale(id) => (None, Some(id)),
-                Lookup::Absent => (None, None),
-            };
-            if let Some(id) = &stale {
-                sql::exec(&transaction, "DELETE FROM appendable_objects WHERE blob_id = ?1", [id])?;
-            }
-            let stale = stale.map(|id| unreference(&transaction, backend.kind(), &id)).transpose()?;
-            let current = match current {
-                Some(record) => Some(record),
-                None => lookup(&transaction, ObjectKey::from_parts_unchecked(&bucket, &name))?.map(|stored| stored.record),
-            };
-            check_conditions(current.as_ref(), options.conditions, super::objects::RequestKind::Write)?;
+            let (current, stale) = existing_generation(
+                &transaction,
+                ObjectKey::from_parts_unchecked(&bucket, &name),
+                storage_class,
+                principals.as_ref(),
+                backend.kind(),
+            )?;
+            check_conditions(
+                current.as_ref(),
+                options.conditions,
+                super::objects::RequestKind::Write,
+            )?;
             if current.is_some() {
                 return Err(AppendError::ReplaceUnsupported);
             }
@@ -1017,13 +1054,31 @@ impl Catalog {
             // as a publication would.
             super::objects::BucketPublication::load(&transaction, &bucket)?
                 .check_class(options.metadata.storage_class)?;
-            let incarnation = bucket_incarnation(&transaction, &bucket).optional()?.ok_or(ObjectError::BucketNotFound)?;
+            let incarnation = bucket_incarnation(&transaction, &bucket)
+                .optional()?
+                .ok_or(ObjectError::BucketNotFound)?;
             let micros = unix_micros(clock.now())?;
             let generation = next_generation(last_generation(&transaction)?, micros)?;
-            sql::exec(&transaction, "UPDATE object_generation SET last_generation = ?1 WHERE singleton = 1", [generation])?;
+            sql::exec(
+                &transaction,
+                "UPDATE object_generation SET last_generation = ?1 WHERE singleton = 1",
+                [generation],
+            )?;
             let encoded = encode_new_options(&transaction, &bucket, &options)?;
-            sql::exec(&transaction,
-                    "INSERT INTO appendable_objects VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7, ?7, ?8, 0)", params![bucket, name, generation, incarnation, blob_id, encoded, micros, handle])?;
+            sql::exec(
+                &transaction,
+                INSERT_APPENDABLE,
+                params![
+                    bucket,
+                    name,
+                    generation,
+                    incarnation,
+                    blob_id,
+                    encoded,
+                    micros,
+                    handle
+                ],
+            )?;
             let time = system_time_micros(micros)?;
             let row = Row {
                 generation,
@@ -1035,13 +1090,28 @@ impl Catalog {
                 updated: time,
                 write_handle: handle.clone(),
             };
-            let created = record(&transaction, &bucket, &name, storage_class, &row, principals.as_ref())?;
-            let checkpoint = backend.checkpoint_draft(&blob_id).map_err(ObjectError::from)?;
+            let created = record(
+                &transaction,
+                &bucket,
+                &name,
+                storage_class,
+                &row,
+                principals.as_ref(),
+            )?;
+            let checkpoint = backend
+                .checkpoint_draft(&blob_id)
+                .map_err(ObjectError::from)?;
             let committed = transaction.commit().map_err(object_unavailable);
             if let Some(checkpoint) = checkpoint {
-                let referenced = sql::scalar::<bool>(connection, "SELECT EXISTS(SELECT 1 FROM appendable_objects WHERE blob_id=?1)", [&blob_id]);
+                let referenced = sql::scalar::<bool>(
+                    connection,
+                    "SELECT EXISTS(SELECT 1 FROM appendable_objects WHERE blob_id=?1)",
+                    [&blob_id],
+                );
                 // An ambiguous commit or failed probe must never discard possibly committed bytes.
-                if committed.is_ok() || !matches!(referenced, Ok(false)) { checkpoint.commit(); }
+                if committed.is_ok() || !matches!(referenced, Ok(false)) {
+                    checkpoint.commit();
+                }
             }
             committed?;
             Ok((stale, created))
@@ -1082,7 +1152,12 @@ impl Catalog {
                     Lookup::Live(row) if row.generation.get() == generation => row,
                     Lookup::Live(_) | Lookup::Stale(_) | Lookup::Absent => {
                         return Err(
-                            if published_generation(&transaction, bucket.as_str(), &name, generation)? {
+                            if published_generation(
+                                &transaction,
+                                bucket.as_str(),
+                                &name,
+                                generation,
+                            )? {
                                 AppendError::Finalized
                             } else {
                                 AppendError::Object(ObjectError::ObjectNotFound)
@@ -1090,16 +1165,30 @@ impl Catalog {
                         );
                     }
                 };
-                let record = record(&transaction, bucket.as_str(), &name, storage_class, &row, principals.as_ref())?;
+                let record = record(
+                    &transaction,
+                    bucket.as_str(),
+                    &name,
+                    storage_class,
+                    &row,
+                    principals.as_ref(),
+                )?;
                 match presented {
                     Some(presented) if presented != row.write_handle.as_bytes() => {
                         return Err(AppendError::Superseded);
                     }
                     Some(_) => {}
-                    None => check_conditions(Some(&record), conditions, super::objects::RequestKind::Write)?,
+                    None => check_conditions(
+                        Some(&record),
+                        conditions,
+                        super::objects::RequestKind::Write,
+                    )?,
                 }
-                sql::exec(&transaction,
-                        "UPDATE appendable_objects SET write_handle = ?1 WHERE bucket = ?2 AND name = ?3", params![handle, bucket, name])?;
+                sql::exec(
+                    &transaction,
+                    SET_WRITE_HANDLE,
+                    params![handle, bucket, name],
+                )?;
                 transaction.commit()?;
                 Ok((row.blob_id, record))
             })

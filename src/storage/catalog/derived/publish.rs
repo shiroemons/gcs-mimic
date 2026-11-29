@@ -1,7 +1,9 @@
+use super::super::UploadGuard;
 use super::cleanup::DiscardedTransfer;
 use super::source::PublicationFile;
 use super::*;
 use crate::object::ObjectKey;
+use tokio::sync::OwnedSemaphorePermit;
 
 pub(crate) struct DerivedBody {
     checkpoint: Checkpoint,
@@ -311,15 +313,18 @@ impl Catalog {
     }
 
     /// Validation precedes retirement so same-name sources remain visible in unversioned buckets.
-    pub(crate) async fn publish_derived_with_validation(
+    pub(crate) async fn publish_derived_with_validation<V>(
         &self,
         body: DerivedBody,
         destination: DerivedDestination,
-        validate: impl FnOnce(&Connection, &ObjectRecord) -> Result<(), ObjectError> + Send + 'static,
+        validate: V,
         complete: impl FnOnce(&sql::WriteTx<'_>, &ObjectRecord) -> Result<(), ObjectError>
         + Send
         + 'static,
-    ) -> Result<ObjectRecord, ObjectError> {
+    ) -> Result<ObjectRecord, ObjectError>
+    where
+        V: FnOnce(&Connection, &ObjectRecord) -> Result<(), ObjectError> + Send + 'static,
+    {
         self.publish_derived_prepared(
             body,
             destination,
@@ -380,9 +385,84 @@ impl Catalog {
             mut pin,
         } = body;
         let id = checkpoint.id();
+        let (permit, guard, execution) = self.admit_derived(&id, admission_deadline).await?;
+        let catalog = self.clone();
+        crate::task::spawn_supervised("derived-publication", async move {
+            let (_permit, _guard) = (permit, guard);
+            let backend = catalog.0.storage.backend.clone();
+            let principals = catalog.0.policy.principals.clone();
+            let claim = Claim::new(pin.as_ref());
+            let pinned = pin.as_mut().map(published_blob);
+            let blob = pinned.map_or(id, |(blob, _)| blob);
+            let result = async {
+                let (pins, checkpoint) = catalog.claim_inputs(execution, checkpoint, claim).await?;
+                if !backend.is_memory() {
+                    if pinned.is_none() {
+                        let files = backend.clone();
+                        crate::task::run_blocking("derived-restore", move || {
+                            files.restore_draft(&id)
+                        })
+                        .await??;
+                    }
+                    let data_dir = &catalog.0.storage.data_dir;
+                    catalog
+                        .publish_staged(blob.staging_path(data_dir), blob.blob_path(data_dir))
+                        .await?;
+                }
+                let publication = TransferPublication {
+                    checkpoint,
+                    pinned,
+                    destination,
+                    backend,
+                    clock: catalog.0.policy.clock.clone(),
+                    principals,
+                    replay,
+                    prepare,
+                    complete,
+                };
+                let published = catalog
+                    .run_upload(move |connection| publish_transfer(connection, publication, pins))
+                    .await?;
+                catalog
+                    .release_transfer(DiscardedTransfer {
+                        id,
+                        pins: published.pins,
+                    })
+                    .await;
+                catalog.reclaim_if(published.journaled).await;
+                Ok::<_, ObjectError>(DerivedPublication {
+                    record: published.record,
+                    completion: published.completion,
+                })
+            }
+            .await;
+            if result.is_err() && pinned.is_some() {
+                let storage = &catalog.0.storage;
+                let staged = objects::StagedBlob::pin(&storage.backend, &storage.data_dir, blob);
+                catalog.discard_staged(staged).await;
+            }
+            catalog.0.maintenance.wake.notify_one();
+            // Check SQL references even after an ambiguous commit error before removing bytes.
+            if result.as_ref().is_err_and(discards_transfer)
+                && let Err(error) = catalog.cleanup_derived(&id).await
+            {
+                deferred_cleanup(&error);
+            }
+            result
+        })
+        .await?
+    }
+
+    /// Admits a derived publication behind upload activity, the transfer's writer claim and the
+    /// serialized writer, all within the caller's admission deadline.
+    async fn admit_derived(
+        &self,
+        id: &BlobId,
+        deadline: Option<tokio::time::Instant>,
+    ) -> Result<(UploadGuard, WriterGuard, OwnedSemaphorePermit), ObjectError> {
         let admission = async {
             let permit = self.continue_object_upload().await?;
-            let guard = self.derived_guard(&id)?;
+            let guard = self.derived_guard(id)?;
             let execution = self
                 .0
                 .writer
@@ -393,71 +473,103 @@ impl Catalog {
                 .map_err(object_unavailable)?;
             Ok::<_, ObjectError>((permit, guard, execution))
         };
-        let (permit, guard, execution) = match admission_deadline {
+        match deadline {
             Some(deadline) => tokio::time::timeout_at(deadline, admission)
                 .await
                 .map_err(|_| {
                     object_unavailable("derived publication catalog admission timed out")
-                })??,
-            None => admission.await?,
-        };
-        let catalog = self.clone();
-        crate::task::spawn_supervised("derived-publication", async move {
-            let (_permit, _guard) = (permit, guard);
-            let query = id;
-            let backend = catalog.0.storage.backend.clone();
-            let clock = catalog.0.policy.clock.clone();
-            let principals = catalog.0.policy.principals.clone();
-            let input = pin.as_ref().map(|p| p.input);
-            let snapshot = pin.as_ref().is_some_and(|p| matches!(p.file, PublicationFile::Snapshot));
-            let pinned = pin.as_mut().map(|p| {
-                let blob = match &mut p.file {
-                    PublicationFile::Link(link) => { link.backend = None; link.id }
-                    PublicationFile::Snapshot => p.input,
-                };
-                (blob, p.hashes)
-            });
-            let blob = pinned.map_or(id, |(blob, _)| blob);
-            let result = async {
-            let (pins, checkpoint) = catalog.run_upload_admitted(execution, move |connection| {
-                let (progress, _) = checkpoint.read(connection, UnixMillis::try_from(clock.now())?)?;
-                let sources = inputs(connection, &query)?;
-                let ready = match input {
-                    Some(input) => matches!(sources.as_slice(), [s] if s.id == input && s.start == 0 && s.length == s.size && s.size == progress.total && progress.offset == 0),
-                    None => progress.offset == progress.total,
-                };
-                if !ready { return Err(ObjectError::DerivedTransferIncomplete); }
-                if snapshot {
-                    // This first and only call has issued no token. Once its sole input
-                    // moves to blobs, a crash must abandon the transfer and sweep the orphan.
-                    sql::exec_on_writer(connection, "UPDATE derived_transfers SET ephemeral=1 WHERE id=?1 AND ephemeral=0", [query])?;
-                    return Ok((Vec::new(), checkpoint));
-                }
-                Ok((sources.into_iter().map(|source| source.id).collect(), checkpoint))
-            }).await?;
-            if !backend.is_memory() {
-                if pinned.is_none() {
-                    let files = backend.clone();
-                    crate::task::run_blocking("derived-restore", move || files.restore_draft(&id)).await??;
-                }
-                catalog.publish_staged(blob.staging_path(&catalog.0.storage.data_dir), blob.blob_path(&catalog.0.storage.data_dir)).await?;
-            }
-            let publication = TransferPublication { checkpoint, pinned, destination, backend, clock: catalog.0.policy.clock.clone(), principals, replay, prepare, complete };
-            let published = catalog.run_upload(move |connection| publish_transfer(connection, publication, pins)).await?;
-            catalog.release_transfer(DiscardedTransfer { id, pins: published.pins }).await;
-            catalog.reclaim_if(published.journaled).await;
-            Ok::<_, ObjectError>(DerivedPublication { record: published.record, completion: published.completion })
-            }.await;
-            if result.is_err() && pinned.is_some() {
-                catalog.discard_staged(objects::StagedBlob::pin(&catalog.0.storage.backend, &catalog.0.storage.data_dir, blob)).await;
-            }
-            catalog.0.maintenance.wake.notify_one();
-            // Check SQL references even after an ambiguous commit error before removing bytes.
-            if matches!(&result, Err(error) if !error.is_backend_failure() && !matches!(error, ObjectError::DerivedTransferBusy | ObjectError::DerivedTransferIncomplete | ObjectError::DerivedTransferNotFound))
-                && let Err(error) = catalog.cleanup_derived(&id).await {
-                deferred_cleanup(&error);
-            }
-            result
-        }).await?
+                })?,
+            None => admission.await,
+        }
     }
+
+    /// Confirms on the admitted writer that the transfer holds every byte its publication needs,
+    /// and returns the inputs that stay pinned until it publishes.
+    async fn claim_inputs(
+        &self,
+        execution: OwnedSemaphorePermit,
+        checkpoint: Checkpoint,
+        claim: Claim,
+    ) -> Result<(Vec<BlobId>, Checkpoint), ObjectError> {
+        let query = checkpoint.id();
+        let clock = self.0.policy.clock.clone();
+        self.run_upload_admitted(execution, move |connection| {
+            let now = UnixMillis::try_from(clock.now())?;
+            let (progress, _) = checkpoint.read(connection, now)?;
+            let sources = inputs(connection, &query)?;
+            if !claim.ready(&sources, &progress) {
+                return Err(ObjectError::DerivedTransferIncomplete);
+            }
+            if claim.snapshot {
+                // This first and only call has issued no token. Once its sole input
+                // moves to blobs, a crash must abandon the transfer and sweep the orphan.
+                sql::exec_on_writer(connection, MARK_EPHEMERAL, [query])?;
+                return Ok((Vec::new(), checkpoint));
+            }
+            let pins = sources.into_iter().map(|source| source.id).collect();
+            Ok((pins, checkpoint))
+        })
+        .await
+    }
+}
+
+const MARK_EPHEMERAL: &str = "UPDATE derived_transfers SET ephemeral=1 WHERE id=?1 AND ephemeral=0";
+
+/// What a transfer must hold before its destination publishes, read from its publication pin
+/// before the pin gives up its source link.
+#[derive(Clone, Copy)]
+struct Claim {
+    /// The pinned source, which must be the transfer's only input, whole.
+    input: Option<BlobId>,
+    /// The pinned input is already a private copy, so it moves to blobs instead of staying
+    /// pinned.
+    snapshot: bool,
+}
+
+impl Claim {
+    fn new(pin: Option<&PublicationPin>) -> Self {
+        Self {
+            input: pin.map(|pin| pin.input),
+            snapshot: pin.is_some_and(|pin| matches!(pin.file, PublicationFile::Snapshot)),
+        }
+    }
+
+    fn ready(self, sources: &[Input], progress: &DerivedTransfer) -> bool {
+        let Some(input) = self.input else {
+            return progress.offset == progress.total;
+        };
+        let [source] = sources else {
+            return false;
+        };
+        source.id == input
+            && source.start == 0
+            && source.length == source.size
+            && source.size == progress.total
+            && progress.offset == 0
+    }
+}
+
+/// The blob a pinned publication commits, with its digests. A linked source hands its link to
+/// the publication, so dropping the pin no longer removes it.
+fn published_blob(pin: &mut PublicationPin) -> (BlobId, Hashes) {
+    let blob = match &mut pin.file {
+        PublicationFile::Link(link) => {
+            link.backend = None;
+            link.id
+        }
+        PublicationFile::Snapshot => pin.input,
+    };
+    (blob, pin.hashes)
+}
+
+/// Whether a failed publication discards its transfer. A busy, incomplete or missing transfer
+/// and one behind a backend failure are left as they are.
+fn discards_transfer(error: &ObjectError) -> bool {
+    !error.is_backend_failure()
+        && !matches!(
+            error,
+            ObjectError::DerivedTransferBusy
+                | ObjectError::DerivedTransferIncomplete
+                | ObjectError::DerivedTransferNotFound
+        )
 }

@@ -64,6 +64,7 @@ mod recovery;
 mod source;
 
 pub(crate) use cleanup::DerivedRequestGuard;
+pub(super) use publish::DerivedBody;
 pub(crate) use publish::DerivedDestination;
 pub(super) use recovery::recover;
 pub(super) use source::PublicationPin;
@@ -169,7 +170,19 @@ struct Input {
 }
 
 fn inputs(connection: &Connection, id: &BlobId) -> Result<Vec<Input>, ObjectError> {
-    connection.prepare_cached("SELECT blob_id, start, length, size FROM derived_inputs WHERE transfer_id = ?1 ORDER BY position LIMIT 33")?.query_map([id], |row| Ok(Input { id: row.get(0)?, start: row.get(1)?, length: row.get(2)?, size: row.get(3)? }))?.collect::<rusqlite::Result<_>>().map_err(object_unavailable)
+    const INPUTS: &str = "SELECT blob_id, start, length, size FROM derived_inputs WHERE transfer_id = ?1 ORDER BY position LIMIT 33";
+    connection
+        .prepare_cached(INPUTS)?
+        .query_map([id], |row| {
+            Ok(Input {
+                id: row.get(0)?,
+                start: row.get(1)?,
+                length: row.get(2)?,
+                size: row.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(object_unavailable)
 }
 
 pub(super) fn transfer(

@@ -134,6 +134,19 @@ const SELECT_KEY: &str = concat!(
     hmac_columns!(),
     " FROM hmac_keys WHERE access_id = ?1 AND project = ?2"
 );
+const ACTIVE_KEY: &str =
+    "SELECT service_account_email, secret FROM hmac_keys WHERE access_id = ?1 AND state = 'ACTIVE'";
+const LIVE_KEYS: &str = "SELECT count(*) FROM hmac_keys WHERE project = ?1 AND service_account_email = ?2 AND state != 'DELETED'";
+const ACCESS_ID_TAKEN: &str = "SELECT EXISTS(SELECT 1 FROM hmac_keys WHERE access_id = ?1)";
+const INSERT_KEY: &str = concat!(
+    "INSERT INTO hmac_keys (access_id, project, service_account_email, secret, state, time_created, updated, revision)
+                     VALUES (?1, ?2, ?3, ?4, 'ACTIVE', ?5, ?5, 1) RETURNING ",
+    hmac_columns!()
+);
+const SET_STATE: &str = concat!(
+    "UPDATE hmac_keys SET state = ?1, updated = max(?2, time_created), revision = revision + 1 WHERE access_id = ?3 RETURNING ",
+    hmac_columns!()
+);
 const LIST_KEYS: &str = concat!(
     "SELECT ",
     hmac_columns!(),
@@ -203,9 +216,13 @@ impl HmacKeys for Catalog {
     ) -> Result<Option<(String, String)>, CatalogError> {
         let access_id = access_id.to_owned();
         self.run_read::<_, CatalogError>(move |connection| {
-            sql::row(connection, "SELECT service_account_email, secret FROM hmac_keys WHERE access_id = ?1 AND state = 'ACTIVE'", [&access_id], |row| Ok((row.get(0)?, row.get(1)?))).optional()
-                .map_err(unavailable)
-        }).await
+            sql::row(connection, ACTIVE_KEY, [&access_id], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .optional()
+            .map_err(unavailable)
+        })
+        .await
     }
 }
 
@@ -220,25 +237,22 @@ impl Catalog {
         let now = UnixMillis::try_from(self.0.policy.clock.now())?;
         self.run::<_, HmacKeyError>(move |connection| {
             let transaction = sql::immediate(connection)?;
-            let live: i64 = sql::scalar(
-                &transaction,
-                "SELECT count(*) FROM hmac_keys WHERE project = ?1 AND service_account_email = ?2 AND state != 'DELETED'",
-                params![project, email],
-            )?;
+            let live: i64 = sql::scalar(&transaction, LIVE_KEYS, params![project, email])?;
             if live >= MAX_KEYS_PER_SERVICE_ACCOUNT {
                 return Err(HmacKeyError::LimitReached);
             }
             // A collision among 275 random bits is not expected; retrying keeps IDs unique anyway.
             let mut access_id = generate_access_id()?;
-            const EXISTS: &str = "SELECT EXISTS(SELECT 1 FROM hmac_keys WHERE access_id = ?1)";
-            while sql::scalar::<bool>(&transaction, EXISTS, [&access_id])?
-            {
+            while sql::scalar::<bool>(&transaction, ACCESS_ID_TAKEN, [&access_id])? {
                 access_id = generate_access_id()?;
             }
             let secret = generate_secret()?;
-            const INSERT: &str = concat!("INSERT INTO hmac_keys (access_id, project, service_account_email, secret, state, time_created, updated, revision)
-                     VALUES (?1, ?2, ?3, ?4, 'ACTIVE', ?5, ?5, 1) RETURNING ", hmac_columns!());
-            let record = sql::row(&transaction, INSERT, params![access_id, project, email, secret, now], record)?;
+            let record = sql::row(
+                &transaction,
+                INSERT_KEY,
+                params![access_id, project, email, secret, now],
+                record,
+            )?;
             transaction.commit()?;
             Ok(CreatedHmacKey { record, secret })
         })
@@ -316,8 +330,12 @@ impl Catalog {
             if current.state == HmacKeyState::Deleted {
                 return Err(HmacKeyError::Deleted);
             }
-            let record = sql::row(&transaction,
-                    concat!("UPDATE hmac_keys SET state = ?1, updated = max(?2, time_created), revision = revision + 1 WHERE access_id = ?3 RETURNING ", hmac_columns!()), params![state, now, access_id], record)?;
+            let record = sql::row(
+                &transaction,
+                SET_STATE,
+                params![state, now, access_id],
+                record,
+            )?;
             transaction.commit()?;
             Ok(record)
         })
