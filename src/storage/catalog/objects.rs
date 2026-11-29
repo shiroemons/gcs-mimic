@@ -193,6 +193,8 @@ pub(super) struct StoredObject {
 }
 
 impl Catalog {
+    /// [`Self::shared_object`] as an owned record, for tests that compare or change it.
+    #[cfg(test)]
     pub(crate) async fn get_object(
         &self,
         target: ObjectTarget,
@@ -204,8 +206,8 @@ impl Catalog {
             .map(Arc::unwrap_or_clone)
     }
 
-    /// [`Self::get_object`] for a caller that only reads the record: a read-cache hit hands out
-    /// the cached record itself instead of a copy.
+    /// The selected object's record. A read-cache hit hands out the cached record itself instead
+    /// of a copy.
     pub(crate) async fn shared_object(
         &self,
         target: ObjectTarget,
