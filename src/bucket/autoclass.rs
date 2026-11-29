@@ -27,7 +27,8 @@ crate::choice::string_enum! {
         Nearline => "NEARLINE",
         Archive => "ARCHIVE",
     };
-    from_str(InvalidMetadata, _ => Err(InvalidMetadata::Metadata(MetadataError::AutoclassTerminal)));
+    from_str(InvalidMetadata,
+        _ => Err(InvalidMetadata::Metadata(MetadataError::AutoclassTerminal)));
     serde(try_from_string)
 }
 
