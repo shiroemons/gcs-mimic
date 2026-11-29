@@ -4,8 +4,9 @@
 //! its own initiation and session URI.
 //!
 //! A session stores the JSON API object resource when it completes, whichever API's session URI
-//! completes it, and every answer is made from that resource through the response options its
-//! initiation set. The JSON API owns both, so the engine reaches them only through
+//! completes it, and every answer is made from that resource. An answer on the JSON session URI
+//! applies the response options its initiation set; one on the XML session URI does not. The
+//! JSON API owns the resource and the options, so the engine reaches them only through
 //! [`StoredCompletion`], [`CompletionAnswer`] and [`AnswerView`], as the notification payload
 //! reaches its resource through `notification::JsonApiObject`.
 
@@ -50,10 +51,10 @@ pub(crate) trait StoredCompletion {
     ) -> Result<Value, TimeOutOfRange>;
 }
 
-/// How each request on a completed session's URI answers with the resource the session stores:
-/// through the response options a JSON initiation sets (`projection` and `fields`), whichever
-/// API's session URI the request uses. The JSON session handler owns those options and
-/// implements this for `ResumableOptions`.
+/// How each request on a completed session's JSON session URI answers with the resource the
+/// session stores: through the response options a JSON initiation sets (`projection` and
+/// `fields`). The XML session URI answers with the stored resource itself. The JSON session
+/// handler owns those options and implements this for `ResumableOptions`.
 pub(crate) trait CompletionAnswer {
     /// What the answers take from the options; the engine holds it while a chunk is written.
     type View: AnswerView;
@@ -472,6 +473,44 @@ impl SessionUri<'_> {
             Self::Xml { .. } => false,
         }
     }
+
+    /// Whether a completed session's answers on this URI apply the response options of its JSON
+    /// initiation (`projection` and `fields`). The XML session URI answers from the stored
+    /// resource, as the owner decided on 2026-11-29: XML reports the object through headers no
+    /// JSON response option shapes, and a `fields` selection drops the fields those headers need.
+    fn applies_json_options(self) -> bool {
+        match self {
+            Self::Json => true,
+            Self::Xml { .. } => false,
+        }
+    }
+}
+
+/// The response options that a completed session's answers on `uri` apply, if any. They are
+/// prepared before a chunk stores any byte, so options the adapter cannot apply fail the request
+/// without creating the object.
+fn answer_view(
+    uri: SessionUri<'_>,
+    options: &ResumableOptions,
+) -> Result<Option<<ResumableOptions as CompletionAnswer>::View>, ServiceError> {
+    uri.applies_json_options()
+        .then(|| options.view())
+        .transpose()
+}
+
+/// The answer a completed session gives: the stored or just-rendered `resource` through `view`,
+/// the response options of a JSON initiation, or the resource itself where no options apply.
+async fn answer(
+    view: Option<&impl AnswerView>,
+    ctx: ObjectCtx<'_>,
+    resource: Value,
+    links: Links,
+) -> Result<Transfer, ServiceError> {
+    let answer = match view {
+        Some(view) => view.respond(ctx, resource, links).await?,
+        None => resource,
+    };
+    Ok(Transfer::Complete(answer))
 }
 
 /// The result of one chunk or status request against a session.
@@ -479,7 +518,8 @@ pub(crate) enum Transfer {
     /// The protocol-neutral 308 response with the persisted range.
     Incomplete(Response<ResponseBody>),
     /// The answer made from the JSON object resource the completed upload stores, which
-    /// retries replay.
+    /// retries replay: through the initiation's response options on the JSON session URI, and
+    /// the resource itself on the XML one.
     Complete(Value),
 }
 
@@ -574,14 +614,11 @@ pub(crate) async fn transfer(
         .into());
     }
     if let SessionState::Complete(completion) = &session.state {
-        let view = session.options.view()?;
+        let view = answer_view(uri, &session.options)?;
         // Completing a session stores its resource in the same transaction.
         let completion = completion.clone().into_json_resource()?;
         drop(lease);
-        return view
-            .respond(ctx, completion, Links::Stored)
-            .await
-            .map(Transfer::Complete);
+        return answer(view.as_ref(), ctx, completion, Links::Stored).await;
     }
     if status_only {
         crate::bounded_body::read_body(request.into_body(), 0).await?;
@@ -599,7 +636,7 @@ pub(crate) async fn transfer(
     }
     // The session lease holds an activity lease, so no exclusive job can run here.
     let permit = state.catalog.admit_object_upload()?;
-    let view = session.options.view()?;
+    let view = answer_view(uri, &session.options)?;
     let render = completion_renderer(&session.options, ctx.endpoints.api_base_url().to_owned());
     let (catalog_wait, progress) = watch::channel(ChunkWait::Transfer);
     let chunk = ResumableChunk {
@@ -614,10 +651,9 @@ pub(crate) async fn transfer(
         .catalog
         .write_resumable_session(lease, chunk, body, permit, render);
     match stream_chunk(request.into_body(), ctx, upload, sender, progress).await? {
-        Written::Complete(resource) => view
-            .respond(ctx, resource, Links::ThisRequest)
-            .await
-            .map(Transfer::Complete),
+        Written::Complete(resource) => {
+            answer(view.as_ref(), ctx, resource, Links::ThisRequest).await
+        }
         Written::Open(progress) => incomplete(progress, &headers).map(Transfer::Incomplete),
     }
 }

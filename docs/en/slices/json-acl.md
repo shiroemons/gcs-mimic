@@ -56,8 +56,11 @@ and remaining permission work are recorded in [ACL permission effects](acl-permi
   resumable session stores its completed resource without ACL fields or field
   selection: the completing request, a later status or retry request and a
   refused cancellation each add the object's `acl` and `owner` as they are then,
-  and apply the initiation's `fields` afterwards. Requests on the session URI
-  carry no credentials of their own, so the initiator's stored access decides
+  and apply the initiation's `fields` afterwards. These are the answers of the
+  JSON session URI: the XML session URI answers from the stored resource without
+  the initiation's `projection` and `fields`, because XML reports the object
+  through headers that no JSON response option shapes (owner decision of
+  2026-11-29). Requests on the session URI carry no credentials of their own, so the initiator's stored access decides
   whether those answers may carry the ACL fields, as a strict caller's own
   permission does elsewhere: an anonymous initiator gets none. Cloud Storage answered the
   completing and the status request, and a full-projection rewrite, with those
