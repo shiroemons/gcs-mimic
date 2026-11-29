@@ -39,6 +39,63 @@ fn publication_failure() -> Result<Value, ResumableError> {
     Err(object_unavailable(io::Error::other("publication failed")).into())
 }
 
+/// A refusal that would make the options document overflow its column ends the session as
+/// aborted rather than failing the request as unavailable: later requests learn that the
+/// session is no longer active. A shorter refusal next to the same options is kept.
+#[tokio::test]
+async fn a_refusal_too_long_for_the_options_column_ends_the_session_as_aborted() {
+    let dir = crate::test_support::TestDir::new();
+    let catalog = Catalog::open(&dir.0).await.unwrap();
+    crate::storage::test_fixtures::seed_bucket(&catalog).await;
+    let refusal = |message: &str| {
+        let answer =
+            serde_json::json!({"status": 400, "code": "InvalidArgument", "message": message});
+        SessionRefusal::from(answer.as_object().unwrap().clone())
+    };
+    let options = |origin: String| ResumableOptions {
+        origin: Some(origin),
+        ..ResumableOptions::new(BucketAccess::Permissive)
+    };
+    let empty = super::super::resumable::encode_options(&options(String::new()))
+        .unwrap()
+        .to_string()
+        .len();
+    // Room for `,"terminal_error":"aborted"` with 100 bytes to spare.
+    let filler = super::super::MAX_STORED_DOCUMENT_BYTES
+        - empty
+        - r#","terminal_error":"aborted""#.len()
+        - 100;
+    let long = "x".repeat(1000);
+    for (message, kept) in [("short", true), (long.as_str(), false)] {
+        let session = catalog
+            .create_resumable_session(
+                ObjectKey::from_parts_unchecked("bucket", "object"),
+                options("a".repeat(filler)),
+                None,
+            )
+            .await
+            .unwrap();
+        let id = session.id.to_string();
+        let lease = catalog.lock_resumable_session(&id, "bucket").await.unwrap();
+        catalog
+            .refuse_resumable_session(&lease, refusal(message))
+            .await
+            .unwrap();
+        drop(lease);
+        let expected = if kept {
+            ResumableError::Refused(refusal(message))
+        } else {
+            ResumableError::Gone
+        };
+        assert_eq!(
+            catalog.resumable_session(&id, "bucket").await.unwrap_err(),
+            expected,
+            "{kept}"
+        );
+    }
+    catalog.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn a_panicking_chunk_writer_keeps_its_cause_and_reopens_at_the_checkpoint() {
     let dir = crate::test_support::TestDir::new();
@@ -67,6 +124,7 @@ async fn a_panicking_chunk_writer_keeps_its_cause_and_reopens_at_the_checkpoint(
         },
         options: session.options.clone(),
         catalog_wait: watch::channel(ChunkWait::Transfer).0,
+        refusal: crate::storage::FinalRefusal::Abort,
     };
     let mut body = crate::storage::test_fixtures::body(vec![bytes]);
     let (_client, mut cancellation) = oneshot::channel();
@@ -129,7 +187,11 @@ async fn resumable_recovery_failures_preserve_the_checkpoint_for_restart() {
         catalog.inject(step, 0, fault::Fault::Io(io::ErrorKind::PermissionDenied));
         assert!(
             catalog
-                .resolve_resumable_finalization(&lease, publication_failure())
+                .resolve_resumable_finalization(
+                    &lease,
+                    publication_failure(),
+                    crate::storage::FinalRefusal::Abort
+                )
                 .await
                 .is_err()
         );
@@ -168,7 +230,11 @@ async fn resumable_recovery_crash_and_power_loss_restore_the_acknowledged_prefix
             catalog.inject(step, 0, crash.fault(path.clone()));
             assert!(
                 catalog
-                    .resolve_resumable_finalization(&lease, publication_failure())
+                    .resolve_resumable_finalization(
+                        &lease,
+                        publication_failure(),
+                        crate::storage::FinalRefusal::Abort
+                    )
                     .await
                     .is_err()
             );
@@ -260,6 +326,7 @@ async fn append(catalog: &Catalog, id: &str, start: u64, bytes: &'static [u8]) -
         },
         options: lease.session.options.clone(),
         catalog_wait: watch::channel(ChunkWait::Transfer).0,
+        refusal: crate::storage::FinalRefusal::Abort,
     };
     let body = crate::storage::test_fixtures::body(vec![bytes::Bytes::from_static(bytes)]);
     catalog
@@ -389,6 +456,7 @@ async fn a_finishing_chunk_cut_short_of_its_end_marker_publishes_nothing() {
         },
         options: lease.session.options.clone(),
         catalog_wait: watch::channel(ChunkWait::Transfer).0,
+        refusal: crate::storage::FinalRefusal::Abort,
     };
     let (sender, body) = mpsc::channel(2);
     sender

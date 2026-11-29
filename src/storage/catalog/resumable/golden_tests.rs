@@ -192,6 +192,12 @@ fn terminal_reasons_keep_the_strings_earlier_releases_stored() {
             json!({"overrun": {"received": 262_144, "room": 5}}),
             SessionState::Overrun(overrun),
         ),
+        // The answer an XML session URI keeps, in the form that adapter writes.
+        (
+            TerminalReason::Refused(refusal()),
+            json!({"refused": {"status": 400, "code": "InvalidArgument", "message": "Invalid base64 checksum"}}),
+            SessionState::Refused(refusal()),
+        ),
     ] {
         assert_eq!(serde_json::to_value(reason).unwrap(), stored);
         let mut options = encode_options(&populated_options()).unwrap();
@@ -208,9 +214,38 @@ fn terminal_reasons_keep_the_strings_earlier_releases_stored() {
         json!("expired"),
         json!({"overrun": {"received": 1}}),
         json!(5),
+        json!("refused"),
+        json!({"refused": "Invalid base64 checksum"}),
     ] {
         options["terminal_error"] = unknown;
         assert!(session_row(&options, "CANCELLED", 0, None).is_err());
+    }
+}
+
+fn refusal() -> SessionRefusal {
+    let answer =
+        json!({"status": 400, "code": "InvalidArgument", "message": "Invalid base64 checksum"});
+    SessionRefusal::from(answer.as_object().unwrap().clone())
+}
+
+/// A refusal that would make the options document overflow its column ends the session as
+/// aborted instead of failing the request, and the shorter reasons are kept as they are.
+#[test]
+fn only_a_refusal_is_shortened_to_fit_the_options_column() {
+    let overrun = Overrun {
+        received: 2,
+        room: 1,
+    };
+    for (reason, shortened) in [
+        (TerminalReason::Refused(refusal()), TerminalReason::Aborted),
+        (TerminalReason::Aborted, TerminalReason::Aborted),
+        (TerminalReason::ContentRange, TerminalReason::ContentRange),
+        (
+            TerminalReason::Overrun(overrun),
+            TerminalReason::Overrun(overrun),
+        ),
+    ] {
+        assert_eq!(reason.shortened(), shortened);
     }
 }
 

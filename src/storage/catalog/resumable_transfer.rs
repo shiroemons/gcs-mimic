@@ -1,8 +1,8 @@
 use super::{
     Catalog, UploadGuard,
     resumable::{
-        Appended, Overrun, Progress, ResumableError, ResumableOptions, SessionLease, SessionState,
-        TerminalReason, read_session,
+        Appended, Overrun, Progress, ResumableError, ResumableOptions, SessionLease,
+        SessionRefusal, SessionState, TerminalReason, read_session,
     },
     transfer_io::Output,
 };
@@ -80,6 +80,18 @@ pub(crate) struct ResumableChunk {
     pub(crate) end: ChunkEnd,
     pub(crate) options: ResumableOptions,
     pub(crate) catalog_wait: watch::Sender<ChunkWait>,
+    pub(crate) refusal: FinalRefusal,
+}
+
+/// How a final chunk whose object cannot be published ends its session. A failure of the
+/// storage itself leaves the session open instead, so that a retry can complete it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FinalRefusal {
+    /// The session ends as aborted; later requests learn only that it is no longer active.
+    Abort,
+    /// The session keeps the answer that the function makes from the refusal, and the request
+    /// answers with it, so that later requests on the same session URI repeat that answer.
+    Record(fn(ResumableError) -> SessionRefusal),
 }
 
 use crate::storage::failure::object_unavailable;
@@ -285,7 +297,7 @@ impl Catalog {
                 .finalize_resumable(&lease, chunk.options, file, chunk.catalog_wait, render)
                 .await;
             catalog
-                .resolve_resumable_finalization(&lease, result)
+                .resolve_resumable_finalization(&lease, result, chunk.refusal)
                 .await
                 .map(Written::Complete)
         })
@@ -297,6 +309,7 @@ impl Catalog {
         &self,
         lease: &SessionLease,
         result: Result<Value, ResumableError>,
+        refusal: FinalRefusal,
     ) -> Result<Value, ResumableError> {
         let error = match result {
             Ok(value) => return Ok(value),
@@ -350,7 +363,18 @@ impl Catalog {
             .map_err(object_unavailable)?
             .map_err(object_unavailable)?;
         } else {
-            self.invalidate_resumable_session(lease).await?;
+            return Err(match refusal {
+                FinalRefusal::Abort => {
+                    self.invalidate_resumable_session(lease).await?;
+                    error
+                }
+                FinalRefusal::Record(record) => {
+                    let refusal = record(error);
+                    self.refuse_resumable_session(lease, refusal.clone())
+                        .await?;
+                    ResumableError::Refused(refusal)
+                }
+            });
         }
         Err(error)
     }
@@ -360,6 +384,17 @@ impl Catalog {
         lease: &SessionLease,
     ) -> Result<(), ResumableError> {
         self.fail_resumable_session(lease, TerminalReason::Aborted)
+            .await
+    }
+
+    /// Ends the session with the answer that refused its request; later requests on the session
+    /// URI that recorded the answer repeat it.
+    pub(crate) async fn refuse_resumable_session(
+        &self,
+        lease: &SessionLease,
+        refusal: SessionRefusal,
+    ) -> Result<(), ResumableError> {
+        self.fail_resumable_session(lease, TerminalReason::Refused(refusal))
             .await
     }
 
@@ -391,9 +426,15 @@ impl Catalog {
         let blob_id = lease.session.blob_id;
         #[cfg(test)]
         let data_dir = self.0.storage.data_dir.clone();
+        let shortened = reason.shortened();
         let changed = self.run_upload::<_, ObjectError>(move |connection| {
             let transaction = sql::immediate(connection)?;
-            let changed = sql::exec(&transaction, "UPDATE resumable_sessions SET state = 'CANCELLED', options = json_set(options, '$.terminal_error', json(?2)) WHERE id = ?1 AND state = 'ACTIVE'", params![id, sql::Json(reason)])?;
+            // A reason that would overflow the options column's CHECK is kept shortened, so a
+            // long refusal still ends the session. Options that a checkpoint filled to the
+            // column's limit leave no room even for the shortened reason, so the CHECK fails
+            // the request as unavailable and the session stays active, as before refusals were
+            // kept.
+            let changed = sql::exec(&transaction, "UPDATE resumable_sessions SET state = 'CANCELLED', options = iif(length(CAST(json_set(options, '$.terminal_error', json(?2)) AS BLOB)) <= ?4, json_set(options, '$.terminal_error', json(?2)), json_set(options, '$.terminal_error', json(?3))) WHERE id = ?1 AND state = 'ACTIVE'", params![id, sql::Json(reason), sql::Json(shortened), super::MAX_STORED_DOCUMENT_BYTES])?;
             if changed == 1 {
                 objects::journal_deletion(&transaction, &blob_id)?;
             }

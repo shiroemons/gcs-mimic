@@ -195,7 +195,13 @@ overrun errors and their cleanup journal commit together and survive restart;
 the session options document stores the reason in `terminal_error`, where an
 overrun is `{"overrun":{"received":N,"room":M}}` beside the strings `"aborted"`
 and `"content-range"` that earlier releases stored and still read, so no
-catalog migration was needed. An undersized
+catalog migration was needed. The refusal that ends a session on the XML
+session URI is kept the same way, as
+`{"refused":{"status":400,"code":"InvalidArgument","message":"..."}}` with an
+optional `details`, in the transaction that cancels the session; a refusal that
+would make the options document exceed its 64 KiB column ends the session as
+`"aborted"` instead. As with an overrun, a release that predates the form
+cannot open a catalog that holds one. An undersized
 nonfinal chunk alone leaves the session retryable. Other exact error choices
 remain local. Serializing writers per session gives
 one ordered append; a competing request waits up to `catalog_wait_timeout_ms` for
@@ -267,7 +273,16 @@ returns JSON-upload **499** with a `clientClosedRequest` JSON error envelope.
 Further status/write/cancel requests for that cancelled session repeat 499.
 Unrecorded terminal validation failures retain local **410** before seven days
 from initiation; terminal sessions return **404** at or after that deadline;
-an unknown token returns 404. Cancellation changes no live object. Serialize
+an unknown token returns 404. The XML session URI answers a cancelled session
+with **204**. A final request it refuses (final metadata or checksum headers,
+or a completion that cannot be published) ends the session with that refusal,
+and every later PUT, status requests included, repeats the same status, code and
+message, also after a restart; a DELETE of that session answers 204 and keeps
+the refusal. These PUTs answered 204 before, which a client can take for a
+completed upload (owner decision of 2026-11-29). A session that ended without a
+kept refusal, through the JSON session URI or an earlier release, answers a PUT
+on the XML session URI with 410 `InvalidArgument` "Upload session is no longer
+active". Cancellation changes no live object. Serialize
 cancel/finalize races: exactly one terminal transition wins, and cancel cannot
 delete a completed object. A DELETE of a completed JSON session returns
 **200** with the stored completion resource, as a status request does, and

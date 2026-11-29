@@ -88,6 +88,7 @@ pub(crate) enum SessionState {
     Aborted,
     InvalidContentRange,
     Overrun(Overrun),
+    Refused(SessionRefusal),
 }
 
 impl SessionState {
@@ -190,6 +191,27 @@ impl fmt::Display for Overrun {
     }
 }
 
+/// The answer that refused the request which ended a session, kept so that later requests on
+/// the session URI that recorded it repeat it. The XML session URI records one when a refused
+/// final request ends its session, as the owner decided on 2026-11-29: answering the retries
+/// with a success would tell a client that the upload completed. The adapter that records the
+/// answer owns its form, as the JSON adapter owns the resource a completed session stores.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct SessionRefusal(Map<String, Value>);
+
+impl From<Map<String, Value>> for SessionRefusal {
+    fn from(answer: Map<String, Value>) -> Self {
+        Self(answer)
+    }
+}
+
+impl SessionRefusal {
+    pub(crate) fn into_value(self) -> Value {
+        Value::Object(self.0)
+    }
+}
+
 crate::choice::string_enum! {
     table
     /// The stored `state` column.
@@ -204,13 +226,28 @@ crate::choice::string_enum! {
 
 /// Why the emulator cancelled a session. Kept in the options document's `terminal_error`, so
 /// catalogs written before these reasons need no migration: the reasons without data are the
-/// strings earlier releases wrote there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// strings earlier releases wrote there. A release before `Refused` cannot read a catalog that
+/// holds one, as it cannot read one that holds `Overrun`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum TerminalReason {
     Aborted,
     ContentRange,
     Overrun(Overrun),
+    Refused(SessionRefusal),
+}
+
+impl TerminalReason {
+    /// The reason kept when this one would make the options document larger than its column
+    /// allows. Only a refusal carries text whose length the request decides; a session whose
+    /// refusal does not fit ends as aborted.
+    pub(super) fn shortened(&self) -> Self {
+        match self {
+            Self::Aborted | Self::Refused(_) => Self::Aborted,
+            Self::ContentRange => Self::ContentRange,
+            Self::Overrun(overrun) => Self::Overrun(*overrun),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -304,6 +341,10 @@ pub(crate) enum ResumableError {
     NotFound,
     #[error("upload session is no longer active")]
     Gone,
+    /// A session that a refused request ended, with the answer that refused it. The session URI
+    /// that recorded the answer repeats it; the other APIs answer as for [`Self::Gone`].
+    #[error("upload session is no longer active")]
+    Refused(SessionRefusal),
     #[error("clientClosedRequest")]
     Cancelled,
     #[error("Failed to parse Content-Range header.")]
@@ -643,14 +684,28 @@ impl Catalog {
         id: &str,
         bucket: &str,
     ) -> Result<ResumableSession, ResumableError> {
-        let id = id.parse().map_err(|_| ResumableError::NotFound)?;
-        self.session_by_id(id, bucket).await
+        self.resumable_session_at(id, bucket, None).await
     }
 
+    /// [`Catalog::resumable_session`] at a session URI that names `object` as well, when it
+    /// names one.
+    pub(crate) async fn resumable_session_at(
+        &self,
+        id: &str,
+        bucket: &str,
+        object: Option<&str>,
+    ) -> Result<ResumableSession, ResumableError> {
+        let id = id.parse().map_err(|_| ResumableError::NotFound)?;
+        self.session_by_id(id, bucket, object).await
+    }
+
+    /// A URI that names another object than the session's does not know the session, whatever
+    /// state it is in, so it learns neither an ended session's refusal nor that it ended.
     async fn session_by_id(
         &self,
         id: SessionId,
         bucket: &str,
+        object: Option<&str>,
     ) -> Result<ResumableSession, ResumableError> {
         let bucket = bucket.to_owned();
         let session = self
@@ -670,17 +725,19 @@ impl Catalog {
             })
             .await?
             .ok_or(ResumableError::NotFound)?;
-        if self.0.policy.clock.now() >= session.deadline {
+        if self.0.policy.clock.now() >= session.deadline
+            || object.is_some_and(|object| object != session.name)
+        {
             return Err(ResumableError::NotFound);
         }
         match session.state {
-            SessionState::Cancelled => return Err(ResumableError::Cancelled),
-            SessionState::Aborted => return Err(ResumableError::Gone),
-            SessionState::InvalidContentRange => return Err(ResumableError::InvalidContentRange),
-            SessionState::Overrun(overrun) => return Err(ResumableError::Overrun(overrun)),
-            SessionState::Active | SessionState::Complete(_) => {}
+            SessionState::Cancelled => Err(ResumableError::Cancelled),
+            SessionState::Aborted => Err(ResumableError::Gone),
+            SessionState::InvalidContentRange => Err(ResumableError::InvalidContentRange),
+            SessionState::Overrun(overrun) => Err(ResumableError::Overrun(overrun)),
+            SessionState::Refused(refusal) => Err(ResumableError::Refused(refusal)),
+            SessionState::Active | SessionState::Complete(_) => Ok(session),
         }
-        Ok(session)
     }
 
     pub(crate) async fn lock_resumable_session(
@@ -688,12 +745,23 @@ impl Catalog {
         id: &str,
         bucket: &str,
     ) -> Result<SessionLease, ResumableError> {
+        self.lock_resumable_session_at(id, bucket, None).await
+    }
+
+    /// [`Catalog::lock_resumable_session`] at a session URI that names `object` as well, when
+    /// it names one.
+    pub(crate) async fn lock_resumable_session_at(
+        &self,
+        id: &str,
+        bucket: &str,
+        object: Option<&str>,
+    ) -> Result<SessionLease, ResumableError> {
         let id: SessionId = id.parse().map_err(|_| ResumableError::NotFound)?;
         let guard = self
             .wait_for_writer(WriterKey::Resumable(id), KeyOrigin::Holder)
             .await
             .map_err(CatalogError::from)?;
-        let session = self.session_by_id(id, bucket).await?;
+        let session = self.session_by_id(id, bucket, object).await?;
         Ok(SessionLease {
             session,
             guard: std::sync::Arc::new(guard),
@@ -914,6 +982,9 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<ResumableSession> 
         }
         (StoredState::Cancelled, Some(TerminalReason::Overrun(overrun))) => {
             Some(SessionState::Overrun(overrun))
+        }
+        (StoredState::Cancelled, Some(TerminalReason::Refused(refusal))) => {
+            Some(SessionState::Refused(refusal))
         }
         (StoredState::Active | StoredState::Complete, Some(_)) => return Err(invalid_state()),
     };
@@ -1256,6 +1327,10 @@ fn error_text_and_sources() {
     for (error, expected) in [
         (ResumableError::NotFound, "upload session not found"),
         (ResumableError::Gone, "upload session is no longer active"),
+        (
+            ResumableError::Refused(SessionRefusal::from(Map::new())),
+            "upload session is no longer active",
+        ),
         (ResumableError::Cancelled, "clientClosedRequest"),
         (
             ResumableError::InvalidContentRange,

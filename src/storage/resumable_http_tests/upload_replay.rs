@@ -633,6 +633,7 @@ async fn php_chunk_hashes_persist_and_validate_the_whole_object() {
             },
             options,
             catalog_wait,
+            refusal: crate::storage::FinalRefusal::Abort,
         };
         let body = crate::storage::test_fixtures::body(vec![bytes::Bytes::from_static(&[0])]);
         let permit = catalog.admit_object_upload().unwrap();

@@ -1532,6 +1532,7 @@ async fn finalize_session(
         },
         options: lease.session.options.clone(),
         catalog_wait,
+        refusal: crate::storage::FinalRefusal::Abort,
     };
     catalog
         .write_resumable_session(

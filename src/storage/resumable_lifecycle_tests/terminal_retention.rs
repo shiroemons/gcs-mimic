@@ -35,6 +35,7 @@ async fn complete(catalog: &Catalog, id: &str) -> serde_json::Value {
                 },
                 options,
                 catalog_wait: tokio::sync::watch::channel(crate::storage::ChunkWait::Transfer).0,
+                refusal: crate::storage::FinalRefusal::Abort,
             },
             body,
             catalog.admit_object_upload().unwrap(),

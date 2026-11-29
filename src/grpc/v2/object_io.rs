@@ -102,7 +102,8 @@ fn unknown_upload() -> Status {
 /// size-mismatched finishing message ended with FAILED_PRECONDITION "Upload has already been
 /// terminated." and the reason GRPC_UPLOAD_ALREADY_TERMINATED. Not recorded; inferred from those
 /// answers: a session the emulator ended for another reason ([`ResumableError::Gone`]) answers
-/// the same.
+/// the same, and so does one that an XML session URI ended with a refusal it repeats
+/// ([`ResumableError::Refused`]): only that URI repeats the refusal.
 ///
 /// An ID that names no session the catalog knows ([`ResumableError::NotFound`]) answers
 /// [`unknown_upload`]. That includes a session that expired: the catalog answers an expired
@@ -119,7 +120,7 @@ pub(super) fn session_status(error: ResumableError) -> Status {
     match error {
         ResumableError::NotFound => unknown_upload(),
         ResumableError::Cancelled => Status::invalid_argument(UPLOAD_CANCELLED),
-        ResumableError::Gone => with_reason(
+        ResumableError::Gone | ResumableError::Refused(_) => with_reason(
             Code::FailedPrecondition,
             "Upload has already been terminated.",
             "GRPC_UPLOAD_ALREADY_TERMINATED",
@@ -147,6 +148,7 @@ fn ended_session_status(error: ResumableError) -> Status {
         ),
         error @ (ResumableError::NotFound
         | ResumableError::Gone
+        | ResumableError::Refused(_)
         | ResumableError::CompletedElsewhere(_)
         | ResumableError::Invalid(_)
         | ResumableError::InvalidContentRange

@@ -52,6 +52,7 @@ async fn resumable_replace(catalog: &Catalog, name: &str) {
         },
         options: lease.session.options.clone(),
         catalog_wait: tokio::sync::watch::channel(ChunkWait::Transfer).0,
+        refusal: crate::storage::FinalRefusal::Abort,
     };
     catalog
         .write_resumable_session(

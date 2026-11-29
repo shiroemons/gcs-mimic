@@ -47,7 +47,8 @@ async fn completion(catalog: &Catalog, id: &str, bucket: &str) -> Result<Cancell
         | SessionState::Cancelled
         | SessionState::Aborted
         | SessionState::InvalidContentRange
-        | SessionState::Overrun(_) => Err(ResumableError::Gone.into()),
+        | SessionState::Overrun(_)
+        | SessionState::Refused(_) => Err(ResumableError::Gone.into()),
     }
 }
 

@@ -616,6 +616,19 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
         vec![
             case("NotFound", ResumableError::NotFound),
             case("Gone", ResumableError::Gone),
+            case(
+                "Refused",
+                ResumableError::Refused(crate::storage::SessionRefusal::from(
+                    serde_json::json!({
+                        "status": 400,
+                        "code": "InvalidArgument",
+                        "message": "Invalid base64 checksum",
+                    })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                )),
+            ),
             case("Cancelled", ResumableError::Cancelled),
             case("InvalidContentRange", ResumableError::InvalidContentRange),
             case(
@@ -645,6 +658,7 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
         |error| match error {
             ResumableError::NotFound => "NotFound",
             ResumableError::Gone => "Gone",
+            ResumableError::Refused(_) => "Refused",
             ResumableError::Cancelled => "Cancelled",
             ResumableError::InvalidContentRange => "InvalidContentRange",
             ResumableError::Overrun(_) => "Overrun",
@@ -655,6 +669,7 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
         &[
             "NotFound",
             "Gone",
+            "Refused",
             "Cancelled",
             "InvalidContentRange",
             "Overrun",

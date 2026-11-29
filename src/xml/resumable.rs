@@ -2,25 +2,30 @@
 //! signed URL, and the session URI it returns. Sessions, transfers and completion are the
 //! shared resumable engine; this adapter only parses XML requests and renders XML responses.
 
-use super::{Error, HeaderKind, ObjectPath, Validators, XmlCode, accepted_parameter, put};
-use crate::object::ObjectKey;
+use super::{
+    Error, ErrorBody, ErrorDocument, HeaderKind, ObjectPath, Validators, XmlCode,
+    accepted_parameter, put,
+};
+use crate::object::{ObjectError, ObjectKey};
 use crate::service::body::RequestBody as Incoming;
 use crate::{
     auth,
     bucket::name::BucketKey,
+    cause::BackendCause,
     input::InputError,
     service::{
         ServiceError,
         body::{ResponseBody, boxed, empty_response},
         context::ObjectCtx,
-        resumable::{self, SessionTarget, SessionUri, Transfer},
+        resumable::{self, RecordRefusal, SessionTarget, SessionUri, Transfer},
     },
-    storage::{ResumableError, ResumableOptions},
+    storage::{ResumableError, ResumableOptions, SessionRefusal},
 };
 use hyper::{
     HeaderMap, Method, Request, Response, StatusCode, Uri,
     header::{HeaderValue, LOCATION},
 };
+use serde::Deserialize;
 
 /// The two XML resumable operations on an object path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,7 +169,9 @@ pub(crate) async fn start(
 }
 
 /// Serves the session URI. Google answers a cancelled XML session with 204, both to the
-/// cancellation and to every later request.
+/// cancellation and to every later request. A session that a refused final request ended
+/// repeats that refusal to every later PUT, as the owner decided on 2026-11-29, and a DELETE of
+/// it answers 204.
 pub(crate) async fn session(
     request: Request<Incoming>,
     object: &ObjectPath,
@@ -183,27 +190,155 @@ pub(crate) async fn session(
         id: &id,
         uri: SessionUri::Xml { name: &name },
     };
-    let result = match *request.method() {
-        Method::PUT => resumable::transfer(request, target, ctx).await.map(Some),
-        Method::DELETE => cancel(request, target, ctx).await.map(|()| None),
-        _ => {
-            return Err(Error::unsupported(
-                "resumable session method; use PUT or DELETE on the session URI",
-            ));
-        }
-    };
-    match result.map_err(Error::from) {
-        Ok(Some(Transfer::Incomplete(response))) => Ok(response),
-        Ok(Some(Transfer::Complete(value))) => completed(&value),
-        Ok(None) => Ok(no_content()),
-        Err(error) if error.status() == StatusCode::GONE => Ok(no_content()),
-        Err(error) if error.code == XmlCode::CancelledUpload => Ok(no_content()),
-        Err(error) if error.status() == StatusCode::NOT_FOUND => Err(Error::new(
+    match *request.method() {
+        Method::PUT => match resumable::transfer(request, target, ctx).await {
+            Ok(Transfer::Incomplete(response)) => Ok(response),
+            Ok(Transfer::Complete(value)) => completed(&value),
+            Err(error) => match kept_refusal(error) {
+                Ok(refusal) => repeat(refusal),
+                Err(error) => ended(error.into()),
+            },
+        },
+        Method::DELETE => match cancel(request, target, ctx).await.map_err(Error::from) {
+            Ok(()) => Ok(no_content()),
+            Err(error) if error.status() == StatusCode::GONE => Ok(no_content()),
+            Err(error) => ended(error),
+        },
+        _ => Err(Error::unsupported(
+            "resumable session method; use PUT or DELETE on the session URI",
+        )),
+    }
+}
+
+/// The refusal that the session keeps, when the engine answered a PUT with one.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "every other error, including one a later variant adds, is a refusal of this request, which `ended` answers"
+)]
+fn kept_refusal(error: ServiceError) -> Result<SessionRefusal, ServiceError> {
+    match error {
+        ServiceError::Resumable(error) => match *error {
+            ResumableError::Refused(refusal) => Ok(refusal),
+            error => Err(error.into()),
+        },
+        error => Err(error),
+    }
+}
+
+/// The answer to a request on the session URI that the shared engine refused: a cancelled
+/// session answers 204, and one the URI does not know answers `NoSuchUpload`.
+fn ended(error: Error) -> Result<Response<ResponseBody>, Error> {
+    if error.code == XmlCode::CancelledUpload {
+        return Ok(no_content());
+    }
+    Err(missing_upload(error))
+}
+
+fn missing_upload(error: Error) -> Error {
+    if error.status() == StatusCode::NOT_FOUND {
+        Error::new(
             XmlCode::NoSuchUpload,
             "The upload session does not exist or has expired.",
-        )),
-        Err(error) => Err(error),
+        )
+    } else {
+        error
     }
+}
+
+/// The parts of a refusal that the XML session URI keeps in [`SessionRefusal`]. The field names
+/// are the stored form, which [`SessionRefusal::from`] writes and `Deserialize` reads.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordedRefusal {
+    status: RefusalStatus,
+    code: String,
+    message: String,
+    details: Option<String>,
+}
+
+impl From<RecordedRefusal> for SessionRefusal {
+    fn from(refusal: RecordedRefusal) -> Self {
+        let RecordedRefusal {
+            status,
+            code,
+            message,
+            details,
+        } = refusal;
+        let mut answer = serde_json::Map::new();
+        answer.insert("status".into(), status.0.as_u16().into());
+        answer.insert("code".into(), code.into());
+        answer.insert("message".into(), message.into());
+        if let Some(details) = details {
+            answer.insert("details".into(), details.into());
+        }
+        answer.into()
+    }
+}
+
+/// The status of a refusal: any but an informational or a success one, since an ended session
+/// never answers with those. A not-modified answer to the final request's precondition is a
+/// refusal like the others.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(try_from = "u16")]
+struct RefusalStatus(StatusCode);
+
+impl TryFrom<u16> for RefusalStatus {
+    type Error = NoRefusalStatus;
+
+    fn try_from(status: u16) -> Result<Self, Self::Error> {
+        // An invalid code is named by the error that refuses it.
+        StatusCode::from_u16(status)
+            .ok()
+            .filter(|status| !status.is_informational() && !status.is_success())
+            .map(Self)
+            .ok_or(NoRefusalStatus(status))
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0} is no status of a refused request")]
+struct NoRefusalStatus(u16);
+
+/// A refused final request ends its session with the answer it received, which every later PUT
+/// repeats, as the owner decided on 2026-11-29. The answer is the one [`session`] would send for
+/// the refusal; a refused permission is logged here, once, as the answer that names it is made.
+impl RecordRefusal for SessionRefusal {
+    fn record(error: ServiceError) -> Self {
+        let error = missing_upload(Error::from(error));
+        if let Some(denied) = &error.denied {
+            denied.log();
+        }
+        RecordedRefusal {
+            status: RefusalStatus(error.status()),
+            code: error.code.as_str().into(),
+            message: error.message,
+            details: error.details,
+        }
+        .into()
+    }
+}
+
+/// Repeats the answer that refused the request which ended the session. A kept refusal that
+/// does not decode is corrupt stored data, which the operator restores.
+fn repeat(refusal: SessionRefusal) -> Result<Response<ResponseBody>, Error> {
+    let RecordedRefusal {
+        status,
+        code,
+        message,
+        details,
+    } = serde_json::from_value(refusal.into_value()).map_err(|error| {
+        Error::from(ObjectError::Corrupt(BackendCause::with_source(
+            "stored session refusal does not decode",
+            error,
+        )))
+    })?;
+    let document = ErrorDocument {
+        status: status.0,
+        code: &code,
+        message: &message,
+        details: details.as_deref(),
+    };
+    Ok(boxed(document.response(ErrorBody::Include)))
 }
 
 async fn cancel(
@@ -215,12 +350,8 @@ async fn cancel(
     crate::bounded_body::read_body(request.into_body(), 0)
         .await
         .map_err(|_| InputError::parameter("Cancellation requires an empty body"))?;
-    let session = ctx
-        .await_catalog(catalog.resumable_session(target.id, target.bucket))
+    ctx.await_catalog(catalog.resumable_session_at(target.id, target.bucket, target.uri.object()))
         .await?;
-    if target.uri.names_other_object(&session.name) {
-        return Err(ResumableError::NotFound.into());
-    }
     ctx.await_session_writer(catalog.cancel_resumable_session(target.id, target.bucket))
         .await?;
     Ok(())

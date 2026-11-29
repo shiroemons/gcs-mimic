@@ -547,6 +547,97 @@ async fn resumable_terminal_error_survives_crash_and_power_loss() {
     h.stop().await;
 }
 
+/// A final request on the XML session URI of a JSON-initiated session whose malformed declared
+/// MD5 ends the session with a refusal the session keeps.
+const XML_REFUSED_FINAL: &str = "Content-Range: bytes */262144\r\nx-goog-hash: md5=!\r\n";
+
+/// The kept refusal commits with the cancellation of the session. A crash or power loss before
+/// the commit leaves the session open with its prefix; one after it leaves the refusal, which
+/// is the answer later PUTs on the XML session URI repeat.
+#[cfg(unix)]
+#[tokio::test]
+async fn xml_session_refusal_survives_crash_and_power_loss() {
+    let crashes = TestDir::new();
+    let h = Harness::start(1024 * 1024, Permissive, None).await;
+    let chunk = vec![b'a'; 256 * 1024];
+    for &crash in Crash::ALL {
+        for (step, committed) in [
+            (Step::SessionFailureCommit, false),
+            (Step::SessionFailureCommitted, true),
+        ] {
+            let path = resumable_prefix(&h, "poison", &chunk).await;
+            let id = path.split("upload_id=").nth(1).unwrap();
+            let xml = format!("/bucket/poison?upload_id={id}");
+            let blob = session_blob(&h, &path).await;
+            let case = format!("xml-{step:?}-{crash:?}");
+            let snapshot = crashes.0.join(&case);
+            h.inject(step, 0, crash.fault(snapshot.clone()));
+            let refused = h.request("PUT", &xml, XML_REFUSED_FINAL, b"").await;
+            assert_eq!(refused.status, 400, "{case}");
+            h.assert_fired(&case);
+            let repeated = h.request("PUT", &xml, "", b"").await;
+            assert_eq!(
+                (repeated.status, &repeated.body),
+                (400, &refused.body),
+                "{case}"
+            );
+            let kept = h
+                .state
+                .catalog
+                .resumable_session(id, "bucket")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(kept, crate::storage::ResumableError::Refused(_)),
+                "{case}"
+            );
+            let recovered = Catalog::open_with_clock(&snapshot, h.clock.clone())
+                .await
+                .unwrap();
+            let session = recovered.resumable_session(id, "bucket").await;
+            if committed {
+                assert_eq!(session.unwrap_err(), kept, "{case}");
+                assert!(!snapshot.join("staging").join(&blob).exists(), "{case}");
+                assert_eq!(
+                    count(&snapshot, "SELECT count(*) FROM pending_blob_deletions"),
+                    0,
+                    "{case}"
+                );
+            } else {
+                assert_eq!(session.unwrap().offset, chunk.len() as u64, "{case}");
+                assert_resumable_prefix(&snapshot, &blob, &chunk, &case);
+            }
+            assert_eq!(read_all(&recovered, "poison").await, None, "{case}");
+            recovered.close().await.unwrap();
+        }
+    }
+    h.stop().await;
+}
+
+/// A failed commit of the kept refusal leaves the session open with its prefix and answers as
+/// unavailable, so the refused request can be retried; the retry ends the session with it.
+#[tokio::test]
+async fn xml_session_refusal_commit_failure_preserves_the_acknowledged_prefix() {
+    let h = Harness::start(1024 * 1024, Permissive, None).await;
+    let chunk = vec![b'a'; 256 * 1024];
+    let path = resumable_prefix(&h, "poison", &chunk).await;
+    let id = path.split("upload_id=").nth(1).unwrap();
+    let xml = format!("/bucket/poison?upload_id={id}");
+    h.inject(Step::SessionFailureCommit, 0, Fault::Io(ErrorKind::Other));
+    let reply = h.request("PUT", &xml, XML_REFUSED_FINAL, b"").await;
+    assert_eq!(reply.status, 503);
+    let body = String::from_utf8_lossy(&reply.body);
+    assert!(body.contains("<Code>ServiceUnavailable</Code>"), "{body}");
+    h.assert_fired("refusal commit");
+    assert_prefix(&h, &path, chunk.len(), "refusal commit").await;
+    let refused = h.request("PUT", &xml, XML_REFUSED_FINAL, b"").await;
+    assert_eq!(refused.status, 400);
+    let repeated = h.request("PUT", &xml, "", b"").await;
+    assert_eq!((repeated.status, repeated.body), (400, refused.body));
+    assert_eq!(read_all(&h.state.catalog, "poison").await, None);
+    h.stop().await;
+}
+
 #[tokio::test]
 async fn resumable_chunk_and_finalization_failures_keep_the_acknowledged_prefix() {
     let h = Harness::start(4 * 1024 * 1024, Permissive, None).await;

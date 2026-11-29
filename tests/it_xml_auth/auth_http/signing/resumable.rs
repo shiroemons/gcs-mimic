@@ -340,15 +340,33 @@ fn unknown_and_invalidated_sessions_keep_their_wire_responses() {
         &server.request("POST", object, &wire(&[START]), b""),
         object,
     );
-    server
-        .request("PUT", &path, "x-goog-hash: md5=!\r\n", b"x")
-        .expect(400);
-    let retry = server.request("PUT", &path, "", b"x");
-    retry.expect(204);
-    assert!(retry.body.is_empty());
-    assert_eq!(retry.headers["cache-control"], "no-store");
-    assert!(!retry.headers.contains_key("content-type"));
-    assert!(!retry.headers.contains_key("content-length"));
+    let refused = server.request("PUT", &path, "x-goog-hash: md5=!\r\n", b"x");
+    refused.expect(400);
+    assert!(
+        refused.body.starts_with(
+            b"<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code>"
+        )
+    );
+    // A later PUT repeats the refusal that ended the session rather than answering 204, which a
+    // client can take for a completed upload (owner decision of 2026-11-29).
+    for retry in [
+        server.request("PUT", &path, "", b"x"),
+        server.request("PUT", &path, "Content-Range: bytes */1\r\n", b""),
+    ] {
+        retry.expect(400);
+        assert_eq!(retry.body, refused.body);
+        for name in ["content-type", "content-length", "cache-control"] {
+            assert_eq!(retry.headers.get(name), refused.headers.get(name), "{name}");
+        }
+    }
+    // A DELETE of the ended session answers as the cancellation of any ended session does.
+    let cancel = server.request("DELETE", &path, "", b"");
+    cancel.expect(204);
+    assert!(cancel.body.is_empty());
+    assert_eq!(cancel.headers["cache-control"], "no-store");
+    assert!(!cancel.headers.contains_key("content-type"));
+    assert!(!cancel.headers.contains_key("content-length"));
+    server.request("PUT", &path, "", b"x").expect(400);
     absent(&server, object);
 }
 

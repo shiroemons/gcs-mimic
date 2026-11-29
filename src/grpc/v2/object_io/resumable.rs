@@ -4,7 +4,7 @@ use super::*;
 use crate::bucket::BucketAccess;
 use crate::grpc::v2::{routing::Admitted, stored};
 use crate::hashing::Hashes;
-use crate::storage::{ChunkEnd, ChunkWait, SessionLease, Written};
+use crate::storage::{ChunkEnd, ChunkWait, FinalRefusal, SessionLease, Written};
 use bytes::{Buf, Bytes, BytesMut};
 
 impl Storage {
@@ -329,6 +329,7 @@ impl Storage {
             end: piece.end,
             options,
             catalog_wait,
+            refusal: FinalRefusal::Abort,
         };
         let permit = self
             .state

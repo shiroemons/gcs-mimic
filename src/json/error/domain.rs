@@ -187,8 +187,9 @@ impl From<crate::storage::ResumableError> for ApiError {
                 "Upload session not found",
             )
             .with_plain(&NOT_FOUND_TEXT),
-            // Unrecorded terminal validation failures keep the existing local 410 response.
-            ResumableError::Gone => Self::new(
+            // Unrecorded terminal validation failures keep the existing local 410 response. Only
+            // the XML session URI repeats the refusal that ended a session.
+            ResumableError::Gone | ResumableError::Refused(_) => Self::new(
                 StatusCode::GONE,
                 "gone",
                 "Upload session is no longer active",
