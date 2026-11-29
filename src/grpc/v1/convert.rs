@@ -3,6 +3,7 @@ use crate::{
     bucket::{
         BucketMetadataUpdate, BucketRecord, RetentionPolicyUpdate, Versioning, VersioningUpdate,
     },
+    csek::StoredHashes,
     object::{MapPatch, ObjectError, ObjectRecord},
     profile::CompatProfile,
     project::ProjectNumber,
@@ -204,6 +205,9 @@ pub(super) fn object_outputs(
 }
 
 pub(super) fn object(record: &ObjectRecord) -> Result<pb::Object, ObjectError> {
+    // The legacy API refuses encryption parameters, so no caller supplies a key.
+    let hashes_visible =
+        StoredHashes::keyless(record.customer_key_sha256) == StoredHashes::Revealed;
     Ok(pb::Object {
         name: record.name.clone(),
         bucket: record.bucket.clone(),
@@ -217,11 +221,8 @@ pub(super) fn object(record: &ObjectRecord) -> Result<pb::Object, ObjectError> {
         content_language: record.content_language.clone().unwrap_or_default(),
         cache_control: record.cache_control.clone().unwrap_or_default(),
         metadata: record.metadata.clone(),
-        crc32c: record
-            .customer_key_sha256
-            .is_none()
-            .then_some(record.crc32c),
-        md5_hash: if record.has_md5() && record.customer_key_sha256.is_none() {
+        crc32c: hashes_visible.then_some(record.crc32c),
+        md5_hash: if record.has_md5() && hashes_visible {
             crate::base64::encode(&record.md5)
         } else {
             String::new()
