@@ -8,6 +8,8 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
+mod golden;
+
 #[test]
 fn persisted_request_keeps_its_json_bytes() {
     let start = RewriteStart {

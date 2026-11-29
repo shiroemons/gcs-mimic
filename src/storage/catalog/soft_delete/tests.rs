@@ -1,5 +1,9 @@
 use super::*;
 
+#[cfg(unix)]
+mod durability;
+mod expiry;
+
 #[test]
 fn soft_delete_expiry_reclaims_at_most_one_hundred_rows_and_rolls_back_errors() {
     let mut connection = Connection::open_in_memory().unwrap();

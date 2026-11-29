@@ -25,7 +25,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 mod bucket_policy;
 pub(super) mod project_numbers;
 #[cfg(test)]
-mod snapshot_tests;
+mod tests;
 pub(super) use bucket_policy::reconcile as reconcile_bucket_policy;
 pub(super) use bucket_policy::replace_from_policy;
 

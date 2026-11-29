@@ -359,8 +359,6 @@ classified_from!(
 );
 
 #[cfg(test)]
-pub(crate) mod public_source_tests;
-#[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

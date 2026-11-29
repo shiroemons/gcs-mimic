@@ -18,11 +18,6 @@ use tokio::sync::{Notify, Semaphore};
 mod activity;
 use activity::{Activity, ActivityGate, ExclusiveGuard, Work};
 
-#[cfg(test)]
-mod memory_tests;
-#[cfg(test)]
-mod timestamp_tests;
-
 // Keep crate-local fixtures separate from schema helpers included by integration tests.
 #[cfg(test)]
 pub(crate) mod test_fixtures;

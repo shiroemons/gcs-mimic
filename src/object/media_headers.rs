@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn obj_render_002_media_headers_match_selected_generation_and_hashes() {
-        let object = crate::json::object_tests::record();
+        let object = crate::json::tests::object::record();
         let headers = object_media_headers(&object).unwrap();
         for (name, value) in [
             ("content-type", "text/plain; charset=utf-8"),
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn an_object_without_md5_declares_only_crc32c() {
-        let mut object = crate::json::object_tests::record();
+        let mut object = crate::json::tests::object::record();
         object.md5_availability = crate::object::Md5Availability::Unavailable;
         let headers = object_media_headers(&object).unwrap();
         assert_eq!(headers["x-goog-hash"], "crc32c=AQIDBA==");

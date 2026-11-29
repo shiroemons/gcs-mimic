@@ -109,7 +109,7 @@ retention enforcement, missing/extra blobs and manifest/attribute bounds.
 ```sh
 cargo test --locked --offline --lib -- import:: \
   storage::catalog::bucket_timestamps:: \
-  storage::catalog::timestamp_tests::
+  storage::catalog::tests::timestamp::
 ```
 
 Exhaustive process-kill and host-power-loss coverage is not established by

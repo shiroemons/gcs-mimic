@@ -53,7 +53,7 @@ pub(crate) fn assert_distinct_causes(error: &(dyn Error + 'static)) {
                 || upstream_repeat(outer, inner)
                 || crate::fsutil::clone_failure_pair(outer, inner)
                 || retained_diagnostic_pair(outer, inner)
-                || crate::storage::failure::public_source_tests::compatible_pair(outer, inner),
+                || crate::storage::failure::tests::public_source::compatible_pair(outer, inner),
             "error repeats its source: {outer:?} -> {inner:?}"
         );
         outer = inner;
@@ -117,7 +117,4 @@ fn upstream_repeat(outer: &(dyn Error + 'static), inner: &(dyn Error + 'static))
 }
 
 #[cfg(test)]
-pub(crate) mod golden_tests;
-
-#[cfg(test)]
-mod tests;
+pub(crate) mod tests;

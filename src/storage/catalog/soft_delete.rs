@@ -11,11 +11,6 @@ use objects::{SELECT_SOFT_DELETED_GENERATION, authorized_bucket, object_unavaila
 use rusqlite::{Connection, OptionalExtension, params};
 use std::time::SystemTime;
 
-#[cfg(all(test, unix))]
-mod durability_tests;
-#[cfg(test)]
-mod expiry_tests;
-
 /// The bucket key and hard delete time of the earliest retained deletion, across live buckets
 /// and the internal keys of soft-deleted bucket versions.
 ///

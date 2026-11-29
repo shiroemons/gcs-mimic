@@ -15,6 +15,8 @@ use std::{
     time::Duration,
 };
 
+mod session_wait;
+
 struct Fixture {
     state: State,
     config: Config,

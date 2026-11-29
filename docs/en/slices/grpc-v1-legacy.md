@@ -111,7 +111,7 @@ An earlier `just check` attempt failed once in the existing time-dependent `tls_
 
 Project-free ListBuckets results on 2026-10-28:
 
-- `cargo test --locked --offline --lib -- grpc::v1::tests storage::catalog_tests::bucket_list`: PASS. Permissive listing spans projects in name order with one-item pages; all-projects and single-project cursors reject each other; strict listing omits a project where the caller lacks storage.buckets.list and returns PERMISSION_DENIED for a caller without it anywhere and UNAUTHENTICATED for an anonymous caller.
+- `cargo test --locked --offline --lib -- grpc::v1::tests storage::tests::catalog::bucket_list`: PASS. Permissive listing spans projects in name order with one-item pages; all-projects and single-project cursors reject each other; strict listing omits a project where the caller lacks storage.buckets.list and returns PERMISSION_DENIED for a caller without it anywhere and UNAUTHENTICATED for an anonymous caller.
 - `GCS_MIMIC_GO_TEST_RUN='^TestGRPCV1Legacy' bash scripts/sdk-go.sh`: PASS, three tests. The raw client pages a project-free listing across two projects; the strict test checks admin, viewer and anonymous project-free listings.
 - `RUST_TEST_THREADS=8 just check` and `just check-sdk`: PASS on the final sources, 538 library tests; the only Go skip is the existing HTTPS-only V2 signed-transfer case.
 

@@ -1,5 +1,7 @@
 use super::*;
 
+mod write_tx;
+
 #[test]
 fn borrowed_blobs_keep_the_original_type_and_length_errors() {
     let connection = Connection::open_in_memory().unwrap();

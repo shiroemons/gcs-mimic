@@ -5,6 +5,8 @@ use crate::{
     test_support::TestDir,
 };
 
+mod unix;
+
 #[test]
 fn a_withdrawn_value_fails_with_its_own_fix() {
     string_enum! {

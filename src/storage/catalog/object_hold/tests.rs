@@ -1,6 +1,8 @@
 use super::*;
 use rusqlite::Connection;
 
+mod release;
+
 fn legacy() -> Connection {
     let connection = Connection::open_in_memory().unwrap();
     connection

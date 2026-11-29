@@ -5,6 +5,9 @@ use crate::object::{ObjectKey, ObjectTarget};
 use crate::storage::test_fixtures::PERMISSIVE;
 use std::sync::Arc;
 
+mod csek;
+mod mask;
+
 /// [`add_ranges`] as a client sees it: a failure is encoded against the ranges left queued.
 fn submit(
     queue: &mut VecDeque<pb::ReadRange>,

@@ -994,7 +994,7 @@ mod tests {
                 },
             ]),
             override_unlocked_retention: crate::object::retention::UnlockedOverride::Requested,
-            ..super::super::resumable::golden_tests::populated_options().metadata
+            ..super::super::resumable::tests::golden::populated_options().metadata
         };
         let request = UploadFingerprint {
             bucket: "bucket",

@@ -10,6 +10,12 @@ use crate::object::ObjectKey;
 use crate::storage::test_fixtures::live;
 use crate::{bucket::BucketAccess, storage::ResumableOptions};
 
+mod list;
+mod mask;
+mod order;
+mod soft_deleted;
+mod transcoding;
+
 const BUCKET: &str = "projects/_/buckets/grpc-io";
 const KEY: [u8; 32] = [3; 32];
 const OTHER: [u8; 32] = [4; 32];

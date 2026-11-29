@@ -105,7 +105,4 @@ pub(crate) use query::{
 };
 
 #[cfg(test)]
-mod tests;
-
-#[cfg(test)]
-pub(crate) mod object_tests;
+pub(crate) mod tests;

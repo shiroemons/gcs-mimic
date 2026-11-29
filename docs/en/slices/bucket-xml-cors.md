@@ -110,9 +110,9 @@ cursor boundaries. The Google listing allowance above was checked on
 
 - `cargo test --lib xml::cors::tests`
 - `cargo test --test it_json bucket_cors`
-- `cargo test --lib storage::catalog_tests`
+- `cargo test --lib storage::tests::catalog`
 - `cargo test --test it_json bucket_cors_large_metadata_lists_page_without_loss`
-- `cargo test --lib storage::catalog_tests::bucket_list_metadata_budget_preserves_large_rows_and_cursor_boundaries`
+- `cargo test --lib storage::tests::catalog::bucket_list_metadata_budget_preserves_large_rows_and_cursor_boundaries`
 
 The bucket HTTP tests cover both native and fake-gcs-server resource profiles,
 create/get, ignored unknown rule fields, PATCH preservation/replacement/null and

@@ -2,6 +2,9 @@ use super::*;
 use crate::object::{MapPatch, WriteMode};
 use crate::storage::test_fixtures::PERMISSIVE;
 
+mod memory;
+mod timestamp;
+
 /// The Rust limits name the numbers the frozen schema checks; a new catalog's schema must
 /// still carry each one.
 #[tokio::test]

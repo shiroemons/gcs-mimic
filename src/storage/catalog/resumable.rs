@@ -22,8 +22,6 @@ use std::path::PathBuf;
 use std::{borrow::Cow, fmt, time::SystemTime};
 
 mod admission;
-#[cfg(test)]
-pub(super) mod golden_tests;
 mod options;
 pub(super) mod writers;
 use admission::admit_session;
@@ -1025,7 +1023,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<ResumableSession> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(test)]
 #[test]

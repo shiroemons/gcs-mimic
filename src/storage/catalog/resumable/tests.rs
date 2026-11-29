@@ -1,6 +1,8 @@
 use super::*;
 use crate::object::{MapPatch, Patch};
 
+pub(in crate::storage::catalog) mod golden;
+
 #[test]
 fn stored_completion_shapes_round_trip_as_the_original_json_value() {
     for (text, expected) in [

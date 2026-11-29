@@ -295,7 +295,7 @@ CARGO_INCREMENTAL=0 cargo check --locked --offline --lib --bin gcs-mimic --tests
 CARGO_INCREMENTAL=0 cargo test --locked --offline --test acl_permission_effects ::owner:: -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::object_owner::tests:: -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::admin::publication::tests:: -- --nocapture
-CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::resumable_http_tests::fault_injection::upload_ -- --nocapture
+CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::tests::resumable_http::fault_injection::upload_ -- --nocapture
 ```
 
 After extracting record construction and validation helpers, the complete ACL
@@ -392,7 +392,7 @@ CARGO_INCREMENTAL=0 cargo test --locked --offline --test acl_http -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --test object_metadata_http -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --test auth_http iam:: -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --test acl_permission_effects -- --nocapture
-CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::acl::snapshot_tests:: -- --nocapture
+CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::acl::tests:: -- --nocapture
 ```
 
 The aliasless-owner logical-limit boundary also passes: its saved ID still
@@ -482,7 +482,7 @@ CARGO_INCREMENTAL=0 cargo test --locked --offline --test object_move_http --test
 CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::appendable::tests:: -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::fault::tests:: -- --nocapture
 CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::catalog::admin::publication::tests:: -- --nocapture
-CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::resumable_http_tests::fault_injection::upload_ -- --nocapture
+CARGO_INCREMENTAL=0 cargo test --locked --offline --lib storage::tests::resumable_http::fault_injection::upload_ -- --nocapture
 CARGO_INCREMENTAL=0 cargo xtask lint
 CARGO_INCREMENTAL=0 cargo clippy --locked --offline --lib --bin gcs-mimic --test acl_permission_effects --test object_move_http -- -D warnings
 ```

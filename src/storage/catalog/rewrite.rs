@@ -22,9 +22,6 @@ use std::{num::NonZeroU64, time::SystemTime};
 
 pub(crate) use super::rewrite_token::{RewriteBinding, RewriteNames};
 
-#[cfg(test)]
-mod golden_tests;
-
 /// Names the expired-session sweep in the maintenance log.
 const REWRITE_SWEEP: &str = "rewrite session";
 

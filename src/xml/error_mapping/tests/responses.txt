@@ -1,0 +1,1719 @@
+# The XML API's answer to each error: status, headers in the order they are sent, and the document's bytes.
+# Written by xml::error_mapping::tests::every_error_keeps_its_xml_response. Regenerate with GCSM_UPDATE_GOLDENS=1 cargo test --lib xml::error_mapping::tests,
+# which rewrites this file and fails; review the diff and run the test again without it.
+
+== ObjectError::BucketNotFound
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 133
+cache-control: private, max-age=0
+body: 133 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ObjectNotFound
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 127
+cache-control: private, max-age=0
+body: 127 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>
+-- anonymous caller: same as direct
+-- named object
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 175
+cache-control: private, max-age=0
+body: 175 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><Details>No such object: bucket/object</Details></Error>
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as named object
+
+== ObjectError::PreconditionFailed
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Component(NotFound)
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 127
+cache-control: private, max-age=0
+body: 127 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>
+-- anonymous caller: same as direct
+-- named object
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 175
+cache-control: private, max-age=0
+body: 175 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><Details>No such object: bucket/object</Details></Error>
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as named object
+
+== ObjectError::Component(GenerationMismatch)
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::PublicAccessPrevention
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::OverwriteForbidden
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 271
+cache-control: private, max-age=0
+body: 271 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>viewer@example.invalid does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ActiveHold(Temporary)
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 219
+cache-control: private, max-age=0
+body: 219 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ObjectUnderActiveHold</Code><Message>Object 'b/o' is under active Temporary hold and cannot be deleted, overwritten or archived until hold is removed.</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ActiveHold(EventBased)
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 221
+cache-control: private, max-age=0
+body: 221 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ObjectUnderActiveHold</Code><Message>Object 'b/o' is under active Event-Based hold and cannot be deleted, overwritten or archived until hold is removed.</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ObjectRetentionNotMet
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 249
+cache-control: private, max-age=0
+body: 249 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>RetentionPolicyNotMet</Code><Message>Object 'b/o' is subject to bucket's retention policy or object retention and cannot be deleted or overwritten until 2023-11-14T14:13:20.5-08:00</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::UnlockedRetentionOverrideRequired
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 250
+cache-control: private, max-age=0
+body: 250 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>The unlocked object retention cannot be removed and its retention period cannot be shortened without overriding unlocked retention intent and permission.</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::LockedRetention
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 226
+cache-control: private, max-age=0
+body: 226 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>The locked object retention cannot be removed. Its retention mode cannot be changed and its retention period cannot be shortened.</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ObjectNotSoftDeleted
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::SoftDeletePolicyRequired(List)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 160
+cache-control: private, max-age=0
+body: 160 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Soft delete policy is required to list soft-deleted versions</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::SoftDeletePolicyRequired(Get)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Soft delete policy is required to request a soft-deleted version.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::SoftDeletePolicyRequired(Restore)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 138
+cache-control: private, max-age=0
+body: 138 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>bucket soft delete policy must be set.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Denied
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 271
+cache-control: private, max-age=0
+body: 271 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>viewer@example.invalid does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Denied(anonymous)
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 265
+cache-control: private, max-age=0
+body: 265 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 275
+cache-control: private, max-age=0
+body: 275 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Forbidden
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 106
+cache-control: private, max-age=0
+body: 106 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Forbidden</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+-- named object, via ServiceError: same as direct
+
+== ObjectError::NotModified
+-- direct
+304 Not Modified
+content-type: application/xml; charset=UTF-8
+content-length: 112
+cache-control: private, max-age=0
+body: 112 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Not modified</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::WriteNotModified
+-- direct
+304 Not Modified
+content-type: application/xml; charset=UTF-8
+content-length: 112
+cache-control: private, max-age=0
+body: 112 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Not modified</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::SourceNotModified
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ChecksumMismatch
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 154
+cache-control: private, max-age=0
+body: 154 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>The supplied checksum does not match the uploaded data</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::HashMismatch(Crc32c)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 170
+cache-control: private, max-age=0
+body: 170 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Provided CRC32C "AAAAAQ==" doesn't match calculated CRC32C "AAAAAg==".</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::HashMismatch(Md5)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 206
+cache-control: private, max-age=0
+body: 206 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Provided MD5 hash "AAAAAAAAAAAAAAAAAAAAAA==" doesn't match calculated MD5 hash "AQEBAQEBAQEBAQEBAQEBAQ==".</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::TooLarge
+-- direct
+413 Payload Too Large
+content-type: application/xml; charset=UTF-8
+content-length: 136
+cache-control: private, max-age=0
+body: 136 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Object exceeds the upload size limit</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::InvalidFixedMetadata
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 132
+cache-control: private, max-age=0
+body: 132 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid contentType header value</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::UniformAccessPredefinedAcl
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 298
+cache-control: private, max-age=0
+body: 298 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid argument.</Message><Details>Cannot insert legacy ACL for an object when uniform bucket-level access is enabled. Read more at https://cloud.google.com/storage/docs/uniform-bucket-level-access</Details></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::UniformAccessAclUpdate
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 298
+cache-control: private, max-age=0
+body: 298 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid argument.</Message><Details>Cannot insert legacy ACL for an object when uniform bucket-level access is enabled. Read more at https://cloud.google.com/storage/docs/uniform-bucket-level-access</Details></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Metadata(ClassLocation)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 464
+cache-control: private, max-age=0
+body: 464 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidLocationConstraintStorageClassCombination</Code><Message>The combination of location and storage class specified is not supported for your project. In particular, regional locations do not support Multi-Regional Storage, and multi-regional locations do not support Regional Storage.</Message><Details>Project 123456 may not create storageClass REGIONAL buckets with locationConstraint US.</Details></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Metadata(StorageClassRequiresZone)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 253
+cache-control: private, max-age=0
+body: 253 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support object API setting storageClass RAPID requires a zonal bucket; omit this option or header (for example, use projection=noAcl).</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Metadata(LongLanguage)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 138
+cache-control: private, max-age=0
+body: 138 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>contentLanguage exceeds 100 characters</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::InvalidDerivedArgument
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 131
+cache-control: private, max-age=0
+body: 131 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>sourceObjects must not be empty</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::ComposeClassMismatch
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 242
+cache-control: private, max-age=0
+body: 242 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Cannot compose object with destination storage class STANDARD from source components that have different storage classes (NEARLINE, COLDLINE).</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::DerivedTransferNotFound
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 120
+cache-control: private, max-age=0
+body: 120 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>Derived transfer not found</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::DerivedTransferExpired
+-- direct
+410 Gone
+content-type: application/xml; charset=UTF-8
+content-length: 124
+cache-control: private, max-age=0
+body: 124 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Derived transfer expired</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::DerivedTransferBusy
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 137
+cache-control: private, max-age=0
+body: 137 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Derived transfer is already in use</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::DerivedTransferIncomplete
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 130
+cache-control: private, max-age=0
+body: 130 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Derived transfer is incomplete</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::UnsupportedMetadata
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 219
+cache-control: private, max-age=0
+body: 219 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support object API setting metadata; omit this option or header (for example, use projection=noAcl).</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::CustomerEncryption(KeyIncorrect)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 158
+cache-control: private, max-age=0
+body: 158 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>CustomerEncryptionKeyIsIncorrect</Code><Message>The provided encryption key is incorrect.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::BodyAborted
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 140
+cache-control: private, max-age=0
+body: 140 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>The upload request body did not complete</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Io(StorageFull)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 351
+cache-control: private, max-age=0
+body: 351 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Storage capacity exhausted; free space in the data directory, where data kept by soft delete uses space until it expires (set softDeletePolicy.retentionDurationSeconds to 0 on buckets that retain deletions), then retry with generation preconditions</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Io(memory blobs)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 367
+cache-control: private, max-age=0
+body: 367 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Storage capacity exhausted; delete objects, though data kept by soft delete keeps its bytes until it expires (set softDeletePolicy.retentionDurationSeconds to 0 on buckets that retain deletions), or restart with a larger memory_max_bytes (a restart loses RAM data)</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Io(memory catalog)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 204
+cache-control: private, max-age=0
+body: 204 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Storage capacity exhausted; restart with a larger memory_catalog_max_bytes (a restart loses RAM data)</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Io(PermissionDenied)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 230
+cache-control: private, max-age=0
+body: 230 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: storage I/O error (permission denied); check data directory permissions and available disk space</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Io(with context)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 238
+cache-control: private, max-age=0
+body: 238 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: storage I/O error (blob 7: permission denied); check data directory permissions and available disk space</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Corrupt(CatalogClosed)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 188
+cache-control: private, max-age=0
+body: 188 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: stored data is corrupt; restore a valid data directory</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Corrupt(private cause)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 188
+cache-control: private, max-age=0
+body: 188 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: stored data is corrupt; restore a valid data directory</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Unavailable(CatalogClosed)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 199
+cache-control: private, max-age=0
+body: 199 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: catalog is closed; wait for the server to restart before retrying</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== ObjectError::Unavailable(private cause)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 193
+cache-control: private, max-age=0
+body: 193 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: internal storage failure (private backend details withheld)</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+-- named object, via ServiceError: same as direct
+
+== CatalogError::AlreadyExists
+-- direct
+409 Conflict
+content-type: application/xml; charset=UTF-8
+content-length: 182
+cache-control: private, max-age=0
+body: 182 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Your previous request to create the named bucket succeeded and you already own it.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::NotFound
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 133
+cache-control: private, max-age=0
+body: 133 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::NotEmpty
+-- direct
+409 Conflict
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Bucket is not empty</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::RestoreConflict
+-- direct
+409 Conflict
+content-type: application/xml; charset=UTF-8
+content-length: 186
+cache-control: private, max-age=0
+body: 186 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>A bucket with this name already exists, so the soft-deleted bucket cannot be restored.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::PreconditionFailed
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::NotModified
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::PublicAccessPrevention
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Denied
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 271
+cache-control: private, max-age=0
+body: 271 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>viewer@example.invalid does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+
+== CatalogError::Denied(anonymous)
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 265
+cache-control: private, max-age=0
+body: 265 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 275
+cache-control: private, max-age=0
+body: 275 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+
+== CatalogError::Forbidden
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 106
+cache-control: private, max-age=0
+body: 106 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Forbidden</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as anonymous caller
+
+== CatalogError::RetentionPolicyLocked
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 285
+cache-control: private, max-age=0
+body: 285 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Bucket retention policy is locked and cannot be removed or shortened; keep retentionPeriod at least 3600 seconds or extend it, for example {"retentionPolicy":{"retentionPeriod":"3601"}}</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::RetentionPolicyNotSet
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 188
+cache-control: private, max-age=0
+body: 188 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>No retention policy to lock; set retentionPolicy.retentionPeriod first, for example 3600</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::InvalidMetadata
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 141
+cache-control: private, max-age=0
+body: 141 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid value for: x is not a valid value</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Metadata(ClassLocation)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 464
+cache-control: private, max-age=0
+body: 464 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidLocationConstraintStorageClassCombination</Code><Message>The combination of location and storage class specified is not supported for your project. In particular, regional locations do not support Multi-Regional Storage, and multi-regional locations do not support Regional Storage.</Message><Details>Project 123456 may not create storageClass REGIONAL buckets with locationConstraint US.</Details></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Metadata(StorageClassRequiresZone)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 254
+cache-control: private, max-age=0
+body: 254 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support bucket API setting storageClass RAPID requires a zonal bucket; omit this setting (for example, create a bucket with only name).</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Metadata(AutoclassTerminal)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 203
+cache-control: private, max-age=0
+body: 203 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid value for terminalStorageClass field in Autoclass config. Valid values are NEARLINE and ARCHIVE</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::UnsupportedMetadata
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 216
+cache-control: private, max-age=0
+body: 216 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support bucket API setting cors; omit this setting (for example, create a bucket with only name).</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Io(StorageFull)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 351
+cache-control: private, max-age=0
+body: 351 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Storage capacity exhausted; free space in the data directory, where data kept by soft delete uses space until it expires (set softDeletePolicy.retentionDurationSeconds to 0 on buckets that retain deletions), then retry with generation preconditions</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Io(memory catalog)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 204
+cache-control: private, max-age=0
+body: 204 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Storage capacity exhausted; restart with a larger memory_catalog_max_bytes (a restart loses RAM data)</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Io(PermissionDenied)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 132
+cache-control: private, max-age=0
+body: 132 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Corrupt(CatalogClosed)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 199
+cache-control: private, max-age=0
+body: 199 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable: catalog is closed; wait for the server to restart before retrying</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Corrupt(private cause)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 132
+cache-control: private, max-age=0
+body: 132 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::NewerSchema
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 132
+cache-control: private, max-age=0
+body: 132 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Unavailable(CatalogClosed)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 199
+cache-control: private, max-age=0
+body: 199 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable: catalog is closed; wait for the server to restart before retrying</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CatalogError::Unavailable(private cause)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 132
+cache-control: private, max-age=0
+body: 132 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket catalog is unavailable</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== AuthFailure::LoginRequired
+-- direct
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+-- anonymous caller: same as direct
+
+== AuthFailure::InvalidCredentials
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 125
+cache-control: private, max-age=0
+body: 125 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidAuthentication</Code><Message>Invalid Credentials</Message></Error>
+-- anonymous caller: same as direct
+
+== AuthFailure::Denied
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 271
+cache-control: private, max-age=0
+body: 271 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>viewer@example.invalid does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+
+== AuthFailure::Denied(anonymous)
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 265
+cache-control: private, max-age=0
+body: 265 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 275
+cache-control: private, max-age=0
+body: 275 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Anonymous caller does not have storage.buckets.get access to the Google Cloud Storage bucket. Permission 'storage.buckets.get' denied on resource (or it may not exist).</Message></Error>
+
+== AuthFailure::Forbidden
+-- direct
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 106
+cache-control: private, max-age=0
+body: 106 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AccessDenied</Code><Message>Forbidden</Message></Error>
+-- anonymous caller
+401 Unauthorized
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>AuthenticationRequired</Code><Message>Login Required</Message></Error>
+
+== AuthError::Failure(InvalidCredentials)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 125
+cache-control: private, max-age=0
+body: 125 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidAuthentication</Code><Message>Invalid Credentials</Message></Error>
+-- anonymous caller: same as direct
+
+== AuthError::Unavailable(CatalogClosed)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 199
+cache-control: private, max-age=0
+body: 199 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: catalog is closed; wait for the server to restart before retrying</Message></Error>
+-- anonymous caller: same as direct
+
+== AuthError::Unavailable(private cause)
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 193
+cache-control: private, max-age=0
+body: 193 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: internal storage failure (private backend details withheld)</Message></Error>
+-- anonymous caller: same as direct
+
+== CsekError::AlgorithmInvalid
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 196
+cache-control: private, max-age=0
+body: 196 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>CustomerEncryptionAlgorithmIsInvalid</Code><Message>Missing an encryption algorithm, or the provided algorithm is not "AES256".</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CsekError::KeyFormatInvalid
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 245
+cache-control: private, max-age=0
+body: 245 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>CustomerEncryptionKeyFormatIsInvalid</Code><Message>Missing an encryption key, or it is not Base64 encoded, or it does not meet the required length of the encryption algorithm.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CsekError::KeySha256Invalid
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 235
+cache-control: private, max-age=0
+body: 235 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>CustomerEncryptionKeySha256IsInvalid</Code><Message>Missing a SHA256 hash of the encryption key, or it is not Base64 encoded, or it does not match the encryption key.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CsekError::KeyIncorrect
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 158
+cache-control: private, max-age=0
+body: 158 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>CustomerEncryptionKeyIsIncorrect</Code><Message>The provided encryption key is incorrect.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CsekError::ResourceIsEncrypted
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 232
+cache-control: private, max-age=0
+body: 232 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ResourceIsEncryptedWithCustomerEncryptionKey</Code><Message>The resource is encrypted with a customer-supplied encryption key, but the request did not provide one.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== CsekError::ResourceNotEncrypted
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 230
+cache-control: private, max-age=0
+body: 230 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ResourceNotEncryptedWithCustomerEncryptionKey</Code><Message>The resource is not encrypted with a customer-supplied encryption key, but the request provided one.</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== BodyError::TooLarge
+-- direct
+413 Payload Too Large
+content-type: application/xml; charset=UTF-8
+content-length: 146
+cache-control: private, max-age=0
+body: 146 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>JSON request body exceeds the configured limit</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== BodyError::OutOfMemory
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 141
+cache-control: private, max-age=0
+body: 141 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Could not allocate request body buffer</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== BodyError::Unreadable
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 127
+cache-control: private, max-age=0
+body: 127 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Could not read request body</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== TimeOutOfRange::TimeOutOfRange
+-- direct
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 159
+cache-control: private, max-age=0
+body: 159 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket timestamp is outside the supported RFC 3339 range</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== InvalidDigest::InvalidDigest
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 123
+cache-control: private, max-age=0
+body: 123 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid base64 checksum</Message></Error>
+-- anonymous caller: same as direct
+
+== InvalidProjectId::InvalidProjectId
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 158
+cache-control: private, max-age=0
+body: 158 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>project must be a nonempty identifier of at most 256 bytes</Message></Error>
+-- anonymous caller: same as direct
+-- via ServiceError: same as direct
+-- anonymous caller, via ServiceError: same as direct
+
+== ProfileNameError::Native
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid bucket name</Message></Error>
+-- anonymous caller: same as direct
+
+== ProfileNameError::FakeGcsServer
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>invalid bucket name</Message></Error>
+-- anonymous caller: same as direct
+
+== MalformedEncoding::MalformedEncoding
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 122
+cache-control: private, max-age=0
+body: 122 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Malformed URI encoding</Message></Error>
+-- anonymous caller: same as direct
+
+== QueryError::TooLong
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 120
+cache-control: private, max-age=0
+body: 120 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Query exceeds 16 KiB</Message></Error>
+-- anonymous caller: same as direct
+
+== QueryError::Duplicate
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 133
+cache-control: private, max-age=0
+body: 133 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Duplicate query parameter: prefix</Message></Error>
+-- anonymous caller: same as direct
+
+== QueryError::Malformed
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 122
+cache-control: private, max-age=0
+body: 122 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Malformed URI encoding</Message></Error>
+-- anonymous caller: same as direct
+
+== ResumableError::NotFound
+-- direct
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 118
+cache-control: private, max-age=0
+body: 118 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code><Message>Upload session not found</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Gone
+-- direct
+410 Gone
+content-type: application/xml; charset=UTF-8
+content-length: 134
+cache-control: private, max-age=0
+body: 134 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload session is no longer active</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Refused
+-- direct
+410 Gone
+content-type: application/xml; charset=UTF-8
+content-length: 134
+cache-control: private, max-age=0
+body: 134 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload session is no longer active</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Cancelled
+-- direct
+499 <unknown status code>
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>clientClosedRequest</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::InvalidContentRange
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 137
+cache-control: private, max-age=0
+body: 137 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Failed to parse Content-Range header.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Overrun
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 243
+cache-control: private, max-age=0
+body: 243 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid request.  There were 10 byte(s) (or more) in the request body.  There should have been 4 byte(s) according to the Content-Range header.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::CompletedElsewhere(SessionUri)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 214
+cache-control: private, max-age=0
+body: 214 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::CompletedElsewhere(Grpc)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 202
+cache-control: private, max-age=0
+body: 202 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload was completed over gRPC, and this session URI cannot report that result; get the object instead</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Invalid
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 142
+cache-control: private, max-age=0
+body: 142 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload offset 7 does not match the session</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::Object(PreconditionFailed)
+-- direct
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 165 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== InvalidObjectName::Empty
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid object name</Message></Error>
+
+== InvalidObjectName::TooLong
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid object name</Message></Error>
+
+== InvalidObjectName::LineBreak
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid object name</Message></Error>
+
+== InvalidObjectName::DotSegment
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid object name</Message></Error>
+
+== InvalidObjectName::AcmeChallenge
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 119
+cache-control: private, max-age=0
+body: 119 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid object name</Message></Error>
+
+== HEAD::named missing object
+-- response
+404 Not Found
+content-type: application/xml; charset=UTF-8
+content-length: 175
+cache-control: private, max-age=0
+body: 0 bytes
+
+== HEAD::precondition failed
+-- response
+412 Precondition Failed
+content-type: application/xml; charset=UTF-8
+content-length: 165
+cache-control: private, max-age=0
+body: 0 bytes
+
+== HEAD::access denied
+-- response
+403 Forbidden
+content-type: application/xml; charset=UTF-8
+content-length: 271
+cache-control: private, max-age=0
+body: 0 bytes
+
+== bucket::required name
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Missing required name</Message></Error>
+
+== bucket::invalid name
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 121
+cache-control: private, max-age=0
+body: 121 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>name must be a string</Message></Error>
+
+== bucket::unsupported acl
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 215
+cache-control: private, max-age=0
+body: 215 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support bucket API setting acl; omit this setting (for example, create a bucket with only name).</Message></Error>
+
+== bucket::invalid location
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 147
+cache-control: private, max-age=0
+body: 147 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>The specified location constraint is not valid.</Message></Error>
+
+== bucket::invalid project
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 158
+cache-control: private, max-age=0
+body: 158 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>project must be a nonempty identifier of at most 256 bytes</Message></Error>
+
+== bucket::invalid timestamp
+-- response
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 159
+cache-control: private, max-age=0
+body: 159 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Bucket timestamp is outside the supported RFC 3339 range</Message></Error>
+
+== upload::invalid content type
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 127
+cache-control: private, max-age=0
+body: 127 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid Content-Type header</Message></Error>
+
+== upload::duplicate content type
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 129
+cache-control: private, max-age=0
+body: 129 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Duplicate Content-Type header</Message></Error>
+
+== upload::invalid framing
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 133
+cache-control: private, max-age=0
+body: 133 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid multipart/related framing</Message></Error>
+
+== upload::missing boundary
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 133
+cache-control: private, max-age=0
+body: 133 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid multipart/related framing</Message></Error>
+
+== upload::unsupported parameter
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 216
+cache-control: private, max-age=0
+body: 216 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support object API setting start; omit this option or header (for example, use projection=noAcl).</Message></Error>
+
+== upload::missing end boundary
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 139
+cache-control: private, max-age=0
+body: 139 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Missing end boundary in multipart body.</Message></Error>
+
+== upload::stored header
+-- response
+503 Service Unavailable
+content-type: application/xml; charset=UTF-8
+content-length: 140
+cache-control: private, max-age=0
+body: 140 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Invalid stored object response header</Message></Error>
+
+== XML PUT::malformed hash
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 125
+cache-control: private, max-age=0
+body: 125 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidDigest</Code><Message>Invalid x-goog-hash digest.</Message></Error>
+
+== XML PUT::unsupported algorithm
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 232
+cache-control: private, max-age=0
+body: 232 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>gcs-mimic does not support object API setting x-goog-hash algorithm; omit this option or header (for example, use projection=noAcl).</Message></Error>
+
+== XML PUT::invalid digest
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 125
+cache-control: private, max-age=0
+body: 125 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidDigest</Code><Message>Invalid x-goog-hash digest.</Message></Error>
+
+== XML PUT::duplicate algorithm
+-- response
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 125
+cache-control: private, max-age=0
+body: 125 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidDigest</Code><Message>Invalid x-goog-hash digest.</Message></Error>

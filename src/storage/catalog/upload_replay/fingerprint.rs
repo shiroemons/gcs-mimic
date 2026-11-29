@@ -219,7 +219,7 @@ mod tests {
     fn every_metadata_field_contributes_to_request_identity() {
         // The populated options name a canned ACL; both other requests differ from it.
         let mut metadata =
-            crate::storage::catalog::resumable::golden_tests::populated_options().metadata;
+            crate::storage::catalog::resumable::tests::golden::populated_options().metadata;
         metadata.override_unlocked_retention =
             crate::object::retention::UnlockedOverride::Requested;
         let expected = request(&metadata).digest().unwrap();

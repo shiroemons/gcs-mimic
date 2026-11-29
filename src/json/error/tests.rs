@@ -4,6 +4,9 @@ use crate::{
     storage::failure::test_support::denied,
 };
 
+mod domain;
+mod golden;
+
 #[test]
 fn a_long_malformed_body_is_not_quoted_back() {
     let parse = |input: &[u8]| {
