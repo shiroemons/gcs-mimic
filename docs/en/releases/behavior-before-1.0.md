@@ -81,6 +81,54 @@ plans. Each changes an answer that a client or an operator can observe. The
   for objects, and Storage v2 for buckets too. The code stays
   `UNAUTHENTICATED`. A refusal that names no permission, such as a held
   object, still answers `Login Required`.
+- An upload ID that the emulator cannot read, that names no session or a
+  session under another bucket, or whose session expired now answers
+  `NOT_FOUND` `No resumable write has this upload_id, or it has expired; call
+  StartResumableWrite to start the upload again` on QueryWriteStatus,
+  CancelResumableWrite and a resumed WriteObject or BidiWriteObject. These
+  calls answered `INTERNAL` `We encountered an internal error. Please try
+  again.`, which the Go, Java and C++ clients retry until their deadline.
+  Cloud Storage was recorded answering `INTERNAL` for an unknown ID; the
+  emulator now departs from that recording, following storage.proto, which
+  documents `NOT_FOUND` from QueryWriteStatus when the object does not exist.
+  Text that is no upload ID still answers `INVALID_ARGUMENT`.
+- QueryWriteStatus and a resumed write on a session that a JSON or XML session
+  URI completed answer `FAILED_PRECONDITION` `Upload was completed through a
+  JSON or XML session URI, and gRPC cannot report that result; call GetObject
+  instead` instead of `INTERNAL` `Invalid upload completion`.
+  CancelResumableWrite keeps answering `Upload has already been completed.`.
+
+## Resumable session URIs
+
+- A status request or DELETE on the JSON session URI, and a PUT on the XML
+  session URI, for a session that a Storage v2 write completed answer 400
+  `Upload was completed over gRPC, and this session URI cannot report that
+  result; get the object instead`, as plain text on JSON and as
+  `InvalidArgument` on XML. The JSON session URI used to answer 200 with the
+  stored Storage v2 object's bytes as a JSON array.
+- The XML session URI answers a session that a JSON initiation opened from
+  the stored object, without the initiation's `fields` and `projection`. A
+  `fields` selection that left out the generation, size or hashes made it
+  answer 503 `The completed upload has no stored object response.` for an
+  upload that had succeeded. The JSON session URI keeps applying them.
+- A PUT to an XML session that a refused final request ended, such as one
+  with a malformed checksum header or a completion that could not publish,
+  repeats that refusal with the same status, code and message, also after a
+  restart. It used to answer 204, which a client can take for a completed
+  upload. A 304 that a not-match precondition of a JSON initiation caused is
+  repeated the same way. A DELETE of such a session and every request on a
+  cancelled XML session still answer 204. An XML session that ended without a
+  kept refusal, through the JSON session URI or under an earlier release,
+  answers a PUT with 410 `InvalidArgument` `Upload session is no longer active`
+  instead of 204.
+- A PUT or DELETE with an upload ID on the XML URI of another object than the
+  session's answers 404 `NoSuchUpload` whatever state the session is in. On a
+  cancelled or ended session it used to answer 204.
+- A completed session row without a stored response, which the catalog schema
+  forbids, answers as corrupt stored data on every API: 503 or `UNAVAILABLE`
+  `Object storage is unavailable: stored data is corrupt; restore a valid data
+  directory`. It used to answer `internal storage failure (private backend
+  details withheld)`, which named no remedy.
 
 ## Storage v2 uploads
 
@@ -122,12 +170,22 @@ plans. Each changes an answer that a client or an operator can observe. The
 
 ## Compatibility and migration
 
-No configuration, catalog schema or stored data changes. A client that matched
-the field named in an unsupported-field error or the text of another error
-above, that sent a non-text idempotency token to a read, that sent a negative
-object precondition to a JSON route, that expected `application/octet-stream`
-as the stored type of a Storage v2 upload sent without one, or that relied on
-HEAD failing for an object with missing data, sees the answers above. The
-pinned SDKs send a UUID as the idempotency token and no negative precondition.
-A dry run of an import source whose custom time publication refuses now
-reports a blocking finding instead of passing.
+No configuration or catalog schema changes, and existing data directories open
+as before. An XML session that a refused request ended keeps the refusal in its
+options document as `{"refused": {...}}`, and a release that predates this form
+cannot open a catalog that holds one, as with the overrun form. Before going
+back to an earlier release, run this one until such sessions pass their
+seven-day deadline, when its maintenance deletes them, or start from a fresh
+data directory.
+
+A client that matched the field named in an unsupported-field error or the
+text of another error above, that sent a non-text idempotency token to a read,
+that sent a negative object precondition to a JSON route, that expected
+`application/octet-stream` as the stored type of a Storage v2 upload sent
+without one, that waited on `INTERNAL` for an unknown upload ID, that read a
+completed session through another API's session, that treated a 204 from an
+ended XML session as success, or that relied on HEAD failing for an object
+with missing data, sees the answers above. The pinned SDKs send a UUID as the
+idempotency token and no negative precondition, and none moves a session to
+another API on its own. A dry run of an import source whose custom time
+publication refuses now reports a blocking finding instead of passing.
