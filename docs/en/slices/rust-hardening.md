@@ -1036,6 +1036,28 @@ rusqlite writes that bypass those helpers.
   it into the batch job would hold the eight shared blocking threads longer
   under concurrent uploads. Size checks and checksum verification keep their
   order: verify, then make durable.
+
+  A run on 2026-11-29 compared this with hashing each batch inside the job
+  that writes it, the hasher state travelling with the writer. A release
+  build on an Apple M4 Pro (10 performance and 4 efficiency cores, macOS
+  27.2.1, the default 8 worker and 8 blocking threads) received one 256 MiB
+  JSON media upload from curl to the disk backend, then eight concurrent
+  32 MiB uploads. Four curl loops sent metadata GETs of a small object over
+  keep-alive connections throughout. Other Rust builds kept the load average
+  between 6.5 and 7.9. Each cell lists the runs in order; idle GETs had a
+  p99 of 0.29 to 0.41 ms in every run.
+
+  | Workload | Hashing on the receiving task | Hashing in the write job |
+  | --- | --- | --- |
+  | 256 MiB upload, elapsed (s) | 0.503, 0.477, 0.512 | 0.670, 1.021 |
+  | GET p99 during it (ms) | 0.30, 0.32, 0.32 | 0.30, 1.26 |
+  | 8 × 32 MiB, slowest upload (s) | 0.175, 0.102, 0.277 | 0.251, 0.256 |
+  | GET p99 during them (ms) | 0.71, 1.47, 1.01 | 0.85, 0.98 |
+
+  In the job, hashing and the write run one after the other, while the
+  receiving task otherwise hashes the next batch during the write. The single
+  upload took longer and the GETs gained nothing, so hashing stays on the
+  receiving task.
 - **Fault tests.** Tests that inject a fault mid-body grow their bodies to at
   least three batches, so the fault still lands mid-body.
 
