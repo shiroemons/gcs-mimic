@@ -1,9 +1,10 @@
 //! Process-local immutable blobs. Cloned response chunks retain their budget leases.
 
+use super::BlobId;
 use crate::cause::{MemoryBudget, MemoryExhausted};
 use bytes::Bytes;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io::{self, Read, Seek, SeekFrom},
     sync::{
         Arc, Mutex, MutexGuard, Weak,
@@ -173,8 +174,8 @@ impl Drop for Reservation {
 pub(super) struct Store {
     id: StoreId,
     budget: Arc<Budget>,
-    blobs: Mutex<HashMap<String, Arc<Blob>>>,
-    drafts: Mutex<HashMap<String, Box<Stage>>>,
+    blobs: Mutex<HashMap<BlobId, Arc<Blob>>>,
+    drafts: Mutex<HashMap<BlobId, Box<Stage>>>,
     failed: AtomicBool,
 }
 
@@ -219,13 +220,13 @@ impl Store {
     }
 
     /// The published blobs. A poisoned table fails the caller, and `is_healthy` reports it.
-    fn blobs(&self) -> Result<MutexGuard<'_, HashMap<String, Arc<Blob>>>, BlobError> {
+    fn blobs(&self) -> Result<MutexGuard<'_, HashMap<BlobId, Arc<Blob>>>, BlobError> {
         crate::sync::lock_checked(&self.blobs).map_err(|_| BlobError::Poisoned(Table::Blobs))
     }
 
     /// The drafts not yet published. A poisoned table fails the caller, and `is_healthy` reports
     /// it.
-    fn drafts(&self) -> Result<MutexGuard<'_, HashMap<String, Box<Stage>>>, BlobError> {
+    fn drafts(&self) -> Result<MutexGuard<'_, HashMap<BlobId, Box<Stage>>>, BlobError> {
         crate::sync::lock_checked(&self.drafts).map_err(|_| BlobError::Poisoned(Table::Drafts))
     }
 
@@ -246,10 +247,10 @@ impl Store {
         })
     }
 
-    pub(super) fn open(&self, id: &str) -> Result<Reader, BlobError> {
+    pub(super) fn open(&self, id: BlobId) -> Result<Reader, BlobError> {
         let blobs = self.blobs()?;
         let blob = blobs
-            .get(id)
+            .get(&id)
             .cloned()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "missing RAM blob"))?;
         Ok(Reader {
@@ -260,8 +261,8 @@ impl Store {
         })
     }
 
-    pub(super) fn remove(&self, id: &str) -> Result<(), BlobError> {
-        self.blobs()?.remove(id);
+    pub(super) fn remove(&self, id: BlobId) -> Result<(), BlobError> {
+        self.blobs()?.remove(&id);
         Ok(())
     }
 
@@ -285,12 +286,9 @@ impl Store {
         Ok(())
     }
 
-    pub(super) fn retain_ids(
-        &self,
-        selected: &std::collections::HashSet<&str>,
-    ) -> Result<(), BlobError> {
+    pub(super) fn retain_ids(&self, selected: &HashSet<BlobId>) -> Result<(), BlobError> {
         self.drafts()?.clear();
-        self.blobs()?.retain(|id, _| selected.contains(id.as_str()));
+        self.blobs()?.retain(|id, _| selected.contains(id));
         Ok(())
     }
 }
@@ -400,7 +398,7 @@ impl Stage {
         Ok(())
     }
 
-    pub(super) fn publish(mut self, id: String) -> Result<(), BlobError> {
+    pub(super) fn publish(mut self, id: BlobId) -> Result<(), BlobError> {
         self.flush_pending()?;
         let store = self.store.upgrade().ok_or(BlobError::Closed)?;
         let mut blobs = store.blobs()?;
@@ -493,13 +491,18 @@ impl Seek for Reader {
 mod tests {
     use super::*;
 
+    /// A fixed ID per number, so a test can name each blob it stores.
+    pub(super) fn id(number: u8) -> BlobId {
+        format!("{number:032x}").parse().unwrap()
+    }
+
     #[test]
     fn missing_draft_and_closed_store_keep_their_io_response() {
         let store = Store::new(2048);
         let stage = store.stage().unwrap();
-        let missing = store.checkpoint_draft("missing").err().unwrap();
+        let missing = store.checkpoint_draft(id(1)).err().unwrap();
         drop(store);
-        let closed = stage.publish("blob".into()).unwrap_err();
+        let closed = stage.publish(id(2)).unwrap_err();
         for (error, message) in [
             (missing, "missing RAM draft"),
             (closed, "RAM store is closed"),
@@ -518,7 +521,7 @@ mod tests {
     fn poisoned_blob_tables_and_disk_io_keep_the_same_object_response() {
         let store = Store::new(2048);
         store.poison_blob_table();
-        let poisoned = store.open("blob").err().unwrap();
+        let poisoned = store.open(id(1)).err().unwrap();
         let disk = io::Error::from(io::ErrorKind::Other);
         for error in [crate::object::ObjectError::from(poisoned), disk.into()] {
             let crate::object::ObjectError::Io(cause) = error else {
@@ -552,7 +555,7 @@ mod tests {
     #[test]
     fn missing_blob_has_not_found_io_kind() {
         assert_eq!(
-            Store::new(128).open("missing").err().unwrap().kind(),
+            Store::new(128).open(id(1)).err().unwrap().kind(),
             io::ErrorKind::NotFound
         );
     }
@@ -560,22 +563,18 @@ mod tests {
     #[test]
     fn retained_namespace_preserves_new_blobs_and_charges_old_reader_references() {
         let store = Store::new(2048);
-        for (id, body) in [("old", b"old"), ("new", b"new")] {
+        let (old, new) = (id(1), id(2));
+        for (blob, body) in [(old, b"old"), (new, b"new")] {
             let mut stage = store.stage().unwrap();
             stage.write(body).unwrap();
-            stage.publish(id.into()).unwrap();
+            stage.publish(blob).unwrap();
         }
-        let mut reader = store.open("old").unwrap();
+        let mut reader = store.open(old).unwrap();
         let chunk = reader.next_chunk(3).unwrap();
         let used = store.budget.used.load(Ordering::Acquire);
-        store
-            .retain_ids(&std::collections::HashSet::from(["new"]))
-            .unwrap();
-        assert!(store.open("old").is_err());
-        assert_eq!(
-            store.open("new").unwrap().next_chunk(3).unwrap(),
-            b"new"[..]
-        );
+        store.retain_ids(&HashSet::from([new])).unwrap();
+        assert!(store.open(old).is_err());
+        assert_eq!(store.open(new).unwrap().next_chunk(3).unwrap(), b"new"[..]);
         assert_eq!(store.budget.used.load(Ordering::Acquire), used);
         drop(reader);
         let chunk_held = store.budget.used.load(Ordering::Acquire);
@@ -583,7 +582,7 @@ mod tests {
         assert_eq!(chunk, b"old"[..]);
         drop(chunk);
         assert!(store.budget.used.load(Ordering::Acquire) < chunk_held);
-        store.remove("new").unwrap();
+        store.remove(new).unwrap();
         assert_eq!(store.budget.used.load(Ordering::Acquire), 0);
     }
 
@@ -592,10 +591,10 @@ mod tests {
         let store = Store::new(260);
         let mut stage = store.stage().unwrap();
         stage.write(b"body").unwrap();
-        stage.publish("blob".into()).unwrap();
-        let mut reader = store.open("blob").unwrap();
+        stage.publish(id(1)).unwrap();
+        let mut reader = store.open(id(1)).unwrap();
         let bytes = reader.next_chunk(4).unwrap();
-        store.remove("blob").unwrap();
+        store.remove(id(1)).unwrap();
         drop(reader);
         let full = store.stage().unwrap().write(b"new").unwrap_err();
         std::assert_matches!(full, BlobError::Exhausted, "{full:?}");
@@ -620,8 +619,8 @@ mod tests {
         let mut stage = store.stage().unwrap();
         stage.write(b"first").unwrap();
         stage.write(b"second").unwrap();
-        stage.publish("blob".into()).unwrap();
-        let mut reader = store.open("blob").unwrap();
+        stage.publish(id(1)).unwrap();
+        let mut reader = store.open(id(1)).unwrap();
         reader.seek(SeekFrom::Start(3)).unwrap();
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).unwrap();
@@ -663,18 +662,18 @@ mod tests {
         }
         assert_eq!(stage.chunks.len(), 1);
         std::assert_matches!(stage.write(b"c"), Err(BlobError::Exhausted));
-        stage.publish("tiny".into()).unwrap();
-        store.remove("tiny").unwrap();
+        stage.publish(id(1)).unwrap();
+        store.remove(id(1)).unwrap();
         store.stage().unwrap().write(b"reclaimed").unwrap();
     }
 
     #[test]
     fn empty_blobs_consume_their_registry_reservation() {
         let store = Store::new(128);
-        store.stage().unwrap().publish("empty".into()).unwrap();
+        store.stage().unwrap().publish(id(1)).unwrap();
         assert!(store.stage().is_err());
-        store.remove("empty").unwrap();
-        store.stage().unwrap().publish("new".into()).unwrap();
+        store.remove(id(1)).unwrap();
+        store.stage().unwrap().publish(id(2)).unwrap();
     }
 
     #[test]

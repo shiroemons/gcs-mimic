@@ -910,14 +910,12 @@ fn clear_replaced(connection: &mut Connection, batch: &SeedBatch) -> bool {
         crate::storage::catalog::BlobBackend::Memory(_) => {
             // Only the bounded prepared namespace is indexed; a full old catalog needs no growing
             // deletion journal.
-            let selected: Vec<_> = batch
+            let selected = batch
                 .entries
                 .iter()
-                .map(|entry| entry.publication.staged.blob_id().to_hex())
+                .map(|entry| entry.publication.staged.blob_id())
                 .collect();
-            let Err(error) =
-                backend.retain_memory_ids(&selected.iter().map(String::as_str).collect())
-            else {
+            let Err(error) = backend.retain_memory_ids(&selected) else {
                 return true;
             };
             crate::diagnostics::emit(
