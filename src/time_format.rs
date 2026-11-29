@@ -92,7 +92,7 @@ pub(crate) fn http_date(time: SystemTime) -> Result<String, TimeOutOfRange> {
 
 /// The header value for a response that omits `Expires` when its date cannot be rendered.
 pub(crate) fn http_date_value(time: SystemTime) -> Option<HeaderValue> {
-    HeaderValue::from_str(&http_date(time).ok()?).ok()
+    HeaderValue::try_from(http_date(time).ok()?).ok()
 }
 
 /// Render a stored time as RFC 3339 UTC with exactly three fractional digits, the precision
@@ -127,12 +127,12 @@ fn rfc3339(time: UnixNanos, fraction: Fraction) -> Result<String, TimeOutOfRange
         micros,
         ..
     } = civil_time(time)?;
-    let fraction = match fraction {
-        Fraction::Millis => format!("{:03}", micros / 1000),
-        Fraction::Micros => format!("{micros:06}"),
+    let (fraction, width) = match fraction {
+        Fraction::Millis => (micros / 1000, 3),
+        Fraction::Micros => (micros, 6),
     };
     Ok(format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{fraction}Z",
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{fraction:0width$}Z",
         daytime / 3600,
         daytime / 60 % 60,
         daytime % 60,
