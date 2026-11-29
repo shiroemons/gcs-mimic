@@ -94,7 +94,7 @@ fn open_locked_disk(
 ) -> Result<OpenedStorage, CatalogError> {
     Ok(OpenedStorage {
         connection: open_writable(&data_dir.join("catalog.sqlite3"))?,
-        backend: BlobBackend::Disk(data_dir.clone()),
+        backend: BlobBackend::Disk(Arc::from(data_dir.as_path())),
         lock: Some(lock),
         stored_version,
         data_dir,
@@ -274,7 +274,7 @@ fn upgrade_catalog(
     connection
         .prepare_cached("SELECT name, project, location, location_type, storage_class, labels, metageneration, time_created, updated FROM buckets LIMIT 0")?;
     let disk_dir = match backend {
-        BlobBackend::Disk(root) => Some(root.as_path()),
+        BlobBackend::Disk(root) => Some(root.as_ref()),
         BlobBackend::Memory(_) => None,
     };
     upgrade(connection, version, disk_dir)?;

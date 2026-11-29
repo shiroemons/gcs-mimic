@@ -290,11 +290,7 @@ async fn expired_restore_source_is_rechecked_after_pinning() {
         .unwrap_err();
     assert_eq!(error, ObjectError::ObjectNotFound);
     catalog
-        .discard_staged(objects::StagedBlob::pin(
-            &catalog.0.storage.backend,
-            &data.0,
-            id,
-        ))
+        .discard_staged(objects::StagedBlob::new(&catalog.0.storage.backend, id))
         .await;
     catalog.reclaim_if(objects::Journaled::SOME).await;
     assert_eq!(blob_count(&data.0), 0);

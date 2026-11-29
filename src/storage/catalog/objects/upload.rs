@@ -462,12 +462,9 @@ impl Catalog {
         // Cancellation must not release directory ownership during publication or cleanup.
         crate::task::spawn_supervised("object-upload", async move {
             let permit = Arc::new(permit);
-            let blob =
-                super::super::super::blob_id::BlobId::generate().map_err(object_unavailable)?;
-            let id = blob;
-            let stage = blob.staging_path(&catalog.0.storage.data_dir);
-            let published = blob.blob_path(&catalog.0.storage.data_dir);
-            let mut file = catalog.0.storage.backend.stage(&id, permit.clone()).await?;
+            let id = BlobId::generate().map_err(object_unavailable)?;
+            let backend = &catalog.0.storage.backend;
+            let mut file = backend.stage(&id, permit.clone()).await?;
             let result = async {
                 let uploaded = write_stream(
                     &mut file,
@@ -483,9 +480,7 @@ impl Catalog {
                     UploadSink::Memory(memory) => memory.publish(id)?,
                     UploadSink::Disk(file) => {
                         drop(file);
-                        catalog
-                            .publish_staged(stage.clone(), published.clone())
-                            .await?;
+                        backend.publish_staged_blob(&catalog, id).await?;
                     }
                 }
                 let commit = UploadCommit {
@@ -518,12 +513,7 @@ impl Catalog {
                     catalog.reclaim_if(*journaled).await
                 }
                 Ok(CommitOutcome::Replayed(_) | CommitOutcome::Unchanged(_)) | Err(_) => {
-                    catalog
-                        .discard_staged(StagedBlob {
-                            id,
-                            stage: (!catalog.0.storage.backend.is_memory()).then_some(stage),
-                        })
-                        .await;
+                    catalog.discard_staged(StagedBlob::new(backend, id)).await;
                 }
             }
             result.map(CommitOutcome::into_record)

@@ -396,6 +396,7 @@ impl Catalog {
             let blob = pinned.map_or(id, |(blob, _)| blob);
             let result = async {
                 let (pins, checkpoint) = catalog.claim_inputs(execution, checkpoint, claim).await?;
+                // `publish_transfer` publishes a RAM draft on the writer, before its transaction.
                 if !backend.is_memory() {
                     if pinned.is_none() {
                         let files = backend.clone();
@@ -404,10 +405,7 @@ impl Catalog {
                         })
                         .await??;
                     }
-                    let data_dir = &catalog.0.storage.data_dir;
-                    catalog
-                        .publish_staged(blob.staging_path(data_dir), blob.blob_path(data_dir))
-                        .await?;
+                    backend.publish_staged_blob(&catalog, blob).await?;
                 }
                 let publication = TransferPublication {
                     checkpoint,
@@ -437,8 +435,7 @@ impl Catalog {
             }
             .await;
             if result.is_err() && pinned.is_some() {
-                let storage = &catalog.0.storage;
-                let staged = objects::StagedBlob::pin(&storage.backend, &storage.data_dir, blob);
+                let staged = objects::StagedBlob::new(&catalog.0.storage.backend, blob);
                 catalog.discard_staged(staged).await;
             }
             catalog.0.maintenance.wake.notify_one();

@@ -230,7 +230,7 @@ struct Slot {
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 enum Namespace {
-    Disk(PathBuf),
+    Disk(Arc<Path>),
     Memory(crate::storage::memory::StoreId),
 }
 
@@ -367,7 +367,7 @@ fn pause_append_write(data_dir: &Path) {
 fn slot_count(data_dir: &Path) -> usize {
     crate::sync::lock(slots())
         .keys()
-        .filter(|(namespace, _, _)| matches!(namespace, Namespace::Disk(dir) if dir == data_dir))
+        .filter(|(namespace, _, _)| matches!(namespace, Namespace::Disk(dir) if **dir == *data_dir))
         .count()
 }
 

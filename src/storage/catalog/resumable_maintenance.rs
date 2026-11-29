@@ -170,7 +170,7 @@ pub(super) fn clean_session_files(
     data_dir: &Path,
     blob_id: &BlobId,
 ) -> Result<(), CatalogError> {
-    clean_session_storage(connection, &BlobBackend::Disk(data_dir.to_owned()), blob_id)
+    clean_session_storage(connection, &BlobBackend::Disk(data_dir.into()), blob_id)
 }
 
 fn clean_session_storage(

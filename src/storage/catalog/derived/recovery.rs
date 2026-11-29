@@ -111,7 +111,7 @@ fn validate_retained(
         return Err(object_unavailable("invalid derived sources"));
     }
     super::super::blob_backend::restore_disk_draft(data_dir, id)?;
-    let stage = stage_path(data_dir, id);
+    let stage = id.staging_path(data_dir);
     let mut output = fs::OpenOptions::new().write(true).read(true).open(stage)?;
     if output.metadata()?.len() < progress.offset {
         return Err(object_unavailable(
@@ -144,7 +144,7 @@ fn validate_retained(
         ));
     }
     for source in sources {
-        let metadata = fs::symlink_metadata(stage_path(data_dir, &source.id))?;
+        let metadata = fs::symlink_metadata(source.id.staging_path(data_dir))?;
         if !metadata.is_file() || metadata.len() != source.size {
             return Err(object_unavailable("invalid pinned derived source"));
         }
