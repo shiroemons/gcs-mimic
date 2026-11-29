@@ -427,7 +427,7 @@ pub(crate) struct BucketPredefinedAcls {
 }
 
 const UBLA_INSERT_ACL: &str = "Cannot use ACL API to set bucket policy when object policies are disabled, must use IAM API instead.";
-const UBLA_UPDATE_ACL: &str = "Cannot use ACL API to update bucket policy when uniform bucket-level access is enabled. Read more at https://cloud.google.com/storage/docs/uniform-bucket-level-access";
+pub(super) const UNIFORM_ACCESS_UPDATE_BUCKET_ACL: &str = "Cannot use ACL API to update bucket policy when uniform bucket-level access is enabled. Read more at https://cloud.google.com/storage/docs/uniform-bucket-level-access";
 
 /// Reads `predefinedAcl` and `predefinedDefaultObjectAcl` of a bucket write. Cloud Storage
 /// rejects them under uniform bucket-level access and names the accepted values when one is
@@ -481,7 +481,7 @@ pub(crate) fn bucket_predefined_acls(
     if uniform_access == UniformAccess::Enabled {
         return Err(ApiError::invalid(match write {
             BucketAclWrite::Insert => UBLA_INSERT_ACL,
-            BucketAclWrite::Update => UBLA_UPDATE_ACL,
+            BucketAclWrite::Update => UNIFORM_ACCESS_UPDATE_BUCKET_ACL,
         }));
     }
     if write == BucketAclWrite::Insert {
