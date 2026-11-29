@@ -241,7 +241,7 @@ fn helper() { super::server::call(); }
     );
     for file in [
         "src/clock/tests.rs",
-        "src/storage/catalog_tests.rs",
+        "src/storage/tests/catalog.rs",
         "src/test_support.rs",
     ] {
         assert!(!production_file(file), "{file}");

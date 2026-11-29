@@ -235,33 +235,9 @@ impl Baseline {
 
 #[cfg(test)]
 mod tests {
+    use super::super::test_support::TempRoot;
     use super::*;
     use std::assert_matches;
-
-    struct TempRoot(std::path::PathBuf);
-
-    impl TempRoot {
-        fn new() -> Self {
-            let path = std::env::temp_dir().join(format!(
-                "gcs-mimic-lint-{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-            fs::create_dir_all(path.join("xtask")).unwrap();
-            Self(path)
-        }
-    }
-
-    impl Drop for TempRoot {
-        fn drop(&mut self) {
-            if let Err(error) = fs::remove_dir_all(&self.0) {
-                eprintln!("lint test directory cleanup failed: {error}");
-            }
-        }
-    }
 
     fn finding(line: usize) -> Finding {
         Finding::new(SAMPLE_RULE, "src/example.rs", line)
@@ -296,7 +272,8 @@ mod tests {
     #[test]
     fn shared_and_target_files_are_isolated_and_each_rejects_growth_and_staleness() {
         let directory = TempRoot::new();
-        let root = &directory.0;
+        let root = directory.path();
+        fs::create_dir_all(root.join("xtask")).unwrap();
         let shared = [Finding::new(SAMPLE_RULE, "src/shared.rs", 1)];
         fs::write(root.join(FILE), Baseline::from_findings(&shared).render()).unwrap();
         for (target, count) in [

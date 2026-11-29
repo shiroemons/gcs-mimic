@@ -648,3 +648,71 @@ as facts rather than as a baseline.
 
 The incremental build recompiled only `gcs-mimic` on both sides. On this
 change that crate no longer contains the generated code.
+
+## Test layout, 2026-11-29
+
+`just check` passed on the source in which a module's tests live in
+`foo/tests.rs`, or in files under `foo/tests/`, declared by
+`#[cfg(test)] mod tests;`. The 44 `*_tests.rs` files and 7 `*_tests/`
+directories moved under the `tests` module of the module they sat beside:
+
+- `foo/bar_tests.rs` became `foo/tests/bar.rs`, declared from `foo/tests.rs`,
+  and the files of `foo/bar_tests/` moved to `foo/tests/bar/`, golden data
+  included.
+- The ACL snapshot, blob-store durability and XML error golden tests, the only
+  tests of their modules, became `acl/tests.rs`, `blob_backend/tests.rs` and
+  `error_mapping/tests.rs`. `appendable/tests/owner_tests.rs` became
+  `appendable/tests/owner.rs`.
+- Eleven inline `mod tests { .. }` blocks that gained children moved
+  unchanged into `foo/tests.rs` first, in a commit of their own.
+
+Only paths and visibility changed in the moved code. Each `super::` chain in a
+moved file gained one step, and the signing fixtures one `../`. The golden
+paths, and the test names that three tests pass with `--exact` to the child
+process they start, name the new modules; each name is in the test list.
+`json::tests`, `error::tests` and `storage::failure::tests` are `pub(crate)`
+so that other modules reach the shared fixtures, and the catalog fixture
+`bucket` is `pub(in crate::storage)`. Under `storage::catalog::tests::memory`,
+the `appendable` and `resumable` tests now shadow the catalog modules of those
+names, so the appendable test names `catalog::appendable` and
+`catalog::resumable` by path. The three error goldens changed only their
+header lines, which name the test that writes them and the command that
+rewrites them.
+
+The library listed 2,861 tests before both commits and after each. After the
+move, every name was the old one with its module path mapped, and the 477
+moved tests passed. Its Rust lane passed 4,234 tests with the same Pub/Sub
+case ignored, two more than the previous run:
+
+- `lint::test_layout::tests::names_where_test_files_and_directories_go`
+  checks where a `*_tests.rs` file and a `*_tests/` directory go, beside a
+  module and at any depth inside a `tests/` directory, and that the test
+  layout, a file named like `contests.rs` and data files are not reported.
+- `lint::test_layout::tests::reports_each_test_file_and_directory_in_the_tree`
+  builds a small tree in a temporary directory and gets exactly its two
+  `*_tests/` directories and one `*_tests.rs` file back, in path order.
+
+`layout::test_files` runs in `cargo xtask lint`. With an empty
+`src/storage/stray_tests/` directory in place, the gate failed and named
+`src/storage/tests/stray/`. The check and `production_file` share one walk
+of the source tree and one test of whether a path lies in a `tests/`
+directory, and the ratchet and layout tests share one temporary root. The
+gate no longer reads a `*_tests` name as test code.
+
+The ledger renamed the IDs of the moved tests in 318 lines: rows, acceptance
+cases and earlier verification records. The commands of earlier runs stay as
+they were run. DESIGN-105 records this run for the two added tests and the
+Rules table test, under `DESIGN-105-LINTS`. The slice plans, the Japanese
+gRPC object I/O page, the gap ledger and the public contract review name the
+new paths; dated evidence keeps the old ones.
+
+The check covers only `*_tests` files and directories. Ten test-only modules
+declared under other names outside a `tests/` directory, such as
+`grpc/v2/update_copy/request_refusals.rs`, and 46 inline `tests` modules
+over 200 lines stay in place; the slice plan lists them.
+
+The production gate counted zero new violations, zero ratcheted findings and
+nine reasoned suppressions on the host. The test-clock baseline rows of the
+two resumable test files moved with the same counts. The cross-target checks
+counted zero new Clippy violations and zero ratcheted findings for Windows
+MSVC, Linux GNU and Linux musl. The ledger check validated 611 feature rows.
