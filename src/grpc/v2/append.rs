@@ -21,15 +21,6 @@ use crate::{
 };
 use tonic::{Status, codegen::tokio_stream::Stream};
 
-pub(super) fn is_append(first: &pb::BidiWriteObjectRequest) -> bool {
-    use pb::bidi_write_object_request::FirstMessage;
-    match &first.first_message {
-        Some(FirstMessage::AppendObjectSpec(_)) => true,
-        Some(FirstMessage::WriteObjectSpec(spec)) => spec.appendable == Some(true),
-        _ => false,
-    }
-}
-
 /// What a BidiWriteObject acknowledgement reports in its write status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Acknowledgement {
