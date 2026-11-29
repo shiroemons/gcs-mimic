@@ -1,6 +1,9 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
-use crate::time_format::{TimestampError, parse_nanosecond_timestamp, parse_timestamp};
+use crate::{
+    object::CustomTime,
+    time_format::{TimestampError, parse_nanosecond_timestamp, parse_timestamp},
+};
 use serde::{
     Deserialize, Serialize,
     de::{self, MapAccess, Visitor},
@@ -44,6 +47,12 @@ enum Kind {
     RetentionMode,
     #[error("source retention mode requires a nonzero retain-until time")]
     RetentionUntil,
+    /// RFC 3339 text that publication still refuses as a custom time, such as year 0000 or ten
+    /// fractional digits; the inner error is publication's own refusal.
+    #[error(
+        "custom time outside the protobuf Timestamp form; use a year from 0001 and at most nine fractional digits"
+    )]
+    CustomTime(#[source] crate::object::ObjectError),
     #[error("malformed bucket percent escape; restore the escaped directory name")]
     Escape,
     #[error("decoded bucket must be UTF-8; restore the original snapshot")]
@@ -247,6 +256,18 @@ pub(crate) fn is_unset_time(input: &str) -> Result<bool, TimestampError> {
     Ok(input.is_empty() || parse_timestamp(input)? == crate::clock::YEAR_ONE_MICROS)
 }
 
+/// A source custom time, or `None` when the source leaves it unset (empty or the zero time).
+/// The source text must first be an exact-microsecond RFC 3339 timestamp; it then goes through
+/// the parser publication validates it with, so every time the scan accepts publishes.
+pub(super) fn custom_time(input: &str) -> Result<Option<CustomTime>, CodecError> {
+    if is_unset_time(input)? {
+        return Ok(None);
+    }
+    CustomTime::parse(input.to_owned())
+        .map(Some)
+        .map_err(|error| CodecError(Kind::CustomTime(error)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -445,12 +466,13 @@ mod tests {
     }
 
     #[test]
-    fn import_preflight_accepts_some_custom_times_that_publication_rejects() {
+    fn import_preflight_refuses_the_custom_times_that_publication_refuses() {
         use crate::{
             metadata_error::MetadataError,
             object::{ObjectError, ObjectMetadataUpdate, Patch},
         };
 
+        // Both are exact-microsecond RFC 3339 text that publication refuses.
         for input in ["1969-12-31T23:59:59.0000000000Z", "0000-12-31T23:59:59Z"] {
             assert_eq!(is_unset_time(input), Ok(false), "{input}");
             let update = ObjectMetadataUpdate {
@@ -462,7 +484,26 @@ mod tests {
                 Err(ObjectError::Metadata(MetadataError::CustomTime)),
                 "{input}"
             );
+            let error = custom_time(input).unwrap_err();
+            std::assert_matches!(
+                error.0,
+                Kind::CustomTime(ObjectError::Metadata(MetadataError::CustomTime)),
+                "{input}"
+            );
+            assert_eq!(
+                error.to_string(),
+                "custom time outside the protobuf Timestamp form; use a year from 0001 and at most nine fractional digits",
+                "{input}"
+            );
         }
+        // Nine digits publish with their spelling; the earlier RFC 3339 refusals keep theirs.
+        let nine = "1969-12-31T23:59:59.000000000Z";
+        assert_eq!(custom_time(nine).unwrap().unwrap().as_str(), nine);
+        for unset in ["", "0001-01-01T00:00:00Z"] {
+            assert!(custom_time(unset).unwrap().is_none(), "{unset:?}");
+        }
+        let error = custom_time("2026-01-01T00:00:00.000000001Z").unwrap_err();
+        std::assert_matches!(error.0, Kind::Timestamp(_), "{error:?}");
     }
 
     #[test]

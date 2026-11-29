@@ -6,7 +6,7 @@ use gcs_mimic::testing::{
     import::{self, Fingerprint, MetadataMode, Options, SourcePlatform},
     storage::{
         Catalog,
-        admin::{AdminError, BucketName, ObjectName, Origin},
+        admin::{BucketName, ObjectName, Origin},
     },
 };
 use serde_json::{Value, json};
@@ -736,8 +736,10 @@ fn filesystem_import_preserves_classes_and_custom_time_through_resume_and_restar
     }
 }
 
+/// Publication refuses year 0000 and ten fractional digits in a custom time, so the scan refuses
+/// them too, before an import creates anything.
 #[test]
-fn filesystem_import_rejects_preflight_only_custom_times_at_publication() {
+fn filesystem_import_preflight_blocks_custom_times_that_publication_refuses() {
     for custom_time in ["0000-12-31T23:59:59Z", "1969-12-31T23:59:59.0000000000Z"] {
         let (_dir, options) = fixture();
         let mut attrs: Value = serde_json::from_slice(ATTRS).unwrap();
@@ -748,38 +750,36 @@ fn filesystem_import_rejects_preflight_only_custom_times_at_publication() {
         )
         .unwrap();
 
-        let summary = import::inspect(options.clone(), Vec::new(), Vec::new()).unwrap();
-        assert!(summary.complete && summary.eligible, "{custom_time}");
-        assert_eq!(summary.eligible_objects, 2);
-        assert_eq!(summary.blocking_findings, 0);
+        let mut output = Vec::new();
+        let summary = import::inspect(options.clone(), &mut output, Vec::new()).unwrap();
+        assert!(summary.complete && !summary.eligible, "{custom_time}");
+        assert_eq!(summary.blocking_findings, 1, "{custom_time}");
+        let findings: Vec<Value> = std::str::from_utf8(&output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .filter_map(|page| page["page"]["findings"].as_array().cloned())
+            .flatten()
+            .collect();
+        assert_eq!(findings.len(), 1, "{custom_time}: {findings:?}");
+        assert_eq!(findings[0]["diagnostic"]["key"], "bucket-one/a:CustomTime");
+        assert_eq!(
+            findings[0]["reason"],
+            "custom time outside the protobuf Timestamp form; use a year from 0001 and at most nine fractional digits"
+        );
+        assert_eq!(findings[0]["original"], custom_time);
+        assert_eq!(findings[0]["blocking"], true);
         assert!(!options.destination.exists());
 
         let error = execute(options.clone()).unwrap_err();
-        let import::ImportError::Admin(AdminError::Invalid(reason)) = error else {
+        let import::ImportError::Invalid(reason) = error else {
             panic!("{custom_time}: {error:?}");
         };
         assert_eq!(
             reason,
-            concat!(
-                "Parse Error: Invalid value for type.googleapis.com/google.protobuf.Timestamp ",
-                "field: 'Field 'customTime', Illegal timestamp format; ",
-                "timestamps must end with 'Z' or have a valid timezone offset.'.",
-            )
+            "import preflight found blockers; restore an immutable supported snapshot and retry"
         );
-        runtime().block_on(async {
-            let catalog = Catalog::open(&options.destination).await.unwrap();
-            assert!(catalog.import_journal().in_progress().await.unwrap());
-            let admin = catalog.admin(Origin::Import);
-            let bucket = BucketName::new("bucket-one").unwrap();
-            assert!(admin.get_bucket(&bucket).await.unwrap().is_some());
-            std::assert_matches!(
-                admin
-                    .get_object(&bucket, &ObjectName::new("a").unwrap(), None)
-                    .await,
-                Err(AdminError::NotFound)
-            );
-            catalog.close().await.unwrap();
-        });
+        assert!(!options.destination.exists(), "{custom_time}");
     }
 }
 
