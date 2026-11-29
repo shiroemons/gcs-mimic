@@ -77,12 +77,20 @@ pub(super) fn insert_body(bucket: &mut pb::Bucket) -> Result<Map<String, Value>,
 fn bucket_outputs(bucket: &mut pb::Bucket, current: Option<&pb::Bucket>) -> Result<(), Status> {
     if let Some(current) = current {
         let defaults = pb::Bucket::default();
-        macro_rules! unchanged { ($($field:ident),* $(,)?) => { $(
-            if bucket.$field != defaults.$field && bucket.$field != current.$field {
-                return Err(unsupported(concat!("changing legacy bucket read-only field ", stringify!($field), "; keep its fetched value")));
-            }
-            bucket.$field = Default::default();
-        )* }; }
+        macro_rules! unchanged {
+            ($($field:ident),* $(,)?) => {
+                $(
+                    if bucket.$field != defaults.$field && bucket.$field != current.$field {
+                        return Err(unsupported(concat!(
+                            "changing legacy bucket read-only field ",
+                            stringify!($field),
+                            "; keep its fetched value"
+                        )));
+                    }
+                    bucket.$field = Default::default();
+                )*
+            };
+        }
         unchanged!(
             id,
             project_number,
@@ -175,13 +183,22 @@ pub(super) fn object_outputs(
     current: Option<&pb::Object>,
 ) -> Result<(), ObjectError> {
     let defaults = pb::Object::default();
-    macro_rules! unchanged { ($($field:ident),* $(,)?) => { $(
-        if let Some(current) = current
-            && value.$field != defaults.$field && value.$field != current.$field {
-            return Err(ObjectError::UnsupportedMetadata(format!("read-only {} must retain its fetched value", stringify!($field))));
-        }
-        value.$field = Default::default();
-    )* }; }
+    macro_rules! unchanged {
+        ($($field:ident),* $(,)?) => {
+            $(
+                if let Some(current) = current
+                    && value.$field != defaults.$field
+                    && value.$field != current.$field
+                {
+                    return Err(ObjectError::UnsupportedMetadata(format!(
+                        "read-only {} must retain its fetched value",
+                        stringify!($field)
+                    )));
+                }
+                value.$field = Default::default();
+            )*
+        };
+    }
     unchanged!(
         metageneration,
         time_deleted,
