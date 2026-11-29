@@ -480,7 +480,7 @@ impl Storage {
             &project,
             self.state.clock.now(),
             self.compat_profile,
-            &self.state.default_location,
+            self.state.default_location,
         )?;
         let record = self.state.catalog.insert_bucket(record).await?;
         Ok(Response::new(convert::bucket(&record)))

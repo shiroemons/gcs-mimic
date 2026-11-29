@@ -507,7 +507,7 @@ async fn insert(
         &params.project,
         state.clock.now(),
         profile,
-        &state.default_location,
+        state.default_location,
     )?;
     if record.object_retention_enabled && !params.enable_object_retention {
         return Err(ApiError::invalid(

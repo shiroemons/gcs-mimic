@@ -41,7 +41,7 @@ fn parsed(text: &str) -> Vec<super::super::InitEntry> {
         Form::File,
         "local-project",
         &SystemClock,
-        "US",
+        crate::bucket::Location::US,
         None,
     )
     .unwrap()
@@ -180,7 +180,7 @@ fn startup_accepts(members: serde_json::Value) -> bool {
         Form::File,
         "local-project",
         &SystemClock,
-        "US",
+        crate::bucket::Location::US,
         None,
     )
     .is_ok()
@@ -473,7 +473,7 @@ fn env_is_one_single_quoted_line_of_the_compact_document() {
         Form::Inline,
         "local-project",
         &SystemClock,
-        "US",
+        crate::bucket::Location::US,
         None,
     )
     .unwrap();

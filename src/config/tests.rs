@@ -1135,11 +1135,14 @@ fn default_location_validates_precedence_and_native_profile() {
         &["--default-location", "US"],
         ["US".to_owned(), "EU".into(), "ASIA".into(), "US".into()],
         ConfigDraft::load,
-        |config| config.default_location,
+        |config| config.default_location.as_str().to_owned(),
     );
     std::fs::write(&file, r#"{"default_location":null}"#).unwrap();
     assert_eq!(
-        ConfigDraft::load(&args, &empty).unwrap().default_location,
+        ConfigDraft::load(&args, &empty)
+            .unwrap()
+            .default_location
+            .as_str(),
         "US"
     );
     std::fs::write(&file, r#"{"default_location":"EU"}"#).unwrap();
@@ -1151,7 +1154,10 @@ fn default_location_validates_precedence_and_native_profile() {
     for value in ["US", "EU", "ASIA", "ASIA-NORTHEAST1", "EUR4", "NAM4"] {
         let args = ["--default-location", value].map(str::to_owned);
         assert_eq!(
-            ConfigDraft::load(&args, &empty).unwrap().default_location,
+            ConfigDraft::load(&args, &empty)
+                .unwrap()
+                .default_location
+                .as_str(),
             value
         );
         let mut args = args.to_vec();
@@ -1170,7 +1176,10 @@ fn default_location_validates_precedence_and_native_profile() {
     ] {
         let args = ["--default-location", value].map(str::to_owned);
         assert_eq!(
-            ConfigDraft::load(&args, &empty).unwrap().default_location,
+            ConfigDraft::load(&args, &empty)
+                .unwrap()
+                .default_location
+                .as_str(),
             expected
         );
     }

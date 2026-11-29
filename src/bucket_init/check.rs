@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     auth::valid_project_id,
-    bucket::resource::parse_insert,
+    bucket::{Location, resource::parse_insert},
     diagnostics::{DiagnosticSource, Diagnostics},
     profile::CompatProfile,
 };
@@ -306,7 +306,15 @@ pub(super) fn native(
 ) {
     let mut resource = serde_json::Map::from_iter([("name".into(), json!("example-bucket"))]);
     resource.insert(field.into(), value.clone());
-    if parse_insert(&resource, "local-project", now, CompatProfile::Native, "US").is_err() {
+    if parse_insert(
+        &resource,
+        "local-project",
+        now,
+        CompatProfile::Native,
+        Location::US,
+    )
+    .is_err()
+    {
         diagnostics.record(
             Reason::Native,
             key.into(),

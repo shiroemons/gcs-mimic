@@ -6,8 +6,9 @@ use crate::bucket::resource::{
     parse_uniform_access,
 };
 use crate::bucket::{
-    BucketMetadataUpdate, BucketRecord, LocationKind, RetentionPolicyUpdate, SoftDeletedBucket,
-    StorageClass, UniformAccess, Versioning, VersioningUpdate, cors_value, valid_label,
+    BucketMetadataUpdate, BucketRecord, Location, LocationKind, RetentionPolicyUpdate,
+    SoftDeletedBucket, StorageClass, UniformAccess, Versioning, VersioningUpdate, cors_value,
+    valid_label,
 };
 use crate::bucket::{autoclass::AutoclassState, lifecycle::LifecycleRules};
 use crate::etag::bucket_etag;
@@ -26,7 +27,7 @@ pub fn parse_insert(
     project: &str,
     now: SystemTime,
 ) -> Result<BucketRecord, ApiError> {
-    parse_insert_with_profile(bytes, project, now, CompatProfile::Native, "US")
+    parse_insert_with_profile(bytes, project, now, CompatProfile::Native, Location::US)
 }
 
 /// The fake-gcs-server profile keeps fake-gcs-server's wording; Cloud Storage reports a parser position.
@@ -55,7 +56,7 @@ pub(crate) fn parse_insert_with_profile(
     project: &str,
     now: SystemTime,
     profile: CompatProfile,
-    default_location: &str,
+    default_location: Location,
 ) -> Result<BucketRecord, ApiError> {
     // An invalid project is reported before a malformed body.
     crate::auth::validate_project_id(project)?;
