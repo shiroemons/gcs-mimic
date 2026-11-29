@@ -212,7 +212,7 @@ mod tests {
         let worker = run(
             Arc::downgrade(&catalog.0),
             catalog.0.notifications.wake.clone(),
-            Endpoint::parse("127.0.0.1:1").unwrap(),
+            "127.0.0.1:1".parse::<Endpoint>().unwrap(),
             TaskHealth::default(),
         );
         tokio::pin!(worker);
@@ -243,7 +243,7 @@ mod tests {
         let worker = catalog.clone();
         let health = TaskHealth::default();
         let attempted = tokio::spawn(async move {
-            let endpoint = Endpoint::parse("127.0.0.1:1").unwrap();
+            let endpoint = "127.0.0.1:1".parse::<Endpoint>().unwrap();
             attempt(&worker, &endpoint, &health).await.map(drop)
         });
         for _ in 0..64 {

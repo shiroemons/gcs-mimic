@@ -879,7 +879,9 @@ async fn ram_last_catalog_drop_wakes_and_releases_an_idle_notification_publisher
         }
         catalog
             .start_notification_publisher(
-                crate::notification::Endpoint::parse("127.0.0.1:1").unwrap(),
+                "127.0.0.1:1"
+                    .parse::<crate::notification::Endpoint>()
+                    .unwrap(),
             )
             .unwrap();
         eventually_async("the publisher to hold the attempt permit", || async {

@@ -16,7 +16,7 @@ fn endpoints_reject_production_metadata_and_ambiguous_origins() {
         "http://localhost:8085/path",
         "http://localhost:8085/?x=y",
     ] {
-        assert!(Endpoint::parse(value).is_err(), "{value}");
+        assert!(value.parse::<Endpoint>().is_err(), "{value}");
     }
     for value in [
         "localhost:8085",
@@ -25,7 +25,7 @@ fn endpoints_reject_production_metadata_and_ambiguous_origins() {
         "pubsub:8085",
         "192.168.1.3:8085",
     ] {
-        assert!(Endpoint::parse(value).is_ok(), "{value}");
+        assert!(value.parse::<Endpoint>().is_ok(), "{value}");
     }
 }
 
@@ -37,7 +37,7 @@ async fn dns_resolution_rejects_alternate_public_and_metadata_ipv4_notation() {
         "2852039166:8085",
         "[::ffff:169.254.169.254]:8085",
     ] {
-        if let Ok(endpoint) = Endpoint::parse(host) {
+        if let Ok(endpoint) = host.parse::<Endpoint>() {
             assert!(endpoint.address().await.is_err(), "{host}");
         }
     }
@@ -47,7 +47,12 @@ async fn dns_resolution_rejects_alternate_public_and_metadata_ipv4_notation() {
 async fn topic_names_are_encoded_before_entering_the_pubsub_request_path() {
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<Endpoint>()
+        .unwrap();
     let server = crate::task::spawn_supervised("encoded-topic-test", async move {
         let (socket, _) = listener.accept().await.unwrap();
         let mut reader = tokio::io::BufReader::new(socket);
@@ -91,7 +96,12 @@ async fn topic_names_are_encoded_before_entering_the_pubsub_request_path() {
 async fn publish_uses_checked_local_rest_origin_and_requires_one_acknowledgement() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<Endpoint>()
+        .unwrap();
     for (status, response, refusal) in [
         (200, r#"{"messageIds":["first"]}"#.to_owned(), None),
         (
@@ -158,7 +168,12 @@ async fn publish_uses_checked_local_rest_origin_and_requires_one_acknowledgement
 async fn topic_lookup_separates_missing_from_unconfirmed() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<Endpoint>()
+        .unwrap();
     for (status, expected) in [
         (200, "found"),
         (404, "missing"),
@@ -212,7 +227,12 @@ async fn topic_lookup_separates_missing_from_unconfirmed() {
 async fn topic_lookup_without_a_usable_answer_is_unreachable() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<Endpoint>()
+        .unwrap();
     let topic: Topic = "//pubsub.googleapis.com/projects/p/topics/topic"
         .parse()
         .unwrap();
