@@ -38,9 +38,10 @@ mod upload_replay;
 pub(crate) use resumable::ResumableSession;
 pub(crate) use resumable::{CompletedThrough, ResumableError};
 pub(crate) use resumable::{
-    Overrun, Progress, ResumableOptions, SessionId, SessionLease, SessionState, StoredCompletion,
+    Overrun, Progress, ResumableOptions, SessionId, SessionLease, SessionRefusal, SessionState,
+    StoredCompletion,
 };
-pub(crate) use resumable_transfer::{ChunkEnd, ChunkWait, ResumableChunk, Written};
+pub(crate) use resumable_transfer::{ChunkEnd, ChunkWait, FinalRefusal, ResumableChunk, Written};
 pub(crate) use upload_replay::UploadAclSnapshot;
 pub(crate) use upload_replay::{CopyReplay, CopyReplaySource, ReplayInvocation, UploadCheck};
 

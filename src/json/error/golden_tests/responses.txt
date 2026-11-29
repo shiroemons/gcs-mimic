@@ -2549,6 +2549,13 @@ content-type: text/plain; charset=utf-8
 body: 34 bytes, no final newline
 Upload session is no longer active
 
+== ResumableError::Refused
+-- response
+410 Gone
+content-type: text/plain; charset=utf-8
+body: 34 bytes, no final newline
+Upload session is no longer active
+
 == ResumableError::Cancelled
 -- response
 499 <unknown status code>

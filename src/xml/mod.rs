@@ -393,10 +393,31 @@ impl Error {
         if let Some(denied) = &self.denied {
             denied.log();
         }
+        ErrorDocument {
+            status: self.status(),
+            code: self.code.as_str(),
+            message: &self.message,
+            details: self.details.as_deref(),
+        }
+        .response(body_mode)
+    }
+}
+
+/// The parts of an XML error answer. A resumable session that a refused request ended keeps
+/// them, so that later requests repeat that answer as it was sent.
+struct ErrorDocument<'a> {
+    status: StatusCode,
+    code: &'a str,
+    message: &'a str,
+    details: Option<&'a str>,
+}
+
+impl ErrorDocument<'_> {
+    fn response(&self, body_mode: ErrorBody) -> Response<Full<Bytes>> {
         let mut document = XmlWriter::new("Error", Namespace::None);
-        document.element("Code", self.code.as_str());
-        document.element("Message", &self.message);
-        if let Some(details) = &self.details {
+        document.element("Code", self.code);
+        document.element("Message", self.message);
+        if let Some(details) = self.details {
             document.element("Details", details);
         }
         let body = document.finish();
@@ -405,7 +426,7 @@ impl Error {
             ErrorBody::Omit => Bytes::new(),
             ErrorBody::Include => Bytes::from(body),
         });
-        *response.status_mut() = self.status();
+        *response.status_mut() = self.status;
         let headers = response.headers_mut();
         headers.insert("content-length", content_length);
         headers.insert(

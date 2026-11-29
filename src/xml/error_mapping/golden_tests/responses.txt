@@ -1408,6 +1408,17 @@ body: 134 bytes, no final newline
 -- anonymous caller: same as direct
 -- named object: same as direct
 
+== ResumableError::Refused
+-- direct
+410 Gone
+content-type: application/xml; charset=UTF-8
+content-length: 134
+cache-control: private, max-age=0
+body: 134 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload session is no longer active</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
 == ResumableError::Cancelled
 -- direct
 499 <unknown status code>

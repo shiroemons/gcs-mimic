@@ -364,6 +364,7 @@ async fn timestamp_writes_floor_microseconds_across_publication_routes() {
                     options,
                     catalog_wait: tokio::sync::watch::channel(crate::storage::ChunkWait::Transfer)
                         .0,
+                    refusal: crate::storage::FinalRefusal::Abort,
                 },
                 body(),
                 catalog.admit_object_upload().unwrap(),
@@ -517,7 +518,8 @@ async fn timestamp_pre_epoch_publication_remains_rejected_and_metadata_floors() 
                         catalog_wait: tokio::sync::watch::channel(
                             crate::storage::ChunkWait::Transfer
                         )
-                        .0
+                        .0,
+                        refusal: crate::storage::FinalRefusal::Abort
                     },
                     body(),
                     catalog.admit_object_upload().unwrap(),

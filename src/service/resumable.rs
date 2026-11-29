@@ -8,7 +8,9 @@
 //! applies the response options its initiation set; one on the XML session URI does not. The
 //! JSON API owns the resource and the options, so the engine reaches them only through
 //! [`StoredCompletion`], [`CompletionAnswer`] and [`AnswerView`], as the notification payload
-//! reaches its resource through `notification::JsonApiObject`.
+//! reaches its resource through `notification::JsonApiObject`. A refused final request on the
+//! XML session URI ends its session with the refusal, which later requests repeat; the XML API
+//! owns its wording, which the engine reaches through [`RecordRefusal`].
 
 mod session_headers;
 
@@ -28,8 +30,8 @@ use crate::{
     input::InputError,
     object::{ObjectError, ObjectKey, ObjectRecord, media_headers::CUSTOM_METADATA_PREFIX},
     storage::{
-        ChunkEnd, ChunkWait, Overrun, Progress, ResumableChunk, ResumableError, ResumableOptions,
-        SessionId, SessionLease, SessionState, Written,
+        ChunkEnd, ChunkWait, FinalRefusal, Overrun, Progress, ResumableChunk, ResumableError,
+        ResumableOptions, SessionId, SessionLease, SessionRefusal, SessionState, Written,
     },
     time_format::TimeOutOfRange,
 };
@@ -62,6 +64,14 @@ pub(crate) trait CompletionAnswer {
     /// Prepared before a chunk stores any byte, so options the adapter cannot apply fail the
     /// request without creating the object.
     fn view(&self) -> Result<Self::View, ServiceError>;
+}
+
+/// How the XML session URI keeps the refusal of a final request that ends its session, so that
+/// later requests repeat it, as the owner decided on 2026-11-29. The XML adapter owns the
+/// refusal's wording and implements this for `SessionRefusal`.
+pub(crate) trait RecordRefusal {
+    /// The answer to the request that `error` refused, which the session keeps.
+    fn record(error: ServiceError) -> Self;
 }
 
 /// The part of a session's options that its answers apply, held apart from the session.
@@ -453,13 +463,13 @@ pub(crate) enum SessionUri<'a> {
     Xml { name: &'a str },
 }
 
-impl SessionUri<'_> {
-    /// Whether the URI names an object other than the session's, which makes the session
-    /// unknown at this URI.
-    pub(crate) fn names_other_object(self, session_name: &str) -> bool {
+impl<'a> SessionUri<'a> {
+    /// The object the URI names besides the bucket. A session of another object is unknown at
+    /// this URI.
+    pub(crate) const fn object(self) -> Option<&'a str> {
         match self {
-            Self::Json => false,
-            Self::Xml { name } => name != session_name,
+            Self::Json => None,
+            Self::Xml { name } => Some(name),
         }
     }
 
@@ -484,6 +494,47 @@ impl SessionUri<'_> {
             Self::Xml { .. } => false,
         }
     }
+
+    /// How a refused final request on this URI ends its session. The XML session URI keeps the
+    /// refusal and repeats it to every later PUT, as the owner decided on 2026-11-29: it used to
+    /// answer them with 204, which a client can take for a completed upload. The JSON session
+    /// URI keeps answering 410 for a session that is no longer active.
+    fn final_refusal(self) -> FinalRefusal {
+        match self {
+            Self::Json => FinalRefusal::Abort,
+            Self::Xml { .. } => FinalRefusal::Record(record_refusal),
+        }
+    }
+}
+
+fn record_refusal(error: ResumableError) -> SessionRefusal {
+    SessionRefusal::record(error.into())
+}
+
+/// Ends the session that a refused final request named and returns the request's answer: the
+/// refusal itself, or the refusal that the session keeps on a URI that repeats it.
+async fn end_refused(
+    uri: SessionUri<'_>,
+    lease: &SessionLease,
+    error: ServiceError,
+    ctx: ObjectCtx<'_>,
+) -> ServiceError {
+    let catalog = &ctx.state.catalog;
+    let ended = match uri.final_refusal() {
+        FinalRefusal::Abort => catalog
+            .invalidate_resumable_session(lease)
+            .await
+            .map(|()| error),
+        // The function serves the storage task, whose refusals are `ResumableError`s.
+        FinalRefusal::Record(_) => {
+            let refusal = SessionRefusal::record(error);
+            catalog
+                .refuse_resumable_session(lease, refusal.clone())
+                .await
+                .map(|()| ResumableError::Refused(refusal).into())
+        }
+    };
+    ended.unwrap_or_else(ServiceError::from)
 }
 
 /// The response options that a completed session's answers on `uri` apply, if any. They are
@@ -559,11 +610,12 @@ pub(crate) async fn transfer(
     let headers = request.headers().clone();
     let (range, length) = session_framing(&headers, &target, ctx).await?;
     let mut lease = ctx
-        .await_session_writer(state.catalog.lock_resumable_session(id, bucket))
+        .await_session_writer(
+            state
+                .catalog
+                .lock_resumable_session_at(id, bucket, uri.object()),
+        )
         .await?;
-    if uri.names_other_object(&lease.session.name) {
-        return Err(ResumableError::NotFound.into());
-    }
     let session = &lease.session;
     // Chunks may repeat the initiation key (as SDKs do) but never introduce or replace one;
     // a mismatch rejects only this request and leaves the session usable.
@@ -592,12 +644,10 @@ pub(crate) async fn transfer(
     // PHP repeats whole-object hashes on every data chunk; checkpoint them for completion.
     let options = match session_headers::final_options(&headers, session.options.clone()) {
         Ok(options) => options,
-        Err(error) => {
-            if plan.finalize && !session.state.is_complete() {
-                state.catalog.invalidate_resumable_session(&lease).await?;
-            }
-            return Err(error);
+        Err(error) if plan.finalize && !session.state.is_complete() => {
+            return Err(end_refused(uri, &lease, error, ctx).await);
         }
+        Err(error) => return Err(error),
     };
     if !plan.finalize
         && headers
@@ -645,6 +695,7 @@ pub(crate) async fn transfer(
         end: plan.body_end(),
         options,
         catalog_wait,
+        refusal: uri.final_refusal(),
     };
     let (sender, body) = upload_channel();
     let upload = state

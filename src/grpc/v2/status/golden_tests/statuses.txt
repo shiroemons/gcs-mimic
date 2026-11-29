@@ -1079,6 +1079,17 @@ message: "Glob pattern brace expansion opening '{' at index 5 has no closing '}'
 details: none
 -- anonymous caller: same as direct
 
+== ResumableError::Refused
+-- via ServiceError
+code: FailedPrecondition (9)
+message: "Upload has already been terminated."
+details: 141 bytes
+  hex: 0809122355706c6f61642068617320616c7265616479206265656e207465726d696e617465642e1a640a28747970652e676f6f676c65617069732e636f6d2f676f6f676c652e7270632e4572726f72496e666f12380a1e475250435f55504c4f41445f414c52454144595f5445524d494e41544544121673746f726167652e676f6f676c65617069732e636f6d
+  google.rpc.Status: code 9, message "Upload has already been terminated."
+  type.googleapis.com/google.rpc.ErrorInfo
+    reason "GRPC_UPLOAD_ALREADY_TERMINATED", domain "storage.googleapis.com"
+-- anonymous caller, via ServiceError: same as via ServiceError
+
 == ResumableError::InvalidContentRange
 -- via ServiceError
 code: InvalidArgument (3)

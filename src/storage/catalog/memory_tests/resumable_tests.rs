@@ -46,6 +46,7 @@ async fn chunk(
                 },
                 options,
                 catalog_wait: tokio::sync::watch::channel(crate::storage::ChunkWait::Transfer).0,
+                refusal: crate::storage::FinalRefusal::Abort,
             },
             body,
             catalog.admit_object_upload()?,
@@ -351,6 +352,7 @@ async fn ram_resumable_cancelled_request_discards_tail_and_keeps_the_previous_ha
                     options,
                     catalog_wait: tokio::sync::watch::channel(crate::storage::ChunkWait::Transfer)
                         .0,
+                    refusal: crate::storage::FinalRefusal::Abort,
                 },
                 body,
                 permit,
@@ -472,6 +474,7 @@ async fn ram_resumable_close_wakes_a_stalled_body_and_waits_for_owned_cleanup() 
                     options,
                     catalog_wait: tokio::sync::watch::channel(crate::storage::ChunkWait::Transfer)
                         .0,
+                    refusal: crate::storage::FinalRefusal::Abort,
                 },
                 body,
                 permit,
@@ -541,6 +544,7 @@ async fn ram_resumable_eof_cancellation_keeps_the_owned_checkpoint_offset_and_ha
                     },
                     options,
                     catalog_wait,
+                    refusal: crate::storage::FinalRefusal::Abort,
                 },
                 body,
                 permit,

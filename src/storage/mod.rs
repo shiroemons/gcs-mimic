@@ -39,7 +39,7 @@ pub use catalog::{
     Catalog, CatalogBacking, CatalogOpenError, CatalogOpenFailure, CatalogOptions, RecoveredCatalog,
 };
 pub(crate) use catalog::{
-    ChunkEnd, ChunkWait, Overrun, Progress, ResumableChunk, SessionLease, Written,
+    ChunkEnd, ChunkWait, FinalRefusal, Overrun, Progress, ResumableChunk, SessionLease, Written,
 };
 pub(crate) use catalog::{CompletedThrough, ResumableError};
 pub(crate) use catalog::{CopyReplaySource, ReplayInvocation, UploadCheck};
@@ -49,7 +49,7 @@ pub(crate) use catalog::{
     ObjectListQuery, ObjectReader,
 };
 pub(crate) use catalog::{MoveAccess, MoveConditions, MoveNames, ObjectUpload, RestoreAccess};
-pub(crate) use catalog::{ResumableOptions, SessionState, StoredCompletion};
+pub(crate) use catalog::{ResumableOptions, SessionRefusal, SessionState, StoredCompletion};
 #[cfg(test)]
 mod resumable_http_tests;
 #[cfg(test)]

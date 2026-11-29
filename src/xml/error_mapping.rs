@@ -170,7 +170,9 @@ impl From<ResumableError> for Error {
         match error {
             ResumableError::Object(error) => error.into(),
             ResumableError::NotFound => Self::new(XmlCode::NoSuchKey, "Upload session not found"),
-            ResumableError::Gone => Self::new(
+            // A PUT on the session URI repeats a recorded refusal before it reaches this mapping
+            // (`resumable::session`); here the session is one that is no longer active.
+            ResumableError::Gone | ResumableError::Refused(_) => Self::new(
                 XmlCode::forwarded(StatusCode::GONE),
                 "Upload session is no longer active",
             ),
