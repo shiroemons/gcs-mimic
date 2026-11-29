@@ -844,7 +844,7 @@ impl Catalog {
         let destination_check = destination_access.clone();
         let (mut session, source_result) = self
             .run(move |connection| {
-                let transaction = connection.transaction().map_err(object_unavailable)?;
+                let transaction = sql::read_snapshot(connection).map_err(object_unavailable)?;
                 let checked = read_session(&transaction, &token, now)?
                     .filter(|session| session.id == id)
                     .ok_or(RewriteError::Gone)?;

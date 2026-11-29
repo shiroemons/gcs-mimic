@@ -108,6 +108,10 @@ pub(super) fn migrate_identity(connection: &mut Connection) -> Result<(), Catalo
 /// leaves schema 57 and the next start finds the same manifest. Once the rows are gone, a
 /// warning names the manifest. A RAM catalog (`None`) starts empty, so its rows never name a
 /// file.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a one-time schema migration step"
+)]
 pub(super) fn retire(
     connection: &mut Connection,
     data_dir: Option<&Path>,

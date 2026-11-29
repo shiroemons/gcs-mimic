@@ -373,7 +373,7 @@ impl Catalog {
                     selection.target.bucket.as_str(),
                     now.time.try_into()?,
                     |connection| {
-                        let transaction = connection.transaction()?;
+                        let transaction = sql::read_snapshot(connection)?;
                         let (source, _) = restore_candidate(&transaction, &selection, now)?;
                         Ok(backend.pin(&source.blob, &id).map(|()| source.blob))
                     },

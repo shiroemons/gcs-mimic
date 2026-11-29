@@ -443,6 +443,10 @@ impl Migration {
 
     /// Applies the upgrade to the catalog whose files are in `data_dir`, `None` for a RAM
     /// catalog.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "schema upgrades run once at open"
+    )]
     pub(super) fn apply_in(
         &self,
         connection: &mut Connection,

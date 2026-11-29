@@ -286,7 +286,7 @@ impl Catalog {
     ) -> Result<Incarnation, ObjectError> {
         let clock = self.0.policy.clock.clone();
         self.run(move |connection| {
-            let transaction = connection.transaction()?;
+            let transaction = sql::read_snapshot(connection)?;
             let (_, destination_delete) =
                 objects::authorized_bucket(&transaction, &destination.bucket, &destination.access)?;
             if disposal == SourceDisposal::Delete {

@@ -762,7 +762,7 @@ impl Admin {
         let clock = self.catalog.0.policy.clock.clone();
         self.catalog
             .run_admin_until(deadline, move |connection| {
-                let transaction = connection.transaction().map_err(unavailable)?;
+                let transaction = sql::read_snapshot(connection).map_err(unavailable)?;
                 objects::authorized_bucket(&transaction, &bucket, &access)?;
                 let previous = objects::lookup(
                     &transaction,
@@ -790,7 +790,7 @@ impl Admin {
         let access = self.grant.access();
         self.catalog
             .run_admin_with_error(move |connection| {
-                let transaction = connection.transaction().map_err(unavailable)?;
+                let transaction = sql::read_snapshot(connection).map_err(unavailable)?;
                 objects::selected(
                     &transaction,
                     ObjectKey::from_parts_unchecked(&bucket, &name),
@@ -846,7 +846,7 @@ impl Admin {
         let access = self.grant.access();
         self.catalog
             .run_admin_with_error(move |connection| {
-                let transaction = connection.transaction().map_err(unavailable)?;
+                let transaction = sql::read_snapshot(connection).map_err(unavailable)?;
                 objects::authorized_bucket(&transaction, &query.bucket, &access)?;
                 objects::list_page(&transaction, &query, limit).map_err(AdminError::from)
             })

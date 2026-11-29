@@ -42,6 +42,9 @@ disallowed-methods = [
     { path = "rusqlite::Connection::query_row", reason = "prepares on every call; use prepare_cached" },
     { path = "rusqlite::Connection::query_one", reason = "prepares on every call; use prepare_cached" },
     { path = "rusqlite::Connection::prepare", reason = "prepares on every call; use prepare_cached" },
+    # A rusqlite Transaction parses BEGIN and ROLLBACK again on every call; the sql module's
+    # snapshots and write transactions keep their control statements prepared.
+    { path = "rusqlite::Connection::transaction", reason = "parses BEGIN on every call; use sql::read_snapshot, sql::immediate or sql::deferred_write" },
     # With serde_json's `preserve_order`, these move the last field into the removed one's place,
     # so an error that names the first remaining field of a request no longer follows its order.
     { path = "serde_json::Map::remove", reason = "moves the last field into its place; use shift_remove" },
