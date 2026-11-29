@@ -25,7 +25,7 @@ use tokio::sync::mpsc;
 use tonic::{Request, Response, Status, Streaming};
 
 const MAX_RANGES: usize = 100;
-const HANDLE_TTL: Duration = Duration::from_secs(600);
+const HANDLE_TTL: Duration = Duration::from_mins(10);
 const READ_ERROR_TYPE: &str = "type.googleapis.com/google.storage.v2.BidiReadObjectError";
 
 struct Selected {

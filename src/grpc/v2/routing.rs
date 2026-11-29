@@ -243,12 +243,12 @@ fn agree<T: PartialEq + ?Sized>(
 /// bare ID as a rewrite token resolves it, or the empty name when the request names none. A
 /// malformed resource name is compared as written, and its handler refuses it.
 fn request_bucket(name: Option<&str>) -> &str {
-    name.map_or("", |name| names::bucket_name(name).unwrap_or(name))
+    name.map_or_default(|name| names::bucket_name(name).unwrap_or(name))
 }
 
 /// The routed bucket ID, or the empty name when the metadata routes none.
 fn routed_bucket(routed: Option<&RoutedBucket>) -> &str {
-    routed.map_or("", RoutedBucket::as_str)
+    routed.map_or_default(RoutedBucket::as_str)
 }
 
 /// The project ID a request's project resource name names, compared with the routed project
