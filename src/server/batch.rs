@@ -361,7 +361,7 @@ async fn append_response(
         format!("--{BOUNDARY}\r\nContent-Type: application/http\r\n").as_bytes(),
     );
     if let Some(id) = id {
-        let id = if let Some(id) = id.strip_prefix('<').and_then(|id| id.strip_suffix('>')) {
+        let id = if let Some(id) = id.strip_circumfix('<', '>') {
             format!("<response-{id}>")
         } else {
             format!("response-{id}")
