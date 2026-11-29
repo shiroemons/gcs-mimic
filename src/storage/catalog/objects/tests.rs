@@ -379,19 +379,22 @@ async fn retention_expiration_matches_between_publication_and_reads() {
             .await
             .unwrap();
         assert_eq!(loaded.retention_expiration_time, expected);
-        let page = catalog
-            .list_objects(
-                ObjectListQuery {
-                    bucket: "bucket".into(),
-                    ..Default::default()
-                },
-                1000,
-                PERMISSIVE,
-            )
-            .await
-            .unwrap();
-        assert_eq!(page.items.len(), 1);
-        assert_eq!(page.items[0].retention_expiration_time, expected);
+        for versions in [false, true] {
+            let page = catalog
+                .list_objects(
+                    ObjectListQuery {
+                        bucket: "bucket".into(),
+                        versions,
+                        ..Default::default()
+                    },
+                    1000,
+                    PERMISSIVE,
+                )
+                .await
+                .unwrap();
+            assert_eq!(page.items.len(), 1);
+            assert_eq!(page.items[0].retention_expiration_time, expected);
+        }
         catalog.close().await.unwrap();
     }
 }
@@ -1151,19 +1154,16 @@ fn object_list_skips_noncurrent_rows_with_bounded_sql_work() {
                 let sql = format!("EXPLAIN QUERY PLAN {}", list_seek_sql(source, start, upper));
                 let mut statement = connection.prepare(&sql).unwrap();
                 let read = |row: &Row<'_>| row.get::<_, String>(3);
-                let plan: Vec<String> = if matches!(upper, UpperBound::Bounded) {
-                    statement
-                        .query_map(params!["bucket", "", "zz"], read)
-                        .unwrap()
-                        .collect::<Result<_, _>>()
-                        .unwrap()
-                } else {
-                    statement
-                        .query_map(params!["bucket", ""], read)
-                        .unwrap()
-                        .collect::<Result<_, _>>()
-                        .unwrap()
-                };
+                // Every seek declares the retention period ?6, so each binds all six slots; an
+                // open shape leaves its upper bound ?3 unused.
+                let plan: Vec<String> = statement
+                    .query_map(
+                        params!["bucket", "", "zz", None::<i64>, 0, None::<u64>],
+                        read,
+                    )
+                    .unwrap()
+                    .collect::<Result<_, _>>()
+                    .unwrap();
                 assert!(
                     plan.iter().any(|step| step.starts_with("SEARCH objects")),
                     "{plan:?}"
