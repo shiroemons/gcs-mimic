@@ -104,7 +104,7 @@ pub(crate) fn open<T: DeserializeOwned>(token: &str, max_bytes: usize) -> Option
         return None;
     }
     let (encoded, digest) = token.split_once('.')?;
-    if encoded.len() % 2 != 0 || digest.len() != 16 || !encoded.is_ascii() {
+    if !encoded.len().is_multiple_of(2) || digest.len() != 16 || !encoded.is_ascii() {
         return None;
     }
     let bytes = encoded
