@@ -1,6 +1,7 @@
 use super::*;
 use std::io;
 
+pub(crate) mod distinct;
 pub(crate) mod golden;
 
 #[test]
