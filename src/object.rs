@@ -90,6 +90,9 @@ pub enum UploadChunk {
 }
 
 /// Immutable generation metadata persisted for live and noncurrent objects.
+///
+/// Only the fields that integration tests and examples read through the testing API are `pub`;
+/// the rest stay `pub(crate)`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ObjectRecord {
     pub(crate) bucket: String,
