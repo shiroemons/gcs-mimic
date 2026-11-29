@@ -146,12 +146,7 @@ impl Catalog {
         let access = lease.access.clone();
         self.run(move |connection| -> Result<_, Error> {
             let transaction = sql::read_snapshot(connection).map_err(object_unavailable)?;
-            active(&transaction, &target, &access, now)?;
-            objects::authorized_bucket(
-                &transaction,
-                &target.bucket,
-                &access.with_permission(Permission::ObjectsCreate),
-            )?;
+            active_for_create(&transaction, &target, &access, now)?;
             sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id, number])
                 .map_err(object_unavailable)
                 .map_err(Error::from)
@@ -187,12 +182,7 @@ impl Catalog {
                 .map_err(object_unavailable)?;
             let transaction = sql::immediate(connection).map_err(object_unavailable)?;
             let now = StoredTime::try_from(clock.now())?;
-            active(&transaction, &target, &access, now.millis)?;
-            objects::authorized_bucket(
-                &transaction,
-                &target.bucket,
-                &access.with_permission(Permission::ObjectsCreate),
-            )?;
+            active_for_create(&transaction, &target, &access, now.millis)?;
             let others =
                 sql::scalar::<u64>(&transaction, OTHER_PARTS_BYTES, params![target.id, number])
                     .map_err(object_unavailable)?;
@@ -361,12 +351,7 @@ impl Catalog {
         let now = UnixMillis::try_from(self.0.policy.clock.now())?;
         self.run_read(move |connection| -> Result<_, Error> {
             let snapshot = sql::read_snapshot(connection).map_err(object_unavailable)?;
-            active(&snapshot, &target, &access, now)?;
-            objects::authorized_bucket(
-                &snapshot,
-                &target.bucket,
-                &access.with_permission(Permission::ObjectsCreate),
-            )?;
+            active_for_create(&snapshot, &target, &access, now)?;
             let mut total = 0u64;
             let mut load = |wanted: &CompletedPart, successors: usize| {
                 let stored = part(&snapshot, &target.id, wanted.number)?;

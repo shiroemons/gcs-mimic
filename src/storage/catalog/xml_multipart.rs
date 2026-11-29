@@ -1,7 +1,9 @@
 //! Persistent XML multipart state; ordinary objects appear only at completion.
 
 use super::resumable::writers::{ClaimError, KeyOrigin, WriterKey};
-use super::{Catalog, UnixMillis, objects, read_pool::ReadOutcome, resumable};
+use super::{
+    Catalog, UnixMillis, bucket_view::BucketView, objects, read_pool::ReadOutcome, resumable,
+};
 use crate::storage::blob_id::BlobId;
 use crate::storage::catalog::{Incarnation, bucket_incarnation, connection::SerializedRead, sql};
 use crate::{
@@ -233,8 +235,36 @@ fn active(
     access: &BucketAccess,
     now: UnixMillis,
 ) -> Result<Upload, Error> {
+    let view = objects::bucket_view(connection, &target.bucket)?;
+    active_in(connection, &view, target, access, now)
+}
+
+/// [`active`] for a part write or a completion, which also needs `storage.objects.create`,
+/// checked against the same read of the bucket.
+fn active_for_create(
+    connection: &Connection,
+    target: &Target,
+    access: &BucketAccess,
+    now: UnixMillis,
+) -> Result<Upload, Error> {
+    let view = objects::bucket_view(connection, &target.bucket)?;
+    let upload = active_in(connection, &view, target, access, now)?;
+    view.check_access(
+        connection,
+        &access.with_permission(Permission::ObjectsCreate),
+    )?;
+    Ok(upload)
+}
+
+fn active_in(
+    connection: &Connection,
+    view: &BucketView<'_>,
+    target: &Target,
+    access: &BucketAccess,
+    now: UnixMillis,
+) -> Result<Upload, Error> {
     const ACTIVE_UPLOAD: &str = "SELECT u.id,u.bucket,u.name,u.incarnation,u.options,u.created,u.created_sub_milli_micros FROM xml_multipart_uploads u JOIN bucket_incarnations b ON b.bucket=u.bucket AND b.incarnation=u.incarnation WHERE u.id=?1 AND u.bucket=?2 AND u.name=?3 AND u.deadline>?4";
-    objects::authorized_bucket(connection, &target.bucket, access)?;
+    view.check_access(connection, access)?;
     sql::row(
         connection,
         ACTIVE_UPLOAD,
