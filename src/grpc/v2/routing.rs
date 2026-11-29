@@ -490,16 +490,24 @@ pub(super) fn write_bucket(first: Option<&FirstMessage>) -> Option<&str> {
 /// the appendable flag. A resumed write compares only the flag here, since a resumable session
 /// is never appendable; its bucket is compared after authorization ([`write_bucket`]).
 pub(super) fn write(admitted: &Admitted, first: Option<&FirstMessage>) -> Result<(), Status> {
-    let appendable = match first {
+    let appendable = Route::Appendable(appendable(first));
+    match first {
+        Some(FirstMessage::UploadId(_)) => admitted.compare(&[appendable]),
+        Some(FirstMessage::WriteObjectSpec(_) | FirstMessage::AppendObjectSpec(_)) | None => {
+            admitted.compare(&[Route::Bucket(write_bucket(first)), appendable])
+        }
+    }
+}
+
+/// Whether a write stream's first message writes an appendable object, which decides both its
+/// `appendable` routing value and the adapter that serves the stream. A resumable session is
+/// never appendable.
+pub(super) fn appendable(first: Option<&FirstMessage>) -> bool {
+    match first {
         Some(FirstMessage::WriteObjectSpec(spec)) => spec.appendable == Some(true),
         Some(FirstMessage::AppendObjectSpec(_)) => true,
-        Some(FirstMessage::UploadId(_)) => return admitted.compare(&[Route::Appendable(false)]),
-        None => false,
-    };
-    admitted.compare(&[
-        Route::Bucket(write_bucket(first)),
-        Route::Appendable(appendable),
-    ])
+        Some(FirstMessage::UploadId(_)) | None => false,
+    }
 }
 
 #[cfg(test)]

@@ -94,7 +94,7 @@ impl Storage {
         })?;
         let admitted = routing::Admitted::of(&extensions)?.clone();
         routing::write(&admitted, first.first_message.as_ref())?;
-        let append = super::super::append::is_append(&first);
+        let append = routing::appendable(first.first_message.as_ref());
         let caller = caller.map(TaskCaller::from);
         let storage = self.clone();
         let responses = TaskResponses::spawn("grpc-write-object", 1, WRITE_FAILED, |tx| {
