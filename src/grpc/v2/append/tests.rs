@@ -34,6 +34,8 @@ async fn readable_selection_survives_appendable_finalization() {
             for _ in 0..20 {
                 let target = live("grpc-append", &name);
                 let (record, mut reader, _) = storage
+                    .state
+                    .catalog
                     .open_readable(target.clone(), Default::default(), PERMISSIVE, None)
                     .await
                     .unwrap();
@@ -44,6 +46,8 @@ async fn readable_selection_survives_appendable_finalization() {
                 );
                 assert_eq!(
                     storage
+                        .state
+                        .catalog
                         .get_readable(target, Default::default(), PERMISSIVE, None)
                         .await
                         .unwrap()

@@ -248,7 +248,9 @@ impl Storage {
         let (bucket, name) = object.parts();
         let access = self.access(caller, bucket, OBJECTS_DELETE).await?;
         let target = object.into_target(generation(r.generation)?.map(Generation::get));
-        self.delete_including_appendable(target, ObjectConditions::from(&r), &access)
+        self.state
+            .catalog
+            .delete_including_appendable(target, ObjectConditions::from(&r), &access)
             .await
             .map_err(named_object_status(bucket, name))?;
         Ok(Response::new(()))

@@ -313,7 +313,9 @@ impl Storage {
             self.get_soft_deleted(object.into_target(generation), conditions, &access, key)
                 .await
         } else {
-            self.get_readable(object.into_target(selected), conditions, &access, key)
+            self.state
+                .catalog
+                .get_readable(object.into_target(selected), conditions, &access, key)
                 .await
         };
         let ReadableMetadata {
@@ -321,7 +323,7 @@ impl Storage {
             finality,
             hashes,
         } = readable.map_err(named_object_status(bucket, name))?;
-        let mut object = super::super::append::object(&record, finality, hashes)?;
+        let mut object = convert::readable_object(&record, finality, hashes)?;
         if finality == Finality::Finalized {
             self.add_owner_fields(
                 caller,
@@ -369,7 +371,7 @@ impl Storage {
         // Opening the data verified the key (an encrypted object without one fails), so the
         // stored bytes' hashes are always the caller's to see.
         let mut object =
-            super::super::append::object(record, finality, crate::csek::StoredHashes::Revealed)?;
+            convert::readable_object(record, finality, crate::csek::StoredHashes::Revealed)?;
         if finality == Finality::Finalized {
             self.add_owner_fields(
                 caller,
@@ -396,6 +398,8 @@ impl Storage {
         let access = self.access(caller, bucket, OBJECTS_GET).await?;
         let target = object.into_target(generation(r.generation)?.map(Generation::get));
         let (record, mut reader, finality) = self
+            .state
+            .catalog
             .open_readable(target, ObjectConditions::from(&r), &access, key)
             .await
             .map_err(named_object_status(bucket, name))?;

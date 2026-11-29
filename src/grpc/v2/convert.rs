@@ -14,6 +14,7 @@ use crate::{
         CustomTime, ObjectError, ObjectRecord, retention::RetentionMode, unix_nanos::UnixNanos,
     },
     project::ProjectNumber,
+    storage::Finality,
 };
 use prost_types::{Duration, Timestamp};
 use serde_json::{Map, Value, json};
@@ -445,6 +446,26 @@ pub(crate) fn into_object(
         metadata: record.metadata,
         ..derived
     })
+}
+
+/// [`object`] for a generation a read selected, which may be an unfinalized appendable one: that
+/// has no MD5 and no finalize time yet.
+pub(crate) fn readable_object(
+    record: &ObjectRecord,
+    finality: Finality,
+    hashes: StoredHashes,
+) -> Result<pb::Object, ObjectConversionError> {
+    let mut object = object(record, hashes)?;
+    match finality {
+        Finality::Finalized => {}
+        Finality::Unfinalized => {
+            object.finalize_time = None;
+            if let Some(checksums) = object.checksums.as_mut() {
+                checksums.md5_hash.clear();
+            }
+        }
+    }
+    Ok(object)
 }
 
 /// Every field of an object's resource except the ones its record holds as they are, which

@@ -13,14 +13,11 @@ use super::{
 use crate::{
     auth::{Caller, OBJECTS_CREATE},
     bucket::BucketAccess,
-    csek::CustomerKey,
     object::{
-        ExpectedHashes, ObjectConditions, ObjectError, ObjectRecord, ObjectTarget,
+        ExpectedHashes, ObjectConditions, ObjectError, ObjectTarget,
         generation::{Generation, InvalidGeneration},
     },
-    storage::{
-        AppendError, AppendWriter, Finality, ObjectReader, ReadableMetadata, ResumableOptions,
-    },
+    storage::{AppendError, AppendWriter, Finality, ResumableOptions},
 };
 use tonic::{Status, codegen::tokio_stream::Stream};
 
@@ -125,22 +122,6 @@ impl AppendStep {
     }
 }
 
-/// Unfinalized generations have no MD5 and no finalize time.
-pub(super) fn object(
-    record: &ObjectRecord,
-    finality: Finality,
-    hashes: crate::csek::StoredHashes,
-) -> Result<pb::Object, Status> {
-    let mut object = convert::object(record, hashes)?;
-    if finality == Finality::Unfinalized {
-        object.finalize_time = None;
-        if let Some(checksums) = object.checksums.as_mut() {
-            checksums.md5_hash.clear();
-        }
-    }
-    Ok(object)
-}
-
 fn append_status(error: AppendError, caller: Option<Caller<'_>>) -> Status {
     match error {
         AppendError::Object(error) => object_status(error),
@@ -170,7 +151,7 @@ fn status_response(
         // The first acknowledgement of a new object carries its generation, which the client
         // needs for AppendObjectSpec on reconnect.
         Acknowledgement::Resource => (
-            WriteStatus::Resource(object(
+            WriteStatus::Resource(convert::readable_object(
                 record,
                 Finality::Unfinalized,
                 crate::csek::StoredHashes::keyless(record.customer_key_sha256),
@@ -433,47 +414,6 @@ impl Storage {
             },
         )
         .await
-    }
-
-    /// Finalized objects come from the catalog; an absent name falls back to an unfinalized
-    /// appendable generation. The finality reports which one was selected.
-    pub(super) async fn open_readable(
-        &self,
-        target: ObjectTarget,
-        conditions: ObjectConditions,
-        access: &BucketAccess,
-        key: Option<CustomerKey>,
-    ) -> Result<(ObjectRecord, ObjectReader, Finality), ObjectError> {
-        self.state
-            .catalog
-            .open_readable(target, conditions, access, key)
-            .await
-    }
-
-    /// Metadata-only counterpart of [`Self::open_readable`]: neither state opens its blob.
-    pub(super) async fn get_readable(
-        &self,
-        target: ObjectTarget,
-        conditions: ObjectConditions,
-        access: &BucketAccess,
-        key: Option<CustomerKey>,
-    ) -> Result<ReadableMetadata, ObjectError> {
-        self.state
-            .catalog
-            .get_readable(target, conditions, access, key)
-            .await
-    }
-
-    pub(super) async fn delete_including_appendable(
-        &self,
-        target: ObjectTarget,
-        conditions: ObjectConditions,
-        access: &BucketAccess,
-    ) -> Result<(), ObjectError> {
-        self.state
-            .catalog
-            .delete_including_appendable(target, conditions, access)
-            .await
     }
 }
 
