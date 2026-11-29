@@ -1,6 +1,7 @@
 use crate::{
     bucket::BucketConditions,
     object::{ObjectConditions, generation::Generation},
+    page_token::MAX_PAGE,
 };
 use tonic::Status;
 
@@ -123,7 +124,7 @@ pub(super) fn resolve_range(size: u64, offset: i64, limit: i64) -> Result<ByteRa
 }
 
 /// The most items one list page returns; proto3's 0 asks for this many.
-pub(super) const MAX_PAGE_SIZE: usize = 1000;
+const MAX_PAGE_SIZE: usize = MAX_PAGE as usize;
 
 /// A list RPC's page size, or `None` for a negative one, which each API words differently.
 pub(super) fn page_size(raw: i32) -> Option<usize> {

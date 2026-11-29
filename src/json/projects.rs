@@ -16,9 +16,6 @@ use crate::time_format::timestamp;
 use hyper::{Method, StatusCode};
 use serde_json::{Map, Value, json};
 
-/// The documented list has no default page size; this bound keeps one page small and matches
-/// the bucket listing cap.
-const HMAC_KEY_PAGE_CAP: u32 = 1000;
 const MAX_EMAIL_BYTES: usize = 254;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -224,10 +221,11 @@ fn parse(
                 validate_service_account_email(email)?;
             }
             let show_deleted_keys = super::query::boolean(&mut query, "showDeletedKeys")?;
-            // Cloud Storage's wording for maxResults=-1 (case bkt-edges-hmac-keys).
+            // Cloud Storage's wording for maxResults=-1 (case bkt-edges-hmac-keys). The documented
+            // list has no default page size; the listing cap keeps one page small.
             let max_results = match super::integer::take_max_results(&mut query)? {
-                None | Some(0) => HMAC_KEY_PAGE_CAP,
-                Some(size) => size.min(HMAC_KEY_PAGE_CAP),
+                None | Some(0) => page_token::MAX_PAGE,
+                Some(size) => size.min(page_token::MAX_PAGE),
             };
             let mut params = HmacKeyListParams {
                 project,
@@ -563,7 +561,7 @@ mod tests {
         .unwrap() else {
             panic!("list route");
         };
-        assert_eq!(params.max_results, HMAC_KEY_PAGE_CAP);
+        assert_eq!(params.max_results, page_token::MAX_PAGE);
         assert!(params.show_deleted_keys);
         assert_eq!(params.service_account_email.as_deref(), Some("a@b"));
         for path in [
