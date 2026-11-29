@@ -304,7 +304,9 @@ async fn serve_entries(
                     starter.start(&mut connections, connection);
                 }
             }
-            incoming = std::future::poll_fn(|cx| poll_incoming(&entries, next_listener, cx)), if held.is_none() && !paused => {
+            incoming = std::future::poll_fn(|cx| poll_incoming(&entries, next_listener, cx)),
+                if held.is_none() && !paused =>
+            {
                 let (index, connection) = match incoming {
                     Ok(incoming) => incoming,
                     Err((index, error)) => {
@@ -313,7 +315,8 @@ async fn serve_entries(
                             transport::AcceptFailure::Fatal => break Err(error),
                             transport::AcceptFailure::Connection => {},
                             transport::AcceptFailure::Exhausted => {
-                                pause.as_mut().reset(tokio::time::Instant::now() + backoff.exhausted(&error));
+                                let delay = backoff.exhausted(&error);
+                                pause.as_mut().reset(tokio::time::Instant::now() + delay);
                                 paused = true;
                             }
                         }
