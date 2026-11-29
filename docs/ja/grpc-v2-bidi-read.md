@@ -10,13 +10,16 @@
 
 最初のメッセージで対象の世代と前提条件を確認し、metadata と read_handle を返す。
 後続メッセージでも範囲を追加でき、各範囲に read_id と range_end を付け、
-64 KiB 以下のチャンクごとに CRC32C を返す。長さ 0 は末尾まで、負の開始位置は末尾基準。
+256 KiB 以下のチャンクごとに CRC32C を返す。長さ 0 は末尾まで、負の開始位置は末尾基準。
 末尾を超える開始位置と負の長さは OUT_OF_RANGE。
 strict の読み取り権限は初回・再接続の両方で共有の認可処理を使って確認する。
 
 範囲の上限は 1 メッセージあたり 100 件。キューが 100 件以上の間は次のメッセージを読まず、
 完了に合わせて入力を再開する。直前のメッセージを含むキューは最大 199 件。
-I/O は 1 本で範囲を交互に処理し、応答キューは 2 件。大量の Add を総数だけで拒否しない。
+読み取りは ReadObject と同じフレーム読み取りを使い、1 回に 1 メッセージ分（最大 256 KiB。proto の`MAX_READ_CHUNK_BYTES`は 2 MiB）だけ読む。
+読み終わっていない範囲はキューの末尾に戻すため、範囲はメッセージごとに交互に進む。
+HTTP/2 が次のメッセージを求めたときだけ読むため、出力は接続のフロー制御で抑えられ、応答を先に溜めるタスクやチャネルはない。
+大量の Add を総数だけで拒否しない。
 read handleは識別子と発行時のサイズ上限だけを持ち、ReaderやBlobの予算を保持しない。
 再接続時は同じ世代を認可付きで開き直す。削除・非versioningの上書き後はNOT_FOUNDになり、handleも破棄する。
 versioningで残る世代は読め、進行中のストリームは上書き後も元のReaderを使う。
@@ -33,7 +36,7 @@ read handle と世代・metageneration の前提条件の併用も ErrorInfo 付
 条件を handle が開き直す世代に適用するのかライブオブジェクトに適用するのかを proto が定めていないためで、条件を使うときは handle なしで開き直す。
 どちらの拒否も記録済みのローカルな選択とする（SPEC-GRPC-LOCAL-CHOICES）。
 最初のメッセージがない、または`read_object_spec`がないストリームと、後のメッセージで`read_object_spec`を繰り返すストリームは INVALID_ARGUMENT。
-ストリームを処理するタスクが panic した場合は、送信済みの応答のあとに INTERNAL「Read stream failed before it completed; retry the read」で終わり、送信済みの応答を読み取り全体に見せる OK のトレーラーでは終わらない（`a_panicking_read_task_ends_the_call_with_internal`）。クライアントが取り消した場合もタスクは終わる（`cancelling_a_read_ends_its_task`）。
+読み取りが panic した場合は、ReadObject と同じく HTTP/2 のストリームをリセットする。送信済みの応答を読み取り全体に見せる OK のトレーラーでは終わらない（`a_panicking_range_read_resets_its_http2_stream`）。クライアントが取り消した場合は、ストリームとともに Reader とリクエストのストリームも解放する（`cancelling_a_read_releases_its_request_stream`）。
 後から追記された内容の読み取りは BEHAVIOR-RAPID-005 で扱う。
 顧客指定の暗号鍵は [gRPC の CSEK](grpc-v2-customer-supplied-keys.md) のとおり、開くたびと再開のたびに spec の鍵を検査する。
 エラー詳細には、受理した未完了範囲のread_idをすべて含める。失敗した範囲は固有のstatusを保ち、ほかの範囲は再試行を促すABORTEDにする。
@@ -53,6 +56,14 @@ Cloud Storage は記録に使ったプロジェクトでは BidiReadObject を�
 Go SDK v1.70.0 は再接続時に未完了範囲を 1 メッセージにまとめる。
 100 件を超えた場合は proto の上限に従って再試行されない INVALID_ARGUMENT を返す。
 この再接続条件は SDK 側の制限として残る。中断のない 600 件の Add/Wait は既定の呼び方で検証済み。
+
+2026-11-29に、BidiReadObject を gRPC の ReadObject と同じフレーム読み取りに移し、データメッセージの上限を 64 KiB から 256 KiB にした（プロジェクトオーナーが承認）。
+それまでは監視付きのタスクがメッセージごとに新しい 64 KiB のバッファへ読み、容量 2 のチャネルへ送っていたため、最適化・テスト・障害時の扱いが ReadObject と別々だった。
+いまは応答ストリーム自体が、tonic に求められたときに共有バッファまたはページキャッシュから 1 フレームを読む。panic した読み取りは INTERNAL で終わらず、ReadObject と同じく HTTP/2 のストリームをリセットする。ほかの応答は変わらない。
+`data_messages_carry_up_to_256_kib_and_ranges_take_turns`はフレームの大きさ、CRC32C、範囲が交互に進む順序、空の範囲のメッセージを固定する。
+`arrived_requests_are_taken_before_reads_until_100_ranges_wait`はリクエストを読むタイミングを固定し、変更前のコードでも通過した。
+Go の wire テストは 1 メッセージ 262144 バイトまでを許し、640000 バイトと 650000 バイトの範囲で交互に届くことを確かめる。`TestGRPCBidiReadManyRanges`は 262145 バイトの範囲を 600 件読む。
+対象の Rust テスト（140 件と 472 件）、gRPC の結合テスト、`GCSM_GO_TEST_RUN='TestGRPCBidiRead|TestGRPCFoundation' bash scripts/sdk-go.sh`が通過した。詳細は英語版に記録する。
 
 2026-11-18に、テストのなかった上記の応答をテストで固定した。既存の挙動を固定するテストで、最初の実行から通過した。
 `the_spec_refuses_redirects_nondefault_masks_and_conditions_on_a_handle`は spec を検査し、ルーティングトークン、既定以外の read mask、read handle と 4 種類の条件それぞれの併用が ErrorInfo 付きの UNIMPLEMENTED になること、空のルーティングトークンとなし・空・`*`の mask は受け付けること、負の世代が INVALID_ARGUMENT になること、負の世代条件と metageneration 条件は拒否せず、オブジェクトを読むときに比べることを確かめる。比べる扱いは GetObject と ReadObject で記録した応答（2026-11-18、ケース`grpc-probe-inferred-conditions`）からの推定です。

@@ -4,8 +4,10 @@ use crate::grpc::v2::access_status;
 use crate::object::{ObjectKey, ObjectTarget};
 use crate::storage::test_fixtures::PERMISSIVE;
 use std::sync::Arc;
+use tokio::sync::mpsc;
 
 mod csek;
+mod frames;
 mod mask;
 
 /// [`add_ranges`] as a client sees it: a failure is encoded against the ranges left queued.
@@ -128,27 +130,42 @@ async fn dispatch(
     crate::grpc::v2::dispatch(service, request).await.unwrap()
 }
 
-/// A read whose task panics ends with INTERNAL after the responses it sent, instead of OK
-/// trailers that would pass them for the whole read.
+/// A read that panics after the first response resets the HTTP/2 stream, as ReadObject's does,
+/// so a client never takes the responses it got for the whole read.
 #[tokio::test]
-async fn a_panicking_read_task_ends_the_call_with_internal() {
-    let state = readable_state().await;
-    let (status, responses): (_, Vec<pb::BidiReadObjectResponse>) =
-        crate::grpc::test_support::routed_rpc_status_panicking_after(
-            "/google.storage.v2.Storage/BidiReadObject",
-            &crate::grpc::test_support::bucket_routing("handle-bucket"),
-            &[spec_for("object")],
-            async |request| dispatch(&state, request).await,
-        )
-        .await;
-    assert_eq!(status.code(), tonic::Code::Internal, "{status}");
-    assert_eq!(status.message(), READ_FAILED);
-    // The task sent the object's metadata before it read its input again.
-    let [first] = responses.as_slice() else {
-        panic!("{responses:?}");
+async fn a_panicking_range_read_resets_its_http2_stream() {
+    use tonic::codec::{Codec, EncodeBody};
+    const PANIC: &str = "injected BidiReadObject poll panic";
+    let dir = crate::test_support::TestDir::new();
+    let file = std::fs::File::create(dir.0.join("blob")).unwrap();
+    let mut codec =
+        tonic_prost::ProstCodec::<pb::BidiReadObjectResponse, pb::BidiReadObjectRequest>::new();
+    let input = Streaming::new_request(
+        codec.decoder(),
+        http_body_util::Empty::<bytes::Bytes>::new(),
+        None,
+        None,
+    );
+    let range = pb::ReadRange {
+        read_id: 1,
+        read_length: 1,
+        ..Default::default()
     };
-    assert_eq!(first.metadata.as_ref().unwrap().name, "object");
-    state.catalog.close().await.unwrap();
+    let stream = BidiReadObjectStream {
+        first: Some(Default::default()),
+        input,
+        input_ended: false,
+        ranges: VecDeque::new(),
+        reader: ObjectReader::bounded_for_test(file, 1),
+        size: 1,
+        turn: Turn::Reading(range, ObjectFrames::panicking_read(PANIC)),
+    };
+    let body = EncodeBody::new_server(codec.encoder(), stream, None, Default::default(), None);
+    crate::server::grpc_listener::tests::assert_body_panic_resets_stream(
+        tonic::body::Body::new(body),
+        PANIC,
+    )
+    .await;
 }
 
 /// A request stream that sends its bytes and then stays open, holding `_released` until the
@@ -173,10 +190,10 @@ impl hyper::body::Body for OpenInput {
     }
 }
 
-/// A client that cancels a read drops its response stream, and the read task then ends and
-/// releases the request stream.
+/// A client that cancels a read drops its response stream, which releases the request stream with
+/// it.
 #[tokio::test]
-async fn cancelling_a_read_ends_its_task() {
+async fn cancelling_a_read_releases_its_request_stream() {
     use http_body_util::BodyExt;
     let state = readable_state().await;
     let (released, dropped) = tokio::sync::oneshot::channel();
