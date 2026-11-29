@@ -32,6 +32,55 @@ fn canonical_destination(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
+/// `path` made absolute and normalized through its deepest existing ancestor. Unlike
+/// `canonical_destination`, any number of trailing components may be missing, and `..` and `.`
+/// in the missing tail are folded away, so a data directory the server has yet to create still
+/// compares against a seed directory.
+pub(crate) fn canonical_with_missing_tail(path: &Path) -> io::Result<PathBuf> {
+    use std::path::Component;
+    let mut ancestor = if path.is_absolute() {
+        path.to_owned()
+    } else {
+        std::env::current_dir()?.join(path)
+    };
+    let mut missing = Vec::new();
+    let resolved = loop {
+        match ancestor.canonicalize() {
+            Ok(resolved) => break resolved,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                if fs::symlink_metadata(&ancestor).is_ok() {
+                    return Err(error);
+                }
+                let Some(component) = ancestor.components().next_back() else {
+                    return Err(error);
+                };
+                missing.push(component.as_os_str().to_owned());
+                if !ancestor.pop() {
+                    return Err(error);
+                }
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    let mut result = resolved;
+    for component in missing.into_iter().rev() {
+        result.push(component);
+    }
+    let mut normalized = PathBuf::new();
+    for component in result.components() {
+        match component {
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            Component::CurDir => {}
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => {
+                normalized.push(component.as_os_str());
+            }
+        }
+    }
+    Ok(normalized)
+}
+
 pub(crate) fn is_os_metadata(name: &str) -> bool {
     name == ".DS_Store" || name.starts_with("._")
 }
