@@ -1660,3 +1660,22 @@ composer:latest now resolves to the same index, so the check no longer prints th
 | `bash sdk-scorecard/test-tls.sh` | Passed in 117 s, the PHP probe among those that trust the fixture CA and reject the wrong-host certificate |
 
 Both freshness checks ran with `GITHUB_TOKEN` set.
+
+## Rust build image lookup (2026-11-29)
+
+The scheduled full check has reported Rust 1.100.1 since 2026-11-28, and the Dockerfile cannot adopt it before the official `library/rust` image for it is published. The check now looks that image up after a Rust update: it replaces the version in the pinned tag, asks the registry for the index under the new tag, and prints whether the index is published on every declared platform. The new line does not change the exit code. Before any network access, the check also requires the pinned tag to start with the toolchain pin.
+
+This change adopts no update and records no exception.
+
+### Validation performed on 2026-11-29
+
+| Command or check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at `2026-11-29T05:32:56Z` | Exit 1 with 145 `CURRENT` lines. `rust: UPDATE_AVAILABLE current=1.100.0 latest=1.100.1` is followed by `rust 1.100.1 build image library/rust:1.100.1-slim-trixie: NOT_PUBLISHED`. The second update is the `library/rust:1.100.0-slim-trixie` index, rebuilt under its unchanged tag at 2026-11-28T16:44:47Z: `sha256:3b199fd6…` pinned, `sha256:24516ae4…` published. fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-11-29T05:34:08Z` | Exit 1 with 43 `CURRENT` lines, the same two updates and the same `NOT_PUBLISHED` line |
+| Docker Hub registry, by hand | `registry-1.docker.io/v2/library/rust/manifests/1.100.1-slim-trixie` answered 404 with `MANIFEST_UNKNOWN`, and `1.100.0-slim-trixie` answered 200; the tag listing named no `1.100.1` tag |
+| `cargo test --locked -p xtask` | Passed 209 library tests, with 13 `compatibility` and 3 `dependencies` integration tests |
+| `cargo clippy --locked -p xtask --all-targets -- -D warnings` | Passed |
+| `just check` | Passed in 340 s, with this section uncommitted. The host lint and the cross-target lint for x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl reported no new production violation, and all 15 test binaries and the doctests passed |
+
+The full check ran without `GITHUB_TOKEN`. A release-scoped run without it at `2026-11-29T05:33:50Z` exited 2 on an HTTP 403 from the GitHub API, the unauthenticated rate limit, so the recorded release-scoped run had `GITHUB_TOKEN` set.

@@ -69022,7 +69022,7 @@
       ],
       "source_checked_at": "2026-10-21",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Docker Hub build/frontend and test-only curl indexes/platform digests are verified; the scratch runtime has no base image to pin. The Rust build image carries the Debian codename check, the build stage's musl-tools is pinned to a Debian snapshot as a release input, and GCR support avoids sending Docker Hub authentication. See docs/en/evidence/scratch-runtime.md; the earlier Distroless GCR runtime is recorded in docs/en/evidence/distroless.md.",
+      "notes": "Docker Hub build/frontend and test-only curl indexes/platform digests are verified; the scratch runtime has no base image to pin. The Rust build image carries the Debian codename check, the build stage's musl-tools is pinned to a Debian snapshot as a release input, and GCR support avoids sending Docker Hub authentication. After a Rust update the check reports whether the official build image for the new compiler is published; see docs/en/evidence/dependency-refresh.md. See docs/en/evidence/scratch-runtime.md; the earlier Distroless GCR runtime is recorded in docs/en/evidence/distroless.md.",
       "dependencies": [],
       "dependency_status": "RESOLVED",
       "acceptance_status": "COMPLETE",
@@ -69053,6 +69053,19 @@
             "unknown_or_malformed_registry_is_rejected_before_network_access",
             "gcr_oci_index_and_lowercase_digest_headers_are_preserved"
           ]
+        },
+        {
+          "id": "DEP-008-RUST-IMAGE",
+          "description": "When the pinned toolchain is behind the latest stable Rust, the check prints whether the official build image for that release is published under the pinned library/rust tag with its version replaced: PUBLISHED with the index digest when the index holds every declared platform, PARTIAL with the missing platforms, or NOT_PUBLISHED when the registry answers MANIFEST_UNKNOWN. Any other registry answer is an error, the line does not change the exit code, and a pinned tag that does not start with the toolchain pin fails before any network access.",
+          "result": "PASS",
+          "test_ids": [
+            "dependencies::rust_image::tests::the_tag_for_a_newer_compiler_replaces_only_the_pinned_version",
+            "dependencies::rust_image::tests::a_tag_that_does_not_name_the_pinned_toolchain_is_an_error",
+            "dependencies::rust_image::tests::the_snapshot_has_one_rust_image_and_its_tag_names_the_pinned_toolchain",
+            "dependencies::rust_image::tests::availability_requires_every_declared_platform",
+            "dependencies::rust_image::tests::availability_needs_declared_platforms_and_an_image_index",
+            "dependencies::tests::only_an_unknown_manifest_reads_as_an_unpublished_tag"
+          ]
         }
       ],
       "test_ids": [
@@ -69061,7 +69074,13 @@
         "docker_hub_registry_default_preserves_token_authentication",
         "public_gcr_registry_does_not_request_or_send_authentication",
         "unknown_or_malformed_registry_is_rejected_before_network_access",
-        "gcr_oci_index_and_lowercase_digest_headers_are_preserved"
+        "gcr_oci_index_and_lowercase_digest_headers_are_preserved",
+        "dependencies::rust_image::tests::the_tag_for_a_newer_compiler_replaces_only_the_pinned_version",
+        "dependencies::rust_image::tests::a_tag_that_does_not_name_the_pinned_toolchain_is_an_error",
+        "dependencies::rust_image::tests::the_snapshot_has_one_rust_image_and_its_tag_names_the_pinned_toolchain",
+        "dependencies::rust_image::tests::availability_requires_every_declared_platform",
+        "dependencies::rust_image::tests::availability_needs_declared_platforms_and_an_image_index",
+        "dependencies::tests::only_an_unknown_manifest_reads_as_an_unpublished_tag"
       ],
       "verification": [
         {
@@ -69112,12 +69131,26 @@
             "unknown_or_malformed_registry_is_rejected_before_network_access",
             "gcr_oci_index_and_lowercase_digest_headers_are_preserved"
           ]
+        },
+        {
+          "command": "cargo test --locked -p xtask",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/dependency-refresh.md",
+          "test_ids": [
+            "dependencies::rust_image::tests::the_tag_for_a_newer_compiler_replaces_only_the_pinned_version",
+            "dependencies::rust_image::tests::a_tag_that_does_not_name_the_pinned_toolchain_is_an_error",
+            "dependencies::rust_image::tests::the_snapshot_has_one_rust_image_and_its_tag_names_the_pinned_toolchain",
+            "dependencies::rust_image::tests::availability_requires_every_declared_platform",
+            "dependencies::rust_image::tests::availability_needs_declared_platforms_and_an_image_index",
+            "dependencies::tests::only_an_unknown_manifest_reads_as_an_unpublished_tag"
+          ]
         }
       ],
       "sdk_evidence": [],
       "known_deviations": [],
       "implemented_in": null,
-      "last_verified": "2026-10-22"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DEP-009",

@@ -749,7 +749,9 @@ The Go harness requires Go and jq; it pins Go 1.27.4, storage v1.71.1 and API v0
 `dependencies check` contacts official Rust, Cargo, GitHub, Debian, Docker Hub and
 public GCR metadata. Other Rust tests are offline and use only loopback. All direct
 dependencies are compared against non-yanked stable releases, including new majors;
-Docker tags/digests and Debian stable codename are checked separately. Exit 1 means
+Docker tags/digests and Debian stable codename are checked separately. After a Rust
+update, it also says whether the official build image for the new compiler is published
+yet; that line does not change the exit code. Exit 1 means
 updates or a lapsed exception; exit 2 means verification failed, including a malformed
 exception record. An update that a recorded, in-date exception defers reports `DEFERRED`
 and does not fail the full scope; see the

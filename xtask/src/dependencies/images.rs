@@ -4,14 +4,13 @@
 //! A newer version behind a moving tag stays a deliberate manual adoption, so `check` keeps
 //! reporting it.
 use super::{
-    LEDGER, Result, fetch, fetch_manifest, is_digest, json, registry_manifest_source, text,
+    LEDGER, Result, fetch, fetch_manifest, is_digest, json, registry_manifest_source,
+    rust_image::RUST_IMAGE, text,
 };
 use serde_json::Value;
 use std::{path::Path, process::Command};
 
 const EVIDENCE: &str = "docs/en/evidence/dependency-refresh.md";
-/// The Debian snapshot pinned by the apt install scripts is the one this image was built from.
-const SNAPSHOT_IMAGE: &str = "library/rust";
 const SOURCES_FILE: &str = "/etc/apt/sources.list.d/debian.sources";
 const SNAPSHOT_URL: &str = "http://snapshot.debian.org/archive/debian/";
 /// These files record what a past run actually used, so a new digest must not rewrite them.
@@ -273,7 +272,7 @@ pub fn update_images(root: &Path, checked_at: &str) -> Result<()> {
         images.push(update);
     }
     let mut snapshots = Vec::new();
-    if let Some(image) = images.iter().find(|i| i.repository == SNAPSHOT_IMAGE) {
+    if let Some(image) = images.iter().find(|i| i.repository == RUST_IMAGE) {
         let snapshot = read_image_snapshot(&image.reference, &image.proposed)?;
         snapshots = plan_snapshots(&status, &snapshot)?;
     }

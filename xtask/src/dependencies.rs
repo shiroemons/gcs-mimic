@@ -14,6 +14,7 @@ mod clients;
 mod exceptions;
 mod images;
 mod platforms;
+mod rust_image;
 
 pub use images::update_images;
 
@@ -105,6 +106,27 @@ fn success(url: &str, (status, body): (u16, String)) -> Result<String> {
         return Err(format!("fetch failed: {url}: HTTP {status}"));
     }
     Ok(body)
+}
+
+/// A manifest request for a tag that may not be published yet: `None` when the registry answers
+/// that it knows no manifest under the tag, and the digest and index otherwise. Any other failure
+/// stays an error, so a wrong repository or a refused token cannot read as an unpublished tag.
+fn published_manifest(
+    url: &str,
+    (status, response): (u16, String),
+) -> Result<Option<(String, Value)>> {
+    if status == 404 {
+        let (_, body) = registry_headers(&response)?;
+        let unknown_tag = json(body).is_ok_and(|body| {
+            body["errors"]
+                .as_array()
+                .is_some_and(|errors| errors.iter().any(|e| e["code"] == "MANIFEST_UNKNOWN"))
+        });
+        if unknown_tag {
+            return Ok(None);
+        }
+    }
+    registry_response(&success(url, (status, response))?).map(Some)
 }
 
 // Unauthenticated GitHub API calls share a small per-IP limit on hosted runners.
@@ -1382,14 +1404,21 @@ fn registry_manifest_source(
     ))
 }
 
-fn registry_response(response: &str) -> Result<(String, Value)> {
-    let mut response = response;
+/// The last header block of a registry response and the body after it. A proxy's answer to
+/// `CONNECT` comes first when one is configured.
+fn registry_headers(response: &str) -> Result<(&str, &str)> {
+    let mut body = response;
     let mut headers = "";
-    while response.starts_with("HTTP/") {
-        (headers, response) = response
+    while body.starts_with("HTTP/") {
+        (headers, body) = body
             .split_once("\r\n\r\n")
             .ok_or("invalid registry headers")?;
     }
+    Ok((headers, body))
+}
+
+fn registry_response(response: &str) -> Result<(String, Value)> {
+    let (headers, response) = registry_headers(response)?;
     let digest = headers
         .lines()
         .find_map(|line| {
@@ -1519,7 +1548,7 @@ pub fn check(root: &Path, scope: Scope) -> Result<Verdict> {
         Scope::Release => Deferrals::Refused,
     };
     let mut report = Report::new(exceptions, deferrals);
-    let mut drift = check_rust_toolchain(root, &mut report)?;
+    let mut drift = check_rust_toolchain(root, &status, &mut report)?;
     drift |= check_github_actions(root, &status, &mut report.inputs_of(LEDGER))?;
     drift |= check_docker_images(root, &status, scope, &mut report.inputs_of(LEDGER))?;
     drift |= check_apt_packages(root, &status, scope, &mut report.inputs_of(LEDGER))?;
@@ -1543,11 +1572,17 @@ fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
 }
 
 /// The pinned toolchain and every direct crate of the workspace against their newest releases.
-fn check_rust_toolchain(root: &Path, report: &mut Report) -> Result<bool> {
+/// A newer toolchain is followed by whether the build image for it is published yet.
+fn check_rust_toolchain(root: &Path, status: &Value, report: &mut Report) -> Result<bool> {
     let pin = scalar(
         &std::fs::read_to_string(root.join(RUST_TOOLCHAIN)).map_err(|e| e.to_string())?,
         "channel",
     )?;
+    let image = rust_image::input(status)?;
+    let pinned_tag = text(image, "tag")?;
+    // Checked before any network access, so a build image behind the toolchain pin fails even
+    // when no newer compiler is out.
+    rust_image::tag_for(pinned_tag, &pin, &pin)?;
     let latest = stable_rust_version(&fetch(
         "https://static.rust-lang.org/dist/channel-rust-stable.toml",
         &[],
@@ -1555,6 +1590,10 @@ fn check_rust_toolchain(root: &Path, report: &mut Report) -> Result<bool> {
     let mut drift = report
         .inputs_of(RUST_TOOLCHAIN)
         .compare("rust", &pin, &latest);
+    if latest != pin {
+        let tag = rust_image::tag_for(pinned_tag, &pin, &latest)?;
+        rust_image::print_availability(image, &tag, &latest)?;
+    }
     let output = Command::new("cargo")
         .args(["metadata", "--format-version=1", "--locked", "--offline"])
         .env("RUSTUP_TOOLCHAIN", &pin)
@@ -2693,6 +2732,43 @@ mod tests {
         assert_eq!(registry_response(&response).unwrap().0, digest);
         assert!(registry_response("HTTP/2 200\r\n\r\n{}").is_err());
         assert!(registry_response("bad").is_err());
+    }
+
+    #[test]
+    fn only_an_unknown_manifest_reads_as_an_unpublished_tag() {
+        let url = "https://registry-1.docker.io/v2/library/rust/manifests/1.100.1-slim-trixie";
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let found = format!(
+            "HTTP/1.1 200 Connection established\r\n\r\nHTTP/2 200\r\nDocker-Content-Digest: {digest}\r\n\r\n{{\"manifests\":[]}}"
+        );
+        let (actual, index) = published_manifest(url, (200, found)).unwrap().unwrap();
+        assert_eq!(actual, digest);
+        assert_eq!(index["manifests"], serde_json::json!([]));
+        let unknown = "HTTP/2 404\r\ncontent-type: application/json\r\n\r\n{\"errors\":[{\"code\":\"MANIFEST_UNKNOWN\",\"message\":\"manifest unknown\"}]}";
+        assert_eq!(
+            published_manifest(url, (404, unknown.into())).unwrap(),
+            None
+        );
+        for (status, response) in [
+            (
+                404,
+                "HTTP/2 404\r\n\r\n{\"errors\":[{\"code\":\"NAME_UNKNOWN\"}]}",
+            ),
+            (404, "HTTP/2 404\r\n\r\nnot found"),
+            (404, "HTTP/2 404\r\n\r\n{}"),
+            (
+                401,
+                "HTTP/2 401\r\n\r\n{\"errors\":[{\"code\":\"MANIFEST_UNKNOWN\"}]}",
+            ),
+            (500, "HTTP/2 500\r\n\r\n{}"),
+        ] {
+            assert_eq!(
+                published_manifest(url, (status, response.into())).unwrap_err(),
+                format!("fetch failed: {url}: HTTP {status}"),
+                "{response}"
+            );
+        }
+        assert!(published_manifest(url, (200, "HTTP/2 200\r\n\r\n{}".into())).is_err());
     }
 
     #[test]
