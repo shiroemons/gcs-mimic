@@ -1,6 +1,7 @@
 //! Pins the code, message and details of typed Storage failures, including caller-specific replies.
 
 use super::super::*;
+use crate::grpc::generated::google::rpc::Status as RpcStatus;
 use crate::{
     auth::Caller,
     error::tests::golden::Transcript,
@@ -165,7 +166,7 @@ async fn every_error_keeps_its_storage_v2_status() {
     golden.mapped(
         "AuthError",
         domain::auth_error_cases,
-        crate::grpc::v2::auth_error,
+        crate::grpc::authentication::auth_error,
     );
     golden.mapped("CsekError", domain::csek_cases, Status::from);
     golden.mapped("PageTokenError", domain::page_token_cases, Status::from);

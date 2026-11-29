@@ -1,4 +1,5 @@
 use super::*;
+use crate::grpc::generated::google::rpc::Status as RpcStatus;
 
 mod domain;
 mod golden;
