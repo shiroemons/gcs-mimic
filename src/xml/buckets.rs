@@ -205,7 +205,7 @@ fn validate_headers(headers: &HeaderMap) -> Result<(), Error> {
     let conditions = super::headers(headers, super::HeaderPolicy::Strict)?;
     if conditions != ObjectConditions::default()
         || headers.contains_key("range")
-        || crate::csek::has_headers(headers, crate::csek::DESTINATION_PREFIX).is_some()
+        || crate::csek::key_header(headers, crate::csek::KeyRole::Destination).is_some()
     {
         return Err(Error::unsupported(
             "object conditions, ranges or encryption on a bucket",

@@ -4,6 +4,7 @@
 
 use super::ServiceError;
 use crate::{
+    csek::KeyRole,
     decimal::Grammar,
     http_header::{TextError, sole},
     input::InputError,
@@ -52,22 +53,23 @@ pub(crate) fn unsigned(value: &str) -> Result<u64, InputError> {
 }
 
 /// Rejects the headers an object route does not support, explicitly rather than ignoring them.
-/// `keys` lists the customer-supplied key header prefixes the caller parses itself.
+/// `keys` lists the roles of the customer-supplied keys the caller parses itself.
 pub(crate) fn validate_keyed_object_headers(
     headers: &HeaderMap,
-    keys: &[&str],
+    keys: &[KeyRole],
 ) -> Result<(), InputError> {
     idempotency_token(headers)?;
     for key in headers.keys() {
         let name = key.as_str();
         if keys
             .iter()
-            .any(|prefix| crate::csek::is_key_header(name, prefix))
+            .any(|&role| crate::csek::is_key_header(name, role))
         {
             continue;
         }
-        if name.starts_with(crate::csek::DESTINATION_PREFIX)
-            || name.starts_with(crate::csek::SOURCE_PREFIX)
+        if [KeyRole::Destination, KeyRole::Source]
+            .iter()
+            .any(|role| name.starts_with(role.prefix()))
             || name.starts_with(CUSTOM_METADATA_PREFIX)
             || matches!(name, "x-goog-user-project" | "x-http-method-override")
         {
@@ -81,7 +83,7 @@ pub(crate) fn validate_keyed_object_headers(
 /// or collecting the body. Callers read the destination customer-supplied key separately with
 /// [`crate::csek::request_key`].
 pub(crate) fn upload_content_type(headers: &HeaderMap) -> Result<String, ServiceError> {
-    validate_keyed_object_headers(headers, &[crate::csek::DESTINATION_PREFIX])?;
+    validate_keyed_object_headers(headers, &[KeyRole::Destination])?;
     validate_read_condition_headers(headers, EtagConditions::Unsupported)?;
     if let Some(mime) = single(headers, "x-upload-content-type")? {
         crate::object::validate_fixed_metadata("contentType", mime)

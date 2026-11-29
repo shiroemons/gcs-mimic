@@ -89,7 +89,7 @@ async fn media(
     object_headers::validate_read_condition_headers(request.headers(), EtagConditions::MediaRead)?;
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX],
+        &[crate::csek::KeyRole::Destination],
     )?;
     let etag = crate::etag::object_etag(&record);
     let mut headers = crate::object::media_headers::object_media_headers_with_etag(&record, &etag)?;
@@ -410,7 +410,7 @@ async fn metadata(
     object_headers::validate_read_condition_headers(request.headers(), EtagConditions::Supported)?;
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX],
+        &[crate::csek::KeyRole::Destination],
     )?;
     // Metadata needs no key; a supplied key must match and then reveals hashes.
     crate::csek::check_metadata(record.customer_key_sha256, key)

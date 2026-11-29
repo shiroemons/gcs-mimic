@@ -422,7 +422,7 @@ async fn update(
     } = params;
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX],
+        &[crate::csek::KeyRole::Destination],
     )?;
     let key = crate::csek::request_key(request.headers())?;
     // If-Match is accepted and not evaluated: Cloud Storage applied metadata PATCH and PUT

@@ -290,7 +290,7 @@ pub(crate) async fn respond(
     if conditions != crate::object::ObjectConditions::default()
         || headers
             .keys()
-            .any(|key| crate::csek::is_key_header(key.as_str(), crate::csek::DESTINATION_PREFIX))
+            .any(|key| crate::csek::is_key_header(key.as_str(), crate::csek::KeyRole::Destination))
     {
         return Err(Error::unsupported(
             "object conditions or encryption on bucket listing",
