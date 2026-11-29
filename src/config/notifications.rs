@@ -15,7 +15,7 @@ pub(super) fn emulator_host(value: &str) -> Result<Option<String>, SettingFix> {
     if value.is_empty() {
         return Ok(None);
     }
-    Endpoint::parse(value)?;
+    value.parse::<Endpoint>()?;
     Ok(Some(value.to_owned()))
 }
 
@@ -129,7 +129,7 @@ impl ConfigDraft {
         let endpoint = self
             .pubsub_emulator_host
             .as_deref()
-            .map(Endpoint::parse)
+            .map(str::parse::<Endpoint>)
             .transpose()
             .map_err(EventSettingsError::Endpoint)?;
         let enabled =

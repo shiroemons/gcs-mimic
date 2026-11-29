@@ -9,6 +9,7 @@ use hyper_util::rt::TokioIo;
 use std::{
     io,
     net::{IpAddr, SocketAddr},
+    str::FromStr,
     time::Duration,
 };
 use tokio::net::{TcpStream, lookup_host};
@@ -55,8 +56,11 @@ pub(crate) struct Endpoint {
     port: u16,
 }
 
-impl Endpoint {
-    pub(crate) fn parse(value: &str) -> Result<Self, InvalidEndpoint> {
+/// An explicit local `host:port`, optionally as an `http://` URI with no path, query or user.
+impl FromStr for Endpoint {
+    type Err = InvalidEndpoint;
+
+    fn from_str(value: &str) -> Result<Self, InvalidEndpoint> {
         let uri: Uri = if value.contains("://") {
             value.to_owned()
         } else {
@@ -91,7 +95,9 @@ impl Endpoint {
             port,
         })
     }
+}
 
+impl Endpoint {
     async fn address(&self) -> io::Result<SocketAddr> {
         let mut addresses = lookup_host((self.host.as_str(), self.port)).await?;
         let first = addresses.next().ok_or(InvalidEndpoint)?;

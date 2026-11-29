@@ -550,7 +550,11 @@ async fn evicting_the_message_in_flight_does_not_disturb_the_publisher() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     catalog
         .start_notification_publisher(
-            crate::notification::Endpoint::parse(&listener.local_addr().unwrap().to_string())
+            listener
+                .local_addr()
+                .unwrap()
+                .to_string()
+                .parse::<crate::notification::Endpoint>()
                 .unwrap(),
         )
         .unwrap();
@@ -829,8 +833,12 @@ async fn missing_acknowledgement_retries_the_same_snapshot_after_restart() {
         .await
         .unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint =
-        crate::notification::Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<crate::notification::Endpoint>()
+        .unwrap();
     catalog
         .start_notification_publisher(endpoint.clone())
         .unwrap();
@@ -881,8 +889,12 @@ async fn reset_is_busy_during_network_attempt_and_clears_retry_payloads_afterwar
         .await
         .unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint =
-        crate::notification::Endpoint::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+    let endpoint = listener
+        .local_addr()
+        .unwrap()
+        .to_string()
+        .parse::<crate::notification::Endpoint>()
+        .unwrap();
     catalog.start_notification_publisher(endpoint).unwrap();
     let (mut socket, _) =
         tokio::time::timeout(std::time::Duration::from_secs(3), accept_publish(&listener))
@@ -1016,7 +1028,11 @@ async fn retry_deadline_allows_other_messages_and_close_waits_for_the_active_att
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     catalog
         .start_notification_publisher(
-            crate::notification::Endpoint::parse(&listener.local_addr().unwrap().to_string())
+            listener
+                .local_addr()
+                .unwrap()
+                .to_string()
+                .parse::<crate::notification::Endpoint>()
                 .unwrap(),
         )
         .unwrap();
