@@ -145,7 +145,7 @@ impl Catalog {
         let target = lease.upload.target.clone();
         let access = lease.access.clone();
         self.run(move |connection| -> Result<_, Error> {
-            let transaction = connection.transaction().map_err(object_unavailable)?;
+            let transaction = sql::read_snapshot(connection).map_err(object_unavailable)?;
             active(&transaction, &target, &access, now)?;
             objects::authorized_bucket(
                 &transaction,

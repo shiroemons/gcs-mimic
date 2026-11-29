@@ -320,7 +320,7 @@ impl Catalog {
         let backend = self.0.storage.backend.clone();
         let (pinned, failure) = self
             .run(move |connection| -> Result<_, ObjectError> {
-                let transaction = connection.transaction()?;
+                let transaction = sql::read_snapshot(connection)?;
                 let mut pinned = Vec::with_capacity(sources.len());
                 for source in sources {
                     match pin_source(&transaction, &backend, &source, key, role, &activity) {
@@ -395,9 +395,9 @@ impl Catalog {
     }
 }
 
-/// Selects one source in the resolving transaction and links its immutable bytes.
+/// Selects one source in the resolving snapshot and links its immutable bytes.
 fn pin_source(
-    transaction: &rusqlite::Transaction<'_>,
+    transaction: &Connection,
     backend: &super::super::BlobBackend,
     source: &DerivedSourceSpec,
     key: Option<crate::csek::CustomerKey>,

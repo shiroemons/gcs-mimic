@@ -510,7 +510,7 @@ impl Catalog {
         let now = unix_micros(self.0.policy.clock.now())?;
         let source_incarnation: Incarnation = self
             .run(move |connection| {
-                let transaction = connection.transaction()?;
+                let transaction = sql::read_snapshot(connection)?;
                 // The copy binds its source version once it resolves the source. Here the
                 // caller must be able to read the version a stored completion names.
                 copy_source_generation(
@@ -561,7 +561,7 @@ impl Catalog {
         let replay = replay.clone();
         let clock = self.0.policy.clock.clone();
         self.run(move |connection| {
-            let transaction = connection.transaction()?;
+            let transaction = sql::read_snapshot(connection)?;
             replay.cached(&transaction, unix_micros(clock.now())?)
         })
         .await
