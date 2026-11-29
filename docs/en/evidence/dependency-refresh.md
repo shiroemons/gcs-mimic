@@ -1679,3 +1679,23 @@ This change adopts no update and records no exception.
 | `just check` | Passed in 340 s, with this section uncommitted. The host lint and the cross-target lint for x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl reported no new production violation, and all 15 test binaries and the doctests passed |
 
 The full check ran without `GITHUB_TOKEN`. A release-scoped run without it at `2026-11-29T05:33:50Z` exited 2 on an HTTP 403 from the GitHub API, the unauthenticated rate limit, so the recorded release-scoped run had `GITHUB_TOKEN` set.
+
+## Rust 1.100.1 publication lag (2026-11-29)
+
+Rust 1.100.1 was released on 2026-11-27 ([release](https://github.com/rust-lang/rust/releases/tag/1.100.1)), and the scheduled full check has reported it since 2026-11-28. It is not adopted, because Docker Hub has no `library/rust` image for it yet: the check reports `rust 1.100.1 build image library/rust:1.100.1-slim-trixie: NOT_PUBLISHED`, and the registry answers 404 with `MANIFEST_UNKNOWN` for that tag. The Dockerfile builds with the `library/rust` image whose tag names the pinned toolchain, and the check fails when the two differ, so `rust-toolchain.toml` cannot move on its own.
+
+The exception in the [dependency snapshot](../../../compatibility/dependency-status.json) defers the `rust` input of `rust-toolchain.toml`, `1.100.0` to `1.100.1`, until its review date of 2026-12-06. It changes no pin.
+
+Rust is a release input, so `--scope release` refuses the exception. The tag workflow runs that check before it builds, so no release can be published until 1.100.1 is adopted. Adoption waits for the build image line to report `PUBLISHED` with both declared platforms. It then moves the toolchain pin, the `rust-version` of the application, the Rust SDK suite, the scorecard and the example, and the build image with its index digest, and runs the suites on the new compiler.
+
+The full check also reports the `library/rust:1.100.0-slim-trixie` index, rebuilt under its unchanged tag, and this change does not adopt it either. `cargo xtask dependencies update-images` rewrites that pin and its Debian snapshot, and the scheduled workflow proposes the rewrite.
+
+### Validation performed on 2026-11-29, for the Rust exception
+
+| Command or check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at `2026-11-29T06:04:26Z` | Exit 1 with 145 `CURRENT` lines. `rust: DEFERRED current=1.100.0 latest=1.100.1 review_by=2026-12-06 manifest=rust-toolchain.toml` is followed by the `NOT_PUBLISHED` line, and the run ends with `DEFERRED: 1 updates deferred by recorded exceptions, earliest review_by 2026-12-06; dependencies are not all current`. The exit status comes from the rebuilt `library/rust:1.100.0-slim-trixie` index (`sha256:3b199fd6…` → `sha256:24516ae4…`). fake-gcs-server stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-11-29T06:05:26Z` | Exit 1 with 43 `CURRENT` lines. `rust: UPDATE_AVAILABLE current=1.100.0 latest=1.100.1` is followed by `EXCEPTION_REFUSED: rust in rust-toolchain.toml: an exception cannot defer a release input under --scope release; adopt 1.100.1 before releasing`, the same `NOT_PUBLISHED` line and the rebuilt index |
+| `cargo test --locked -p xtask` | Passed 209 library tests, among them `dependencies::exceptions::tests::committed_exceptions_parse_and_name_manifests_the_check_reports`, which parses the committed exception, with 13 `compatibility` and 3 `dependencies` integration tests |
+
+Both freshness checks ran with `GITHUB_TOKEN` set. A full check without it at `2026-11-29T06:04:13Z` stopped with exit 2 on an HTTP 403 from the GitHub API, the unauthenticated rate limit, after it had already printed the same `DEFERRED` line.
