@@ -331,32 +331,49 @@ async fn move_object(
         .await
         .map_err(|error| match error {
             // Cloud Storage cannot tell a missing source from a denied one for a move.
-            ObjectError::ObjectNotFound => {
-                let principal = match ctx.caller {
-                    // An alias and a natural entity name at most 254 bytes of email, as a
-                    // creator address does.
-                    Some(auth::Caller::Principal(identity)) => identity.acl_entity()
-                        .and_then(|entity| entity.email().map(str::to_owned))
-                        .or_else(|| auth::validate_local_creator_email(identity.id()).is_ok().then(|| identity.id().to_owned())),
-                    Some(auth::Caller::Anonymous) => Some("Anonymous caller".into()),
-                    None => ctx.state.auth.local_creator_entity()
-                        .and_then(crate::acl::Entity::user_id)
-                        .map(str::to_owned),
-                };
-                let Some(principal) = principal else { return ApiError::forbidden() };
-                ApiError::new(
-                    StatusCode::FORBIDDEN,
-                    "forbidden",
-                    format!(
-                        "{principal} does not have storage.objects.move access to the Google Cloud Storage object. Permission 'storage.objects.move' denied on resource '//{}/projects/_/buckets/{}/objects/{}' (or it may not exist).",
-                        ctx.endpoints.api_authority(), bucket, source
-                    ),
-                )
-            }
+            ObjectError::ObjectNotFound => move_source_denied(ctx, &bucket, &source),
             error => error.into(),
         })?;
     let value = json::object_resource(&record, ctx.endpoints.api_base_url(), projection)?;
     Ok(Written::object(value, &record, AclSource::Live))
+}
+
+/// The error for a move whose source is missing or not accessible to the caller.
+fn move_source_denied(
+    ctx: ObjectCtx<'_>,
+    bucket: &impl std::fmt::Display,
+    source: &str,
+) -> ApiError {
+    let principal = match ctx.caller {
+        // An alias and a natural entity name at most 254 bytes of email, as a
+        // creator address does.
+        Some(auth::Caller::Principal(identity)) => identity
+            .acl_entity()
+            .and_then(|entity| entity.email().map(str::to_owned))
+            .or_else(|| {
+                auth::validate_local_creator_email(identity.id())
+                    .is_ok()
+                    .then(|| identity.id().to_owned())
+            }),
+        Some(auth::Caller::Anonymous) => Some("Anonymous caller".into()),
+        None => ctx
+            .state
+            .auth
+            .local_creator_entity()
+            .and_then(crate::acl::Entity::user_id)
+            .map(str::to_owned),
+    };
+    let Some(principal) = principal else {
+        return ApiError::forbidden();
+    };
+    let authority = ctx.endpoints.api_authority();
+    ApiError::new(
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        format!(
+            "{principal} does not have storage.objects.move access to the Google Cloud Storage object. Permission 'storage.objects.move' denied on resource '//{authority}/projects/_/buckets/{bucket}/objects/{source}' (or it may not exist).",
+        ),
+    )
 }
 
 async fn list(
