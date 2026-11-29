@@ -96,14 +96,14 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | JSON-BUCKETS-002 | buckets.get | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 7 |
 | JSON-BUCKETS-003 | buckets.getIamPolicy | PARTIAL | P2 | EXACT | EXACT | 4 |
 | JSON-BUCKETS-004 | buckets.getStorageLayout | PARTIAL | P5 | EXACT | LOCAL_SIMULATION | 0 |
-| JSON-BUCKETS-005 | buckets.insert | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 6 |
+| JSON-BUCKETS-005 | buckets.insert | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 7 |
 | JSON-BUCKETS-006 | buckets.list | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 3 |
-| JSON-BUCKETS-007 | buckets.lockRetentionPolicy | PARTIAL | P4 | EXACT | EXACT | 3 |
+| JSON-BUCKETS-007 | buckets.lockRetentionPolicy | PARTIAL | P4 | EXACT | EXACT | 4 |
 | JSON-BUCKETS-008 | buckets.patch | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 5 |
 | JSON-BUCKETS-009 | buckets.relocate | NOT_APPLICABLE | P7 | EXACT | NONE | 0 |
 | JSON-BUCKETS-010 | buckets.restore | PARTIAL | P4 | EXACT | EXACT | 1 |
 | JSON-BUCKETS-011 | buckets.setIamPolicy | PARTIAL | P2 | EXACT | EXACT | 3 |
-| JSON-BUCKETS-012 | buckets.testIamPermissions | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 3 |
+| JSON-BUCKETS-012 | buckets.testIamPermissions | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 4 |
 | JSON-BUCKETS-013 | buckets.update | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 5 |
 
 ### JSON API / defaultObjectAccessControls
@@ -145,10 +145,10 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| JSON-NOTIFICATIONS-001 | notifications.delete | IMPLEMENTED | P7 | EXACT | EXACT | 3 |
-| JSON-NOTIFICATIONS-002 | notifications.get | IMPLEMENTED | P7 | EXACT | EXACT | 1 |
-| JSON-NOTIFICATIONS-003 | notifications.insert | PARTIAL | P7 | EXACT | EXACT | 3 |
-| JSON-NOTIFICATIONS-004 | notifications.list | IMPLEMENTED | P7 | EXACT | EXACT | 3 |
+| JSON-NOTIFICATIONS-001 | notifications.delete | IMPLEMENTED | P7 | EXACT | EXACT | 4 |
+| JSON-NOTIFICATIONS-002 | notifications.get | IMPLEMENTED | P7 | EXACT | EXACT | 2 |
+| JSON-NOTIFICATIONS-003 | notifications.insert | PARTIAL | P7 | EXACT | EXACT | 4 |
+| JSON-NOTIFICATIONS-004 | notifications.list | IMPLEMENTED | P7 | EXACT | EXACT | 4 |
 
 ### JSON API / objectAccessControls
 
@@ -166,16 +166,16 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
 | JSON-OBJECTS-001 | objects.bulkRestore | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
-| JSON-OBJECTS-002 | objects.compose | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
+| JSON-OBJECTS-002 | objects.compose | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
 | JSON-OBJECTS-003 | objects.copy | PARTIAL | P3 | EXACT | EXACT | 2 |
 | JSON-OBJECTS-004 | objects.delete | PARTIAL | P1 | EXACT | EXACT | 6 |
 | JSON-OBJECTS-005 | objects.get | PARTIAL | P1 | EXACT | EXACT | 8 |
 | JSON-OBJECTS-006 | objects.getIamPolicy | NOT_APPLICABLE | P2 | EXACT | NONE | 0 |
-| JSON-OBJECTS-007 | objects.insert | PARTIAL | P1 | EXACT | EXACT | 8 |
+| JSON-OBJECTS-007 | objects.insert | PARTIAL | P1 | EXACT | EXACT | 9 |
 | JSON-OBJECTS-008 | objects.list | PARTIAL | P1 | EXACT | EXACT | 5 |
-| JSON-OBJECTS-009 | objects.move | PARTIAL | P3 | EXACT | EXACT | 3 |
+| JSON-OBJECTS-009 | objects.move | PARTIAL | P3 | EXACT | EXACT | 4 |
 | JSON-OBJECTS-010 | objects.patch | PARTIAL | P1 | EXACT | EXACT | 6 |
-| JSON-OBJECTS-011 | objects.restore | PARTIAL | P4 | EXACT | EXACT | 3 |
+| JSON-OBJECTS-011 | objects.restore | PARTIAL | P4 | EXACT | EXACT | 4 |
 | JSON-OBJECTS-012 | objects.rewrite | PARTIAL | P3 | EXACT | EXACT | 2 |
 | JSON-OBJECTS-013 | objects.setIamPolicy | NOT_APPLICABLE | P2 | EXACT | NONE | 0 |
 | JSON-OBJECTS-014 | objects.testIamPermissions | NOT_APPLICABLE | P2 | EXACT | NONE | 0 |
@@ -195,17 +195,17 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| JSON-PROJECTS-HMACKEYS-001 | projects.hmacKeys.create | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
-| JSON-PROJECTS-HMACKEYS-002 | projects.hmacKeys.delete | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
-| JSON-PROJECTS-HMACKEYS-003 | projects.hmacKeys.get | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
-| JSON-PROJECTS-HMACKEYS-004 | projects.hmacKeys.list | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
-| JSON-PROJECTS-HMACKEYS-005 | projects.hmacKeys.update | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
+| JSON-PROJECTS-HMACKEYS-001 | projects.hmacKeys.create | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
+| JSON-PROJECTS-HMACKEYS-002 | projects.hmacKeys.delete | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
+| JSON-PROJECTS-HMACKEYS-003 | projects.hmacKeys.get | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
+| JSON-PROJECTS-HMACKEYS-004 | projects.hmacKeys.list | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
+| JSON-PROJECTS-HMACKEYS-005 | projects.hmacKeys.update | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
 
 ### JSON API / projects.serviceAccount
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| JSON-PROJECTS-SERVICEACCOUNT-001 | projects.serviceAccount.get | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 3 |
+| JSON-PROJECTS-SERVICEACCOUNT-001 | projects.serviceAccount.get | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 4 |
 
 ### JSON API / rapidCaches
 
@@ -403,7 +403,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | EXT-XML-009 | PUT Bucket ACL | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | EXT-XML-010 | DELETE Object | PARTIAL | P2 | EXACT | EXACT | 0 |
 | EXT-XML-011 | Abort multipart upload | PARTIAL | P3 | EXACT | EXACT | 0 |
-| EXT-XML-012 | GET Object / download | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 10 |
+| EXT-XML-012 | GET Object / download | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 11 |
 | EXT-XML-013 | GET Object / list parts | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-014 | GET Object ACL | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | EXT-XML-015 | GET Object encryption | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
@@ -413,7 +413,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | EXT-XML-019 | Initiate XML multipart upload | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-020 | Complete XML multipart upload | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-021 | HTML form upload | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
-| EXT-XML-022 | PUT Object / upload | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 6 |
+| EXT-XML-022 | PUT Object / upload | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 7 |
 | EXT-XML-023 | Upload XML multipart part | PARTIAL | P3 | EXACT | EXACT | 1 |
 | EXT-XML-024 | Copy Object | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-025 | Compose Object | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
@@ -528,9 +528,9 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-BUCKET-010 | Website configuration | NOT_APPLICABLE | P2 | EXACT | NONE | 0 |
 | BEHAVIOR-BUCKET-011 | Usage/access logging configuration | NOT_APPLICABLE | P7 | EXACT | NONE | 0 |
 | BEHAVIOR-BUCKET-012 | Default event-based hold | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 2 |
-| BEHAVIOR-BUCKET-013 | Uniform access configuration | PARTIAL | P2 | EXACT | EXACT | 3 |
+| BEHAVIOR-BUCKET-013 | Uniform access configuration | PARTIAL | P2 | EXACT | EXACT | 4 |
 | BEHAVIOR-BUCKET-014 | Public access prevention | IMPLEMENTED | P2 | LOCAL_SIMULATION | LOCAL_SIMULATION | 4 |
-| BEHAVIOR-BUCKET-015 | Soft delete policy | PARTIAL | P4 | EXACT | EXACT | 3 |
+| BEHAVIOR-BUCKET-015 | Soft delete policy | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-BUCKET-016 | Hard delete pause field | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 | BEHAVIOR-BUCKET-017 | Bucket soft-delete visibility and restore | PARTIAL | P4 | EXACT | EXACT | 1 |
 | BEHAVIOR-BUCKET-018 | Hierarchical namespace configuration | NOT_APPLICABLE | P5 | EXACT | NONE | 0 |
@@ -662,8 +662,8 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DESIGN-025 | PAP permits valid signed access | IMPLEMENTED | P2 | EXACT | EXACT | 4 |
 | DESIGN-026 | IAM policy version 3 conditions | NOT_APPLICABLE | P2 | EXACT | NONE | 0 |
 | DESIGN-027 | IAM policy etag concurrency | IMPLEMENTED | P2 | EXACT | EXACT | 2 |
-| DESIGN-028 | testIamPermissions effective result | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 3 |
-| DESIGN-029 | Signer permissions checked for signed requests | IMPLEMENTED | P2 | EXACT | EXACT | 3 |
+| DESIGN-028 | testIamPermissions effective result | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 4 |
+| DESIGN-029 | Signer permissions checked for signed requests | IMPLEMENTED | P2 | EXACT | EXACT | 4 |
 
 ### Insights semantics
 
@@ -678,7 +678,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| BEHAVIOR-LIFECYCLE-001 | Lifecycle configuration validation | PARTIAL | P4 | EXACT | EXACT | 3 |
+| BEHAVIOR-LIFECYCLE-001 | Lifecycle configuration validation | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-LIFECYCLE-002 | Delete lifecycle action | PARTIAL | P4 | LOCAL_SIMULATION | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-LIFECYCLE-003 | SetStorageClass lifecycle action | PARTIAL | P4 | LOCAL_SIMULATION | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-LIFECYCLE-004 | AbortIncompleteMultipartUpload action | PARTIAL | P4 | LOCAL_SIMULATION | LOCAL_SIMULATION | 0 |
@@ -702,7 +702,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-OBJECT-001 | System and custom object metadata | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 4 |
 | BEHAVIOR-OBJECT-002 | Generations and metagenerations | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 3 |
 | BEHAVIOR-OBJECT-003 | Object timestamps and lifecycle time | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
-| BEHAVIOR-OBJECT-004 | Custom time monotonicity | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 3 |
+| BEHAVIOR-OBJECT-004 | Custom time monotonicity | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 4 |
 | BEHAVIOR-OBJECT-005 | Checksums | IMPLEMENTED | P1 | EXACT | EXACT | 2 |
 | BEHAVIOR-OBJECT-006 | ETag semantics | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 3 |
 | BEHAVIOR-OBJECT-007 | Metadata mediaLink/selfLink | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
@@ -717,7 +717,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-OBJECT-016 | Range reads | IMPLEMENTED | P1 | EXACT | EXACT | 0 |
 | BEHAVIOR-OBJECT-017 | Content encoding and transcoding | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-OBJECT-018 | Prefix and delimiter listing | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 2 |
-| BEHAVIOR-OBJECT-019 | Listing interval and glob filters | PARTIAL | P1 | EXACT | EXACT | 3 |
+| BEHAVIOR-OBJECT-019 | Listing interval and glob filters | PARTIAL | P1 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-020 | Listing folders as prefixes | PARTIAL | P5 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-OBJECT-021 | Version and soft-delete listing | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 2 |
 | BEHAVIOR-OBJECT-022 | Context-based object listing | NOT_APPLICABLE | P7 | EXACT | NONE | 0 |
@@ -728,13 +728,13 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-OBJECT-027 | Compose deleteSourceObjects | IMPLEMENTED | P3 | EXACT | EXACT | 2 |
 | BEHAVIOR-OBJECT-028 | Atomic object move | PARTIAL | P3 | EXACT | EXACT | 0 |
 | BEHAVIOR-OBJECT-029 | Object versioning | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 2 |
-| BEHAVIOR-OBJECT-030 | Soft delete and hard-delete deadline | PARTIAL | P4 | EXACT | EXACT | 3 |
-| BEHAVIOR-OBJECT-031 | Restore object semantics | PARTIAL | P4 | EXACT | EXACT | 3 |
+| BEHAVIOR-OBJECT-030 | Soft delete and hard-delete deadline | PARTIAL | P4 | EXACT | EXACT | 4 |
+| BEHAVIOR-OBJECT-031 | Restore object semantics | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-032 | HNS restore-token disambiguation | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 | BEHAVIOR-OBJECT-033 | Bulk restore filtering and counters | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 | BEHAVIOR-OBJECT-034 | Object retention configuration | PARTIAL | P4 | EXACT | EXACT | 2 |
-| BEHAVIOR-OBJECT-035 | Temporary and event-based holds | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 4 |
-| BEHAVIOR-OBJECT-036 | Bucket retention enforcement | PARTIAL | P4 | EXACT | EXACT | 3 |
+| BEHAVIOR-OBJECT-035 | Temporary and event-based holds | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 5 |
+| BEHAVIOR-OBJECT-036 | Bucket retention enforcement | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-037 | Customer-supplied encryption key checks | PARTIAL | P7 | LOCAL_SIMULATION | LOCAL_SIMULATION | 3 |
 | BEHAVIOR-OBJECT-038 | Customer-managed encryption simulation | NOT_APPLICABLE | P7 | LOCAL_SIMULATION | NONE | 0 |
 
@@ -762,17 +762,17 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| DESIGN-030 | V4 RSA signed URL verification | IMPLEMENTED | P2 | EXACT | EXACT | 4 |
+| DESIGN-030 | V4 RSA signed URL verification | IMPLEMENTED | P2 | EXACT | EXACT | 5 |
 | DESIGN-031 | V4 HMAC signed URL verification | IMPLEMENTED | P2 | EXACT | EXACT | 0 |
 | DESIGN-032 | Signed URL time and expiration bounds | IMPLEMENTED | P2 | EXACT | EXACT | 0 |
-| DESIGN-033 | V4 canonical host and port | IMPLEMENTED | P2 | EXACT | EXACT | 8 |
+| DESIGN-033 | V4 canonical host and port | IMPLEMENTED | P2 | EXACT | EXACT | 9 |
 | DESIGN-034 | V4 path encoding and Unicode | IMPLEMENTED | P2 | EXACT | EXACT | 2 |
-| DESIGN-035 | V4 query sorting and encoding | PARTIAL | P2 | EXACT | EXACT | 4 |
-| DESIGN-036 | V4 signed headers normalization | IMPLEMENTED | P2 | EXACT | EXACT | 4 |
-| DESIGN-037 | V4 payload digest and UNSIGNED-PAYLOAD | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 3 |
-| DESIGN-038 | Signed method and resource restrictions | IMPLEMENTED | P2 | EXACT | EXACT | 4 |
+| DESIGN-035 | V4 query sorting and encoding | PARTIAL | P2 | EXACT | EXACT | 5 |
+| DESIGN-036 | V4 signed headers normalization | IMPLEMENTED | P2 | EXACT | EXACT | 5 |
+| DESIGN-037 | V4 payload digest and UNSIGNED-PAYLOAD | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 4 |
+| DESIGN-038 | Signed method and resource restrictions | IMPLEMENTED | P2 | EXACT | EXACT | 5 |
 | DESIGN-039 | V4 Authorization header signatures | PARTIAL | P2 | EXACT | EXACT | 0 |
-| DESIGN-040 | Legacy V2 signed URLs | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 3 |
+| DESIGN-040 | Legacy V2 signed URLs | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 4 |
 | DESIGN-041 | Signed POST form policy validation | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 2 |
 | DESIGN-042 | Signed resumable initiation | PARTIAL | P3 | EXACT | EXACT | 0 |
 | DESIGN-043 | Resumable session capability semantics | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
@@ -937,8 +937,8 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | AUDIT-011 | Disconnected-client resource cleanup | NOT_APPLICABLE | P1 | PROJECT | NONE | 0 |
 | AUDIT-012 | Disk exhaustion and write failure integrity | NOT_APPLICABLE | P1 | PROJECT | NONE | 0 |
 | AUDIT-013 | File descriptor and active-session budgets | NOT_APPLICABLE | P1 | PROJECT | NONE | 0 |
-| DESIGN-070 | Streaming bodies with bounded buffers | PARTIAL | P1 | PROJECT | PROJECT | 3 |
-| DESIGN-071 | Bounded request and worker concurrency | PARTIAL | P1 | PROJECT | PROJECT | 3 |
+| DESIGN-070 | Streaming bodies with bounded buffers | PARTIAL | P1 | PROJECT | PROJECT | 4 |
+| DESIGN-071 | Bounded request and worker concurrency | PARTIAL | P1 | PROJECT | PROJECT | 4 |
 | DESIGN-072 | Disk-backed metadata and indexed listing | PARTIAL | P1 | PROJECT | PROJECT | 0 |
 | DESIGN-073 | Immutable blobs and atomic catalog updates | PARTIAL | P1 | PROJECT | PROJECT | 0 |
 | DESIGN-074 | Cross-file crash recovery journal | PARTIAL | P1 | PROJECT | PROJECT | 0 |
@@ -960,8 +960,8 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | AUDIT-004 | Official PHP SDK integration | PARTIAL | P7 | PROJECT | PROJECT | 2 |
 | AUDIT-007 | S3-compatible client subset validation | PARTIAL | P3 | PROJECT | PROJECT | 0 |
 | DESIGN-082 | Go official SDK integration | PARTIAL | P1 | PROJECT | PROJECT | 14 |
-| DESIGN-083 | Ruby official SDK integration | PARTIAL | P1 | PROJECT | PROJECT | 4 |
-| DESIGN-084 | Rails Active Storage workflows | PARTIAL | P2 | PROJECT | PROJECT | 2 |
+| DESIGN-083 | Ruby official SDK integration | PARTIAL | P1 | PROJECT | PROJECT | 5 |
+| DESIGN-084 | Rails Active Storage workflows | PARTIAL | P2 | PROJECT | PROJECT | 4 |
 | DESIGN-085 | Node official SDK integration | PARTIAL | P3 | PROJECT | PROJECT | 2 |
 | DESIGN-086 | Python official SDK integration | PARTIAL | P3 | PROJECT | PROJECT | 2 |
 | DESIGN-087 | Official Rust SDK integration | PARTIAL | P3 | PROJECT | PROJECT | 0 |
@@ -973,7 +973,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
-| DESIGN-045 | Local signing helper and fixture keys | IMPLEMENTED | P2 | PROJECT | PROJECT | 3 |
+| DESIGN-045 | Local signing helper and fixture keys | IMPLEMENTED | P2 | PROJECT | PROJECT | 4 |
 
 ### Storage maintenance
 
