@@ -536,46 +536,64 @@ async fn import(
         while let Some(page) = receive.recv().await {
             findings(&page, diagnostics)?;
             for record in page.records {
-                let Some(observed) = element(&record, ordinal + 1) else { continue };
+                let Some(observed) = element(&record, ordinal + 1) else {
+                    continue;
+                };
                 ordinal += 1;
                 if let Record::Object(object) = &record {
                     let hashes = object.spec.hashes;
-                    super::digest_fields(&mut body_digests, "body", &object.path, &[&hashes.md5, &hashes.crc32c.to_be_bytes()]);
+                    let crc32c = hashes.crc32c.to_be_bytes();
+                    super::digest_fields(
+                        &mut body_digests,
+                        "body",
+                        &object.path,
+                        &[&hashes.md5, &crc32c],
+                    );
                 }
                 if ordinal <= progress.cursor {
                     if committed_page.is_empty() {
-                        committed_page = journal.page(binding.clone(), ordinal - 1, 256).await?.into();
+                        committed_page = journal
+                            .page(binding.clone(), ordinal - 1, 256)
+                            .await?
+                            .into();
                     }
-                    let committed = committed_page.pop_front().filter(|element| element.ordinal == ordinal).ok_or_else(|| invalid("missing committed import observation"))?;
-                    if committed.fingerprint != observed.fingerprint { return Err(SourceChange::CommittedIdentity.into()); }
+                    let committed = committed_page
+                        .pop_front()
+                        .filter(|element| element.ordinal == ordinal)
+                        .ok_or_else(|| invalid("missing committed import observation"))?;
+                    if committed.fingerprint != observed.fingerprint {
+                        return Err(SourceChange::CommittedIdentity.into());
+                    }
                     verify_committed(catalog, &admin, &record).await?;
-                    if committed.inode != observed.inode || committed.ctime_ns != observed.ctime_ns {
-                        crate::diagnostics::Diagnostics {
-                            info: Vec::new(),
-                            warnings: vec![crate::diagnostics::Diagnostic::new(
-                                crate::diagnostics::DiagnosticSource::Import,
-                                format!("element.{ordinal}"),
-                                "stat_identity_drift: revalidating this committed body's stored hashes before continuing; keep the source snapshot immutable.",
-                            )],
-                            errors: Vec::new(),
-                        }.write(&mut *diagnostics)?;
+                    if committed.inode != observed.inode || committed.ctime_ns != observed.ctime_ns
+                    {
+                        stat_drift_warning(ordinal).write(&mut *diagnostics)?;
                         if let Record::Object(object) = record {
-                            let staged = admin.stage_from_file(object.source_file.ok_or_else(|| invalid("missing opened source body"))?, object.spec.hashes.into(), options.max_object_bytes).await?;
-                            bytes_hashed += staged.size();
-                            staged.discard().await?;
+                            bytes_hashed +=
+                                rehash_body(&admin, object, options.max_object_bytes).await?;
                         }
-                        journal.revalidate(binding.clone(), committed, observed).await?;
+                        journal
+                            .revalidate(binding.clone(), committed, observed)
+                            .await?;
                     }
                     continue;
                 }
-                bytes_hashed += publish(&admin, binding, cursor, observed, record, options.max_object_bytes).await?;
+                bytes_hashed += publish(
+                    &admin,
+                    binding,
+                    cursor,
+                    observed,
+                    record,
+                    options.max_object_bytes,
+                )
+                .await?;
                 cursor = ordinal;
-                serde_json::to_writer(&mut *output, &serde_json::json!({"event":crate::diagnostics::Event::ImportProgress,"cursor":cursor,"expected":binding.expected_elements}))?;
-                writeln!(output)?;
+                write_progress(output, cursor, binding.expected_elements)?;
             }
         }
         Ok::<_, ImportError>(())
-    }.await;
+    }
+    .await;
     drop(receive);
     let joined = join_scan(worker).await?;
     result?;
@@ -590,15 +608,62 @@ async fn import(
         body_digests_sha256: Some(super::finish_digest(body_digests)),
         ..final_scan
     };
+    let preservation_scope = preservation_scope(options.source_format);
     serde_json::to_writer(
         &mut *output,
-        &serde_json::json!({"event":crate::diagnostics::Event::ImportComplete,"summary":summary,"preservation_scope": match options.source_format {
-            super::SourceFormat::Filesystem => "recoverable current live disk state; generated native ETags, metageneration and bucket defaults; no history or IAM",
-            super::SourceFormat::Snapshot => "quiesced memory snapshot with explicit live/archive membership, source identities and metadata; generated native ETags, metageneration, project and retention enablement; no IAM",
-        }}),
+        &serde_json::json!({"event":crate::diagnostics::Event::ImportComplete,"summary":summary,"preservation_scope": preservation_scope}),
     )?;
     writeln!(output)?;
     Ok(summary)
+}
+
+fn preservation_scope(format: super::SourceFormat) -> &'static str {
+    match format {
+        super::SourceFormat::Filesystem => {
+            "recoverable current live disk state; generated native ETags, metageneration and bucket defaults; no history or IAM"
+        }
+        super::SourceFormat::Snapshot => {
+            "quiesced memory snapshot with explicit live/archive membership, source identities and metadata; generated native ETags, metageneration, project and retention enablement; no IAM"
+        }
+    }
+}
+
+/// A committed element whose inode or ctime moved is re-hashed rather than trusted, so the
+/// operator hears about the drift first.
+fn stat_drift_warning(ordinal: i64) -> crate::diagnostics::Diagnostics {
+    crate::diagnostics::Diagnostics {
+        info: Vec::new(),
+        warnings: vec![crate::diagnostics::Diagnostic::new(
+            crate::diagnostics::DiagnosticSource::Import,
+            format!("element.{ordinal}"),
+            "stat_identity_drift: revalidating this committed body's stored hashes before continuing; keep the source snapshot immutable.",
+        )],
+        errors: Vec::new(),
+    }
+}
+
+/// Re-reads a committed body against its stored hashes and returns the bytes hashed.
+async fn rehash_body(
+    admin: &Admin,
+    object: Box<ObjectRecord>,
+    cap: u64,
+) -> Result<u64, ImportError> {
+    let file = object
+        .source_file
+        .ok_or_else(|| invalid("missing opened source body"))?;
+    let staged = admin
+        .stage_from_file(file, object.spec.hashes.into(), cap)
+        .await?;
+    let size = staged.size();
+    staged.discard().await?;
+    Ok(size)
+}
+
+fn write_progress(output: &mut impl Write, cursor: i64, expected: i64) -> Result<(), ImportError> {
+    let event = serde_json::json!({"event":crate::diagnostics::Event::ImportProgress,"cursor":cursor,"expected":expected});
+    serde_json::to_writer(&mut *output, &event)?;
+    writeln!(output)?;
+    Ok(())
 }
 
 async fn join_scan(

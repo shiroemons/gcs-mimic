@@ -140,12 +140,16 @@ pub(crate) fn read_file(
     if !file.metadata().map_err(|_| read_failure())?.is_file() {
         return Err(read_failure());
     }
-    bounded_file::read_from(file, file_limit(bucket_limit) as u64).map_err(|error| Diagnostics::error(
-        DiagnosticSource::Initializer, "buckets_file", match error {
+    bounded_file::read_from(file, file_limit(bucket_limit) as u64).map_err(|error| {
+        let fix = match error {
             ReadError::Limit => file_limit_fix(Form::File, bucket_limit),
-            ReadError::Io(_) => "Cannot read bucket initialization file; select a readable local JSON file, for example buckets.json.".into(),
-        }))
+            ReadError::Io(_) => UNREADABLE_FILE_FIX.into(),
+        };
+        Diagnostics::error(DiagnosticSource::Initializer, "buckets_file", fix)
+    })
 }
+
+const UNREADABLE_FILE_FIX: &str = "Cannot read bucket initialization file; select a readable local JSON file, for example buckets.json.";
 
 /// The document's size and its parse as one JSON value, which every later check relies on.
 pub(crate) fn json_value(

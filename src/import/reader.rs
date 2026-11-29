@@ -124,7 +124,13 @@ impl ImportFailure {
         }
     }
     pub fn retryable_stat_drift(&self) -> bool {
-        matches!(self, Self::SourceChanged { fields } if !fields.is_empty() && fields.iter().all(|f| matches!(f, ChangedField::Inode | ChangedField::Ctime)))
+        let Self::SourceChanged { fields } = self else {
+            return false;
+        };
+        !fields.is_empty()
+            && fields
+                .iter()
+                .all(|field| matches!(field, ChangedField::Inode | ChangedField::Ctime))
     }
 }
 impl fmt::Display for ImportFailure {
