@@ -740,6 +740,7 @@ mod tests {
 
     #[test]
     fn resources_follow_the_discovery_schemas() {
+        use crate::object::Generation;
         let entry = |entity: &str| AclEntry {
             entity: entity.parse().unwrap(),
             role: crate::acl::AclRole::Owner,
@@ -760,7 +761,7 @@ mod tests {
         let object = AclOwner::Object {
             bucket: "bucket",
             name: "dir/a b",
-            generation: 1_700_000_000_000_000,
+            generation: Generation::for_test(1_700_000_000_000_000),
             metageneration: 2,
         };
         assert_eq!(
@@ -811,7 +812,7 @@ mod tests {
         let object = AclOwner::Object {
             bucket: "bucket",
             name: "o",
-            generation: 5,
+            generation: Generation::for_test(5),
             metageneration: 1,
         };
         add_object_acl_fields(&mut resource, "http://host", object, &[entry("allUsers")]);

@@ -270,6 +270,7 @@ unavailable_cause!(
     tokio::task::JoinError,
     crate::task::BlockingFailed,
     crate::fsutil::FsError,
+    crate::object::generation::InvalidGeneration,
     crate::storage::admin::AdminError,
     crate::storage::opaque_id::InvalidOpaqueId,
 );

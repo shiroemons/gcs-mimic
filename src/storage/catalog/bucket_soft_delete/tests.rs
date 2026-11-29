@@ -68,7 +68,9 @@ async fn legacy_bucket_revisions_remain_readable_after_reopen() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(zero.generation, Some(0));
+    // A stored zero names no generation, and the bucket still renders it as zero.
+    assert_eq!(zero.generation, None);
+    assert_eq!(zero.generation(), 0);
     assert_eq!(zero.metageneration, 0);
     assert_eq!(negative.metageneration, -3);
     let json =

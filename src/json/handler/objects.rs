@@ -227,7 +227,7 @@ async fn add_acl(
     let AclSubjects::Object(object) = &rendered.subjects else {
         return Err(mismatch());
     };
-    if !snapshot.matches_resource(object.key(), object.generation) {
+    if !snapshot.matches_resource(object.key(), object.generation.get()) {
         return Err(mismatch());
     }
     let read = AclKind::Object.permission(AclAccess::Read);

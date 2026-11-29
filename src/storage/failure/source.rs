@@ -85,6 +85,7 @@ leaf_sources!(
     crate::time_format::TimestampError,
     crate::notification::NotificationDecodeError,
     crate::object::HashMismatch,
+    crate::object::generation::InvalidGeneration,
     crate::storage::opaque_id::InvalidOpaqueId,
     crate::storage::admin::NestedFileJob,
     crate::storage::catalog::resumable::InvalidOptions,

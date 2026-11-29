@@ -26,6 +26,8 @@ async fn json_outputs_the_stored_lifecycle_storage_class_timestamp() {
     assert_eq!(result["storageClass"], "COLDLINE");
 }
 
+/// A bucket's metageneration may be zero or negative in an older catalog; a generation is
+/// always positive, so only positive revisions have an object form.
 #[test]
 fn revision_etags_preserve_varint_boundaries_and_signed_wire_encoding() {
     for (revision, encoded) in [
@@ -46,10 +48,13 @@ fn revision_etags_preserve_varint_boundaries_and_signed_wire_encoding() {
         let mut bucket = vec![0x08];
         bucket.extend_from_slice(&encoded);
         assert_eq!(revision_etag(None, revision), base64(&bucket));
+        let Ok(generation) = crate::object::Generation::try_from(revision) else {
+            continue;
+        };
         let mut object = bucket;
         object.push(0x10);
         object.extend_from_slice(&encoded);
-        assert_eq!(revision_etag(Some(revision), revision), base64(&object));
+        assert_eq!(revision_etag(Some(generation), revision), base64(&object));
     }
 }
 

@@ -21,7 +21,7 @@ use crate::{
     acl::{AclEntry, AclKind, AclRole, AclTarget, Entity, MAX_ENTRIES, project_private},
     auth::{Permission, PublicAccess},
     bucket::{BucketAccess, BucketConditions, CatalogError},
-    object::{ObjectConditions, ObjectError, ObjectKey},
+    object::{Generation, ObjectConditions, ObjectError, ObjectKey},
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -186,7 +186,7 @@ pub(crate) struct AclState {
     pub(crate) entries: Vec<AclEntry>,
     pub(crate) metageneration: i64,
     /// The target, with the object generation the read or change selected.
-    pub(crate) target: AclTarget<i64>,
+    pub(crate) target: AclTarget<Generation>,
     /// The number of the owning project, as ACL entity names spell it.
     pub(crate) project_number: crate::project::ProjectNumber,
 }
@@ -823,7 +823,7 @@ fn load(
                 target: AclTarget::Object {
                     bucket: bucket.to_owned(),
                     name: record.name.clone(),
-                    generation: record.generation.get(),
+                    generation: record.generation,
                 },
                 project_number: crate::project::ProjectNumber::of(&row.project),
             };

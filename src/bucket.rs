@@ -1,6 +1,9 @@
 //! Transport-independent bucket state shared by the catalog and protocol adapters.
 
-use crate::cause::{BackendCause, IoCause, Link, TypedSource};
+use crate::{
+    cause::{BackendCause, IoCause, Link, TypedSource},
+    object::generation::Generation,
+};
 use std::{
     collections::BTreeMap,
     fmt,
@@ -155,9 +158,11 @@ pub struct BucketRecord {
     pub default_event_based_hold: bool,
     pub(crate) public_access_prevention: PublicAccessPrevention,
     pub(crate) uniform_bucket_level_access_locked_time: Option<SystemTime>,
+    /// Not a [`crate::object::Metageneration`]: a catalog written by an earlier release may hold
+    /// zero or a negative value, which reads, etags and restores keep.
     pub(crate) metageneration: i64,
-    /// Unassigned before insertion. A stored value may be zero in an older catalog.
-    pub(crate) generation: Option<i64>,
+    /// Unassigned before insertion, and in an older catalog that stored zero.
+    pub(crate) generation: Option<Generation>,
     /// Microsecond precision; the catalog floors sub-microsecond values.
     pub(crate) time_created: SystemTime,
     pub(crate) updated: SystemTime,
@@ -172,8 +177,9 @@ pub(crate) enum DefaultBucketError {
 }
 
 impl BucketRecord {
+    /// The generation as the wire renders it: zero while none is assigned.
     pub(crate) fn generation(&self) -> i64 {
-        self.generation.unwrap_or_default()
+        self.generation.map_or(0, Generation::get)
     }
 
     /// Canned ACL prechecks honor both the stored policy and a request to enable uniform access.
