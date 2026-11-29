@@ -466,6 +466,10 @@ struct ConnectionWatch {
 
 impl ConnectionWatch {
     /// Drives `connection` until it ends or a deadline closes it.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One select! loop dispatches every connection event against the shared phase and deadlines, which split-out branches would each have to borrow"
+    )]
     async fn run<S: AsyncRead + AsyncWrite + Unpin>(
         self,
         connection: &mut http1::Connection<TokioIo<CountingIo<S>>, ConnectionService>,
@@ -496,7 +500,10 @@ impl ConnectionWatch {
                     }
                     current = next;
                     match current.stage() {
-                        RequestStage::Running | RequestStage::AwaitingCatalog | RequestStage::Expired(_) | RequestStage::Responded => {
+                        RequestStage::Running
+                        | RequestStage::AwaitingCatalog
+                        | RequestStage::Expired(_)
+                        | RequestStage::Responded => {
                             // The next request can start before this watch sees the last one end,
                             // and a busy connection gives up the place that end took.
                             place.clear();
@@ -506,7 +513,8 @@ impl ConnectionWatch {
                         // A whole request can run within one poll, so this phase can already be
                         // `Idle` and this is still a new idle period, in the place its end took.
                         RequestStage::Finished(end) => {
-                            let (next, expires) = ConnectionPhase::after_request(end, &place, limits.keep_alive);
+                            let (next, expires) =
+                                ConnectionPhase::after_request(end, &place, limits.keep_alive);
                             phase = next;
                             deadline.as_mut().reset(expires);
                         }
@@ -518,37 +526,58 @@ impl ConnectionWatch {
                         deadline.as_mut().reset(limits.header_read.deadline());
                     }
                 },
-                _ = &mut object_deadline, if matches!(phase, ConnectionPhase::Request) && current.deadline().is_some() && current.stage() != RequestStage::AwaitingCatalog => {
+                _ = &mut object_deadline,
+                    if matches!(phase, ConnectionPhase::Request)
+                        && current.deadline().is_some()
+                        && current.stage() != RequestStage::AwaitingCatalog =>
+                {
                     match claim_expiry(&activity, Expiry::ObjectRequest) {
                         ExpiryClaim::Granted => {
-                            crate::diagnostics::emit(crate::diagnostics::LogLevel::Warn, crate::diagnostics::Event::ObjectRequestTimeout, serde_json::json!({"message":"object request deadline exceeded"}));
+                            warn_object_request_timeout();
                             deadline.as_mut().reset(tokio::time::Instant::now() + CLOSE_BUDGET);
                             phase = ConnectionPhase::ClosingReply;
                         }
-                        // A catalog wait that started after this branch was chosen pauses the deadline.
+                        // A catalog wait that started after this branch was chosen pauses the
+                        // deadline.
                         ExpiryClaim::Refused => {}
                         ExpiryClaim::ResponseStarted => break UnreadInput::MayRemain,
                     }
                 },
                 result = std::future::poll_fn(|cx| connection.poll_without_shutdown(cx)) => {
-                    // hyper's Display names only the failure kind (body stream, write, parse), never the wrapped I/O detail.
-                    if let Err(error) = result { crate::diagnostics::emit(crate::diagnostics::LogLevel::Warn, crate::diagnostics::Event::ConnectionFailed, serde_json::json!({"message":"connection failed; check client request framing and transport","cause":error.to_string()})); }
+                    if let Err(error) = result {
+                        warn_connection_failed(&error);
+                    }
                     break UnreadInput::MayRemain;
                 }
-                _ = &mut deadline, if current.stage() != RequestStage::AwaitingCatalog && current.response_work() == ResponseWork::Idle => {
+                _ = &mut deadline,
+                    if current.stage() != RequestStage::AwaitingCatalog
+                        && current.response_work() == ResponseWork::Idle =>
+                {
                     match &phase {
                         ConnectionPhase::ClosingReply => break UnreadInput::MayRemain,
                         // The connection polled just above can have moved the request on, which
                         // decides first and renews this deadline.
                         _ if matches!(progress.has_changed(), Ok(true)) => {}
-                        // A request head that stalls after it started, or never arrives, is a client fault.
+                        // A request head that stalls after it started, or never arrives, is a
+                        // client fault.
                         ConnectionPhase::FirstHead | ConnectionPhase::NextHead => {
-                            warn_connection_timeout("request headers were not received before header_read_timeout_ms");
+                            warn_connection_timeout(
+                                "request headers were not received before header_read_timeout_ms",
+                            );
                             break UnreadInput::MayRemain;
                         }
                         // An idle keep-alive connection closes quietly.
-                        ConnectionPhase::Idle { .. } => break if reads.arrived_since_idle() { UnreadInput::MayRemain } else { UnreadInput::None },
-                        ConnectionPhase::Request => match claim_expiry(&activity, current.step().expiry()) {
+                        ConnectionPhase::Idle { .. } => {
+                            break if reads.arrived_since_idle() {
+                                UnreadInput::MayRemain
+                            } else {
+                                UnreadInput::None
+                            };
+                        }
+                        ConnectionPhase::Request => match claim_expiry(
+                            &activity,
+                            current.step().expiry(),
+                        ) {
                             ExpiryClaim::Granted => {
                                 warn_connection_timeout(current.step().timeout_message());
                                 deadline.as_mut().reset(tokio::time::Instant::now() + CLOSE_BUDGET);
@@ -581,6 +610,27 @@ impl ConnectionWatch {
             }
         }
     }
+}
+
+fn warn_object_request_timeout() {
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Warn,
+        crate::diagnostics::Event::ObjectRequestTimeout,
+        serde_json::json!({"message":"object request deadline exceeded"}),
+    );
+}
+
+fn warn_connection_failed(error: &hyper::Error) {
+    // hyper's Display names only the failure kind (body stream, write, parse), never the
+    // wrapped I/O detail.
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Warn,
+        crate::diagnostics::Event::ConnectionFailed,
+        serde_json::json!({
+            "message": "connection failed; check client request framing and transport",
+            "cause": error.to_string(),
+        }),
+    );
 }
 
 /// Reads and discards client input until the client closes or pauses, the lingering
