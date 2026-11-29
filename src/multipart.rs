@@ -3,6 +3,7 @@
 //! The parser frames parts and yields their header blocks and decoded bytes without collecting a
 //! body; what a part means (JSON metadata, a form field, a media payload) is the caller's concern.
 
+use crate::bounded_body::{ReadCause, report_unreadable};
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use http_body_util::BodyExt;
 use hyper::{
@@ -33,6 +34,10 @@ pub(crate) enum MultipartError {
     MissingEnd,
     #[error("{}", crate::input::unsupported_object_setting(.0))]
     UnsupportedParameter(String),
+    /// The transport failed while the body was read. The reply names invalid framing, as a body
+    /// that ends early does, and the cause stays as the source.
+    #[error("{INVALID_FRAMING}")]
+    Unreadable(#[source] ReadCause),
 }
 
 pub(crate) fn invalid() -> MultipartError {
@@ -361,7 +366,7 @@ pub(crate) struct Multipart<B> {
     closed: bool,
 }
 
-impl<B: Body<Data = Bytes> + Unpin> Multipart<B> {
+impl<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin> Multipart<B> {
     /// A strictly CRLF-framed body, such as an XML POST Object form.
     pub(crate) fn new(body: B, boundary: &Boundary) -> Self {
         Self::with_framing(body, boundary, Framing::Crlf)
@@ -438,7 +443,11 @@ impl<B: Body<Data = Bytes> + Unpin> Multipart<B> {
         while self.pending.is_empty() && !self.eof {
             match self.body.frame().await {
                 Some(Ok(frame)) => self.pending = frame.into_data().map_err(|_| invalid())?,
-                Some(Err(_)) => return Err(invalid()),
+                Some(Err(error)) => {
+                    let cause = error.into();
+                    report_unreadable(&*cause);
+                    return Err(MultipartError::Unreadable(cause));
+                }
                 None => self.eof = true,
             }
         }
@@ -714,14 +723,14 @@ mod tests {
         strict
     }
 
-    async fn parse_with<B: Body<Data = Bytes> + Unpin>(
+    async fn parse_with<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin>(
         body: B,
         framing: Framing,
     ) -> Result<(Vec<u8>, Vec<u8>), MultipartError> {
         parse_bounded(body, "boundary", framing).await
     }
 
-    async fn parse_bounded<B: Body<Data = Bytes> + Unpin>(
+    async fn parse_bounded<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin>(
         body: B,
         boundary: &str,
         framing: Framing,
@@ -740,7 +749,7 @@ mod tests {
         Ok((first, second))
     }
 
-    async fn read_part<B: Body<Data = Bytes> + Unpin>(
+    async fn read_part<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin>(
         parser: &mut Multipart<B>,
     ) -> Result<Vec<u8>, MultipartError> {
         let mut part = Vec::new();
@@ -758,6 +767,30 @@ mod tests {
             let (metadata, media) = parse_in_chunks(&body, "boundary", framing).await;
             assert_eq!(metadata, b"{}");
             assert_eq!(media, payload);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_body_read_keeps_the_transport_cause_and_the_framing_reply() {
+        let wire = Bytes::from(wire(b"{}", b"media"));
+        for framing in FRAMINGS {
+            let frames = [
+                Ok(hyper::body::Frame::data(wire.slice(..20))),
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "client closed the body",
+                )),
+            ];
+            let body = http_body_util::StreamBody::new(tonic::codegen::tokio_stream::iter(frames));
+            let error = parse_with(body, framing).await.unwrap_err();
+            assert!(matches!(error, MultipartError::Unreadable(_)));
+            assert_eq!(error.to_string(), INVALID_FRAMING);
+            assert_eq!(
+                std::error::Error::source(&error)
+                    .map(ToString::to_string)
+                    .as_deref(),
+                Some("client closed the body")
+            );
         }
     }
 

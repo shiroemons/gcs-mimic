@@ -26,7 +26,7 @@ pub(crate) async fn cancel_response<B>(
 ) -> Result<Cancellation, ApiError>
 where
     B: Body + Unpin,
-    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+    B::Error: Into<crate::bounded_body::ReadCause>,
 {
     read_body(request.into_body(), 0)
         .await

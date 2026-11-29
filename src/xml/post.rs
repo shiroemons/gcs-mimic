@@ -5,6 +5,7 @@
 //! admission are the same as for an XML PUT.
 
 use super::{Error, Namespace, ObjectPath, XmlCode, XmlWriter, put::storage_error, writer::Quotes};
+use crate::bounded_body::ReadCause;
 use crate::object::ObjectKey;
 use crate::service::body::RequestBody as Incoming;
 use crate::service::upload_drive::{
@@ -176,7 +177,7 @@ fn disposition(headers: &HeaderMap) -> Result<PartName, Error> {
     })
 }
 
-async fn read_form<B: Body<Data = Bytes> + Unpin>(
+async fn read_form<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin>(
     parser: &mut Multipart<B>,
 ) -> Result<Form, Error> {
     parser.start().await?;
@@ -805,7 +806,7 @@ struct FileLimits {
 }
 
 /// Streams the file part into `upload` and checks its size against the form's limits.
-async fn stream_file<B: Body<Data = Bytes> + Unpin>(
+async fn stream_file<B: Body<Data = Bytes, Error: Into<ReadCause>> + Unpin>(
     parser: &mut Multipart<B>,
     ctx: ObjectCtx<'_>,
     upload: impl std::future::Future<Output = Result<ObjectRecord, ObjectError>>,

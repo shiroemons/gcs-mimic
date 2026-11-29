@@ -93,7 +93,8 @@ impl From<ServiceError> for Error {
                 MultipartError::Framing
                 | MultipartError::BadContentType
                 | MultipartError::MissingEnd
-                | MultipartError::UnsupportedParameter(_) => Self::invalid(error.to_string()),
+                | MultipartError::UnsupportedParameter(_)
+                | MultipartError::Unreadable(_) => Self::invalid(error.to_string()),
             },
             ServiceError::UploadHeader(error) => Self::upload_header(&error, HashHeader::Put),
             ServiceError::SessionHeader(error) => Self::upload_header(&error, HashHeader::Session),

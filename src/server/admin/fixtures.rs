@@ -120,7 +120,7 @@ pub(super) async fn insert(
     )?))
 }
 
-async fn stream<B: Body<Data = Bytes> + Unpin>(
+async fn stream<B: Body<Data = Bytes, Error: Into<crate::bounded_body::ReadCause>> + Unpin>(
     multipart: &mut json::RelatedUpload<B>,
     sender: &UploadSender,
     expected: ExpectedHashes,

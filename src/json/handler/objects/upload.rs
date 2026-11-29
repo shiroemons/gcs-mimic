@@ -237,7 +237,9 @@ pub(super) async fn multipart(
 
 /// Streams the media part into `upload`, then hands over the checksums the trailing parts
 /// declared, so the catalog verifies them before publishing.
-async fn stream_multipart<B: Body<Data = Bytes> + Unpin>(
+async fn stream_multipart<
+    B: Body<Data = Bytes, Error: Into<crate::bounded_body::ReadCause>> + Unpin,
+>(
     ctx: ObjectCtx<'_>,
     multipart: &mut json::RelatedUpload<B>,
     upload: impl Future<Output = Result<ObjectRecord, ObjectError>>,
