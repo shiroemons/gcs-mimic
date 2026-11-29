@@ -445,22 +445,25 @@ async fn csek_xml_put_get_and_head() {
 }
 
 /// An XML initiation refuses key headers, so only a JSON initiation opens a keyed session that
-/// a request on the XML session URI can complete.
+/// a request on the XML session URI can complete. That URI answers from the stored resource
+/// without the JSON response options the initiation set, as the owner decided on 2026-11-29: a
+/// `fields` selection that leaves out the key, the generation and the hashes takes none of them
+/// from the XML headers. The JSON session URI keeps applying the options.
 #[tokio::test]
 async fn csek_json_session_completed_at_its_xml_uri_names_the_key() {
     let h = Harness::start(1 << 20, Permissive, None).await;
-    let session = h.initiate("name=keyed", &destination(&OLD), b"").await;
+    let session = h
+        .initiate(
+            "name=keyed&fields=name&projection=full",
+            &destination(&OLD),
+            b"",
+        )
+        .await;
     assert_eq!(session.status, 200);
     let path = h.path(&session);
     let (_, id) = path.split_once("upload_id=").unwrap();
-    let done = h
-        .request(
-            "PUT",
-            &format!("/bucket/keyed?upload_id={id}"),
-            "",
-            b"keyed",
-        )
-        .await;
+    let xml_path = format!("/bucket/keyed?upload_id={id}");
+    let done = h.request("PUT", &xml_path, "", b"keyed").await;
     assert_eq!(done.status, 200, "{}", String::from_utf8_lossy(&done.body));
     assert_eq!(done.headers["x-goog-encryption-algorithm"], "AES256");
     assert_eq!(done.headers["x-goog-encryption-key-sha256"], sha256(&OLD));
@@ -473,6 +476,29 @@ async fn csek_json_session_completed_at_its_xml_uri_names_the_key() {
         done.headers["etag"],
         format!("\"{}\"", metadata["etag"].as_str().unwrap())
     );
+    assert_eq!(
+        done.headers["x-goog-generation"],
+        metadata["generation"].as_str().unwrap()
+    );
+    // A status request on the XML session URI answers from the stored resource too.
+    let status = h
+        .request("PUT", &xml_path, "Content-Range: bytes */*\r\n", b"")
+        .await;
+    assert_eq!(status.status, 200);
+    for name in [
+        "etag",
+        "x-goog-generation",
+        "x-goog-hash",
+        "x-goog-encryption-key-sha256",
+    ] {
+        assert_eq!(status.headers[name], done.headers[name], "{name}");
+    }
+    // The JSON session URI answers through the initiation's `fields`.
+    let json = h
+        .request("PUT", &path, "Content-Range: bytes */*\r\n", b"")
+        .await;
+    assert_eq!(json.status, 200);
+    assert_eq!(json.json(), json!({"name": "keyed"}));
     assert_eq!(media(&h, "keyed", &destination(&OLD)).await.body, b"keyed");
     h.stop().await;
 }
