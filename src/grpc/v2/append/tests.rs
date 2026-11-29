@@ -370,6 +370,51 @@ async fn append_accepts_checksums_on_a_single_finishing_message() {
     assert_code(get(&storage, "early").await, Code::NotFound);
 }
 
+/// An appendable object is a gRPC upload too: an empty content type, which is also how proto3
+/// sends an omitted one, stays empty while it is unfinalized and once it is finalized, and a
+/// media read serves the default.
+#[tokio::test]
+async fn append_stores_an_omitted_content_type_empty() {
+    let (_dir, storage) = setup(false).await;
+    let untyped = |mut message: pb::BidiWriteObjectRequest| {
+        let Some(FirstMessage::WriteObjectSpec(spec)) = &mut message.first_message else {
+            unreachable!("an appendable create opens with a write spec")
+        };
+        spec.resource.as_mut().unwrap().content_type.clear();
+        message
+    };
+    let (result, responses) = append(&storage, vec![Ok(untyped(create("open", b"x")))], None).await;
+    result.unwrap();
+    let Some(WriteStatus::Resource(created)) = &responses[0].write_status else {
+        panic!("the flush must be answered with the resource, got {responses:?}")
+    };
+    assert_eq!(created.content_type, "");
+    assert_eq!(get(&storage, "open").await.unwrap().content_type, "");
+
+    let checksums = pb::ObjectChecksums {
+        crc32c: Some(crc32c::crc32c(b"whole")),
+        md5_hash: Vec::new(),
+    };
+    let finishing = untyped(single_message("whole", b"whole", checksums));
+    let (result, responses) = append(&storage, vec![Ok(finishing)], None).await;
+    result.unwrap();
+    let Some(WriteStatus::Resource(finalized)) = &responses[0].write_status else {
+        panic!("finish_write must return the finalized resource, got {responses:?}")
+    };
+    assert!(finalized.finalize_time.is_some());
+    assert_eq!(finalized.content_type, "");
+    let record = storage
+        .state
+        .catalog
+        .get_object(live("grpc-append", "whole"), Default::default(), PERMISSIVE)
+        .await
+        .unwrap();
+    assert_eq!(record.content_type, "");
+    let headers = crate::object::media_headers::object_media_headers(&record).unwrap();
+    assert_eq!(headers["content-type"], "application/octet-stream");
+    storage.state.catalog.close().await.unwrap();
+}
+
 /// The opening message is checked before it creates or takes over the object, so a refused
 /// opening leaves no new object and the current writer in place. A creating stream's object
 /// starts empty, so its opening offset and the size limit are checked before the create too.

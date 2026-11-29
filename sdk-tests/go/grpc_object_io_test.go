@@ -156,6 +156,73 @@ func TestGRPCObjectIO(t *testing.T) {
 	}
 }
 
+// TestGRPCWriterKeepsAnEmptyContentType repeats the pinned SDK's own content type integration
+// test (integration_test.go, "Content type sniffing disabled") on both transports: a Writer
+// with ForceEmptyContentType stores no content type, which both transports report as empty
+// and a JSON media read serves as application/octet-stream. Over gRPC the one-shot
+// WriteObject and the resumable write both keep it empty.
+func TestGRPCWriterKeepsAnEmptyContentType(t *testing.T) {
+	if os.Getenv("STORAGE_EMULATOR_HOST_GRPC") == "" {
+		t.Skip("STORAGE_EMULATOR_HOST_GRPC is unset")
+	}
+	ctx, jsonClient, _, _ := newEmulatorClient(t)
+	bucket := resumableBucket(t, ctx, jsonClient, "grpc-empty-content-type")
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	client, err := storage.NewGRPCClient(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	grpcBucket := client.Bucket(bucket.BucketName())
+	html := []byte("<html><head><title>My first page</title></head></html>")
+	for _, write := range []struct {
+		name      string
+		bucket    *storage.BucketHandle
+		chunkSize int
+		content   []byte
+	}{
+		{"json", bucket, 0, html},
+		{"grpc", grpcBucket, 0, html},
+		{"grpc-resumable", grpcBucket, 256 << 10, bytes.Repeat(html, 6<<10)},
+	} {
+		resumableObject(t, bucket, write.name)
+		writer := write.bucket.Object(write.name).NewWriter(ctx)
+		writer.ForceEmptyContentType = true
+		writer.ChunkSize = write.chunkSize
+		if _, err := writer.Write(write.content); err != nil {
+			t.Fatalf("%s write: %v", write.name, err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatalf("%s close: %v", write.name, err)
+		}
+		if got := writer.Attrs().ContentType; got != "" {
+			t.Fatalf("%s written Content-Type = %q; want empty", write.name, got)
+		}
+		for transport, observer := range map[string]*storage.BucketHandle{"json": bucket, "grpc": grpcBucket} {
+			attrs, err := observer.Object(write.name).Attrs(ctx)
+			if err != nil {
+				t.Fatalf("%s %s attrs: %v", write.name, transport, err)
+			}
+			if attrs.ContentType != "" || attrs.Size != int64(len(write.content)) {
+				t.Fatalf("%s %s Content-Type = %q, size %d; want empty, %d", write.name, transport, attrs.ContentType, attrs.Size, len(write.content))
+			}
+		}
+		reader, err := bucket.Object(write.name).NewReader(ctx)
+		if err != nil {
+			t.Fatalf("%s read: %v", write.name, err)
+		}
+		got, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil || !bytes.Equal(got, write.content) {
+			t.Fatalf("%s media bytes=%d error=%v", write.name, len(got), err)
+		}
+		if served := reader.Attrs.ContentType; served != "application/octet-stream" {
+			t.Fatalf("%s media Content-Type = %q; want application/octet-stream", write.name, served)
+		}
+	}
+}
+
 func TestGRPCObjectIOStrict(t *testing.T) {
 	endpoint := os.Getenv("GCSM_STRICT_GRPC_ENDPOINT")
 	if endpoint == "" {
