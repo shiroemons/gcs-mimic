@@ -36,7 +36,7 @@ use std::{
     fmt, fs,
     io::{self, Read},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, LazyLock, Mutex},
     time::SystemTime,
 };
 use tokio::sync::mpsc;
@@ -254,10 +254,7 @@ struct SlotEntry {
 
 /// Process-local because file descriptors are; the row's write handle remains authoritative
 /// across restarts, when no writer survives.
-fn slots() -> &'static Mutex<HashMap<SlotKey, SlotEntry>> {
-    static SLOTS: OnceLock<Mutex<HashMap<SlotKey, SlotEntry>>> = OnceLock::new();
-    SLOTS.get_or_init(Mutex::default)
-}
+static SLOTS: LazyLock<Mutex<HashMap<SlotKey, SlotEntry>>> = LazyLock::new(Mutex::default);
 
 /// Every in-process user of one appendable object's slot, writers included, holds a handle.
 /// The last handle to drop removes the entry, so the map holds only objects in use, and
@@ -274,7 +271,7 @@ impl SlotHandle {
         let key = (Namespace::of(catalog), bucket.to_owned(), name.to_owned());
         // The map only counts holders, and each update completes before the lock is
         // released, so a panic elsewhere cannot leave it inconsistent.
-        let mut slots = crate::sync::lock(slots());
+        let mut slots = crate::sync::lock(&SLOTS);
         let entry = slots.entry(key.clone()).or_insert_with(|| SlotEntry {
             holders: 0,
             slot: Arc::default(),
@@ -295,7 +292,7 @@ impl std::ops::Deref for SlotHandle {
 
 impl Clone for SlotHandle {
     fn clone(&self) -> Self {
-        let mut slots = crate::sync::lock(slots());
+        let mut slots = crate::sync::lock(&SLOTS);
         let entry = slots.entry(self.key.clone()).or_insert_with(|| SlotEntry {
             holders: 0,
             slot: self.slot.clone(),
@@ -310,7 +307,7 @@ impl Clone for SlotHandle {
 
 impl Drop for SlotHandle {
     fn drop(&mut self) {
-        let mut slots = crate::sync::lock(slots());
+        let mut slots = crate::sync::lock(&SLOTS);
         if let Some(entry) = slots.get_mut(&self.key) {
             entry.holders = entry.holders.saturating_sub(1);
             if entry.holders == 0 {
@@ -365,7 +362,7 @@ fn pause_append_write(data_dir: &Path) {
 
 #[cfg(test)]
 fn slot_count(data_dir: &Path) -> usize {
-    crate::sync::lock(slots())
+    crate::sync::lock(&SLOTS)
         .keys()
         .filter(|(namespace, _, _)| matches!(namespace, Namespace::Disk(dir) if **dir == *data_dir))
         .count()
@@ -818,7 +815,7 @@ pub(super) fn retire_published(
 /// of the bucket until it commits.
 pub(super) fn bucket_in_use(catalog: &Catalog, bucket: &str) -> bool {
     let namespace = Namespace::of(catalog);
-    crate::sync::lock(slots())
+    crate::sync::lock(&SLOTS)
         .keys()
         .any(|(space, name, _)| *space == namespace && name == bucket)
 }

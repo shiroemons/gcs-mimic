@@ -166,7 +166,7 @@ impl Contents {
         } else {
             None
         };
-        let previous_charge = previous.map_or(0, |previous| previous.charge());
+        let previous_charge = previous.map_or_default(|previous| previous.charge());
         let charged = self.charged - previous_charge + object.charge();
         let adds_nothing = previous.is_some() && object.download.is_none();
         let is_full = previous.is_none() && self.object_count == MAX_OBJECTS;

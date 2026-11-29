@@ -574,7 +574,7 @@ async fn ram_appendable_cancelled_creations_leave_no_unreferenced_blob_budget() 
                 .await
         });
         eventually_async("the creation to join the slot", || async {
-            slots().lock().unwrap().get(&slot.key).unwrap().holders == 2
+            SLOTS.lock().unwrap().get(&slot.key).unwrap().holders == 2
         })
         .await;
         request.abort();
@@ -582,7 +582,7 @@ async fn ram_appendable_cancelled_creations_leave_no_unreferenced_blob_budget() 
             panic!("cancelled creation completed");
         };
         assert!(error.is_cancelled());
-        assert_eq!(slots().lock().unwrap().get(&slot.key).unwrap().holders, 1);
+        assert_eq!(SLOTS.lock().unwrap().get(&slot.key).unwrap().holders, 1);
     }
     drop(guard);
     drop(slot);

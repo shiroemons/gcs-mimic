@@ -588,7 +588,7 @@ impl FailingOpens {
             .unwrap()
             .iter()
             .find(|open| self.names(open))
-            .map_or(0, |open| open.left)
+            .map_or_default(|open| open.left)
     }
 
     fn names(&self, open: &FailingOpen) -> bool {
