@@ -247,17 +247,8 @@ where
     T: Send + 'static,
 {
     let mut job = spawn_blocking_on(&tokio::runtime::Handle::current(), name, job);
-    let _guard = AbortOnDrop(job.abort_handle());
+    let _abort = core::mem::DropGuard::new(job.abort_handle(), |handle| handle.abort());
     join_blocking(&mut job).await
-}
-
-#[must_use = "the guard aborts the queued blocking job when dropped"]
-struct AbortOnDrop(tokio::task::AbortHandle);
-
-impl Drop for AbortOnDrop {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
 }
 
 pub(crate) async fn join_blocking<T>(

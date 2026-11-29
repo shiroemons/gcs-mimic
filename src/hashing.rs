@@ -71,11 +71,11 @@ impl HasherState {
         let (format, rest) = input.split_first().ok_or_else(invalid_state)?;
         let (bytes, rest) = rest.split_first_chunk().ok_or_else(invalid_state)?;
         let (md5, crc32c) = rest.split_first_chunk().ok_or_else(invalid_state)?;
-        let crc32c = <[u8; 4]>::try_from(crc32c).map_err(|_| invalid_state())?;
+        let crc32c = crc32c.as_array().ok_or_else(invalid_state)?;
         let state = Self {
             bytes: u64::from_be_bytes(*bytes),
             md5: *md5,
-            crc32c: u32::from_be_bytes(crc32c),
+            crc32c: u32::from_be_bytes(*crc32c),
         };
         if *format != STATE_FORMAT || md5_byte_count(&state.md5) != Some(state.bytes) {
             return Err(invalid_state());

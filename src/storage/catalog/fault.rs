@@ -314,7 +314,7 @@ fn catalog_thread_io_sites(root: &Path) -> Vec<&'static Location<'static>> {
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .find(|(entry, _)| entry == &root)
-        .map_or_else(Vec::new, |(_, sites)| sites.clone())
+        .map_or_default(|(_, sites)| sites.clone())
 }
 
 pub(crate) fn catalog_thread_io(root: &Path) -> usize {

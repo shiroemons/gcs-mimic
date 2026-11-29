@@ -368,7 +368,7 @@ impl Catalog {
             .unwrap()
             .uploads
             .get(id)
-            .map_or(0, |upload| upload.whole_waiting)
+            .map_or_default(|upload| upload.whole_waiting)
     }
 
     /// Claims a writer now or fails with `Busy`. Maintenance and session trimming use this form:

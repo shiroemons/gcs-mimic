@@ -677,7 +677,7 @@ impl Catalog {
                         remove_session_stage(&files, &blob_id)
                     })
                     .await;
-                    let cleanup = cleanup.map_err(unavailable).and_then(|result| result);
+                    let cleanup = cleanup.map_err(unavailable).flatten();
                     if let Err(error) = cleanup {
                         let message = format!("rejected session draft cleanup failed: {error}");
                         crate::diagnostics::emit(

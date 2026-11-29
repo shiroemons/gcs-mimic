@@ -416,14 +416,16 @@ impl Catalog {
             .reads
             .pool
             .as_ref()
-            .map_or(0, |pool| pool.shared.served.load(Ordering::Relaxed))
+            .map_or_default(|pool| pool.shared.served.load(Ordering::Relaxed))
     }
 
     #[cfg(test)]
     pub(super) fn readonly_answers(&self) -> usize {
-        self.0.reads.pool.as_ref().map_or(0, |pool| {
-            pool.shared.readonly_answers.load(Ordering::Relaxed)
-        })
+        self.0
+            .reads
+            .pool
+            .as_ref()
+            .map_or_default(|pool| pool.shared.readonly_answers.load(Ordering::Relaxed))
     }
 }
 
