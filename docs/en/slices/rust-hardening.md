@@ -1331,7 +1331,7 @@ literal object-name spelling in
 | Single header value (absent, one, repeated) | `http_header::sole` |
 | Idempotency token | `object::IdempotencyToken`; each adapter keeps its messages, and XML copy still refuses any token |
 | Anonymous canned ACL refusal and the uniform-access precheck | `acl::refuse_anonymous_canned_acl`, `BucketRecord::uniform_access` |
-| CSEK hash visibility | `csek::StoredHashes::for_key`, used by the JSON resource |
+| CSEK hash visibility | `csek::StoredHashes::for_key`, used by the JSON resource and both gRPC APIs |
 | Default content type | `object::content_type::{DEFAULT, or_default}` |
 | Calendar math | `time_format::civil`, including weekday calculation and checked against an independent day-by-day test. The standalone `xtask` keeps its ledger date implementation so it can validate ledgers without depending on the server. |
 | XML precondition headers | `xml::conditions(headers)`, with one wording on every route |
@@ -1590,7 +1590,7 @@ The ledger records these as DESIGN-105 cases:
 | `DESIGN-105-BODY-IO` | Multipart parsing returns slices of the received frames and retains less than one delimiter between frames. Staged writes and copies run as bounded blocking jobs, with failed-write, failed-sync, crash and power-loss coverage for each path. |
 | `DESIGN-105-PROTOCOL` | Multipart and batch parsing, gRPC `ReadObject` and the smaller adapter items keep their wire behavior. |
 | `DESIGN-105-LAYERS` | The layer and adapter rules are zero tolerance. |
-| `DESIGN-105-ERRORS` | Adapters map protocol-neutral errors exhaustively; `ApiError` is private to JSON; chains repeat no text; `io::Error::other` remains only under reasoned text-rule exceptions. |
+| `DESIGN-105-ERRORS` | Adapters map protocol-neutral errors exhaustively; `ApiError` keeps its fields private in the JSON adapter, and neither domain code nor the XML and gRPC adapters name it; chains repeat no text; `io::Error::other` remains only under reasoned text-rule exceptions. |
 | `DESIGN-105-TYPES` | Records, sessions and configuration carry the typed fields above with unchanged persisted bytes and diagnostics. |
 | `DESIGN-105-RULES` | Each rule in the consolidation table has one implementation. |
 | `DESIGN-105-LINTS` | The new lints are in the gate and the property tests pass. |
