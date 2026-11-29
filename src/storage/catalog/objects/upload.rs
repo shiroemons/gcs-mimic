@@ -389,7 +389,6 @@ impl Catalog {
     }
 
     fn counted_upload(&self, activity: Activity) -> Result<UploadGuard, ObjectError> {
-        let mut uploads = crate::sync::lock(&self.0.admission.uploads);
         let task = self
             .0
             .shutdown
@@ -401,11 +400,12 @@ impl Catalog {
                 crate::cause::BackendFailure::CatalogClosed,
             ));
         }
-        uploads.active += 1;
         Ok(UploadGuard {
-            slot: super::super::UploadSlot::Counted {
-                catalog: self.clone(),
+            _slot: super::super::UploadSlot::Counted {
+                _catalog: self.clone(),
                 _task: task,
+                #[cfg(test)]
+                _count: super::super::CountedUpload::new(self),
             },
             replay: None,
             _activity: activity,
