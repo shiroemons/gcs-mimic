@@ -637,7 +637,7 @@ impl Catalog {
         self.run_serialized_read(SerializedRead::AdvisoryUpload, move |connection| {
             let snapshot = sql::read_snapshot(connection)?;
             let view = objects::bucket_view(&snapshot, &bucket)?;
-            let delete_permission = view.check_access(&snapshot, &access)?;
+            let delete_permission = view.check_replacement(&snapshot, &access)?;
             let incarnation = bucket_incarnation(&snapshot, &bucket)?;
             if expected_incarnation
                 .as_ref()

@@ -61,7 +61,7 @@ impl<'a> BucketAuthority<'a> {
     ) -> Result<Self, ObjectError> {
         let publication = BucketPublication::load(connection, bucket);
         let overwrite = match &publication {
-            Ok(settings) => super::super::policies::check_access_with(
+            Ok(settings) => super::super::policies::check_replacement_with(
                 connection,
                 bucket,
                 &settings.project,
@@ -75,7 +75,7 @@ impl<'a> BucketAuthority<'a> {
             )?,
             Err(ObjectError::BucketNotFound) => return Err(ObjectError::BucketNotFound),
             // Invalid settings still follow authorization and the caller's replay or selection.
-            Err(_) => authorized_bucket(connection, bucket, access)?.1,
+            Err(_) => authorized_replacement(connection, bucket, access)?,
         };
         Ok(Self {
             publication,

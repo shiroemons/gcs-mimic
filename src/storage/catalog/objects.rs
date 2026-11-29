@@ -675,17 +675,26 @@ pub(super) use crate::storage::failure::object_unavailable;
 /// Resolves the bucket and re-validates `access` against the owning project observed on the
 /// same connection, before any object state is read or changed.
 ///
-/// Returns the storage class and whether the caller may delete objects, which replacing a
-/// live object also requires. A missing bucket is reported before authorization, matching the
-/// adapter's missing-bucket rule.
-pub(super) fn authorized_bucket<'a>(
+/// Returns the bucket's storage class. A missing bucket is reported before authorization,
+/// matching the adapter's missing-bucket rule.
+pub(super) fn authorized_bucket(
+    connection: &Connection,
+    bucket: &str,
+    access: &BucketAccess,
+) -> Result<StorageClass, ObjectError> {
+    let view = bucket_view(connection, bucket)?;
+    view.check_access(connection, access)?;
+    Ok(view.storage_class)
+}
+
+/// [`authorized_bucket`] for a write that may replace a live object, which returns whether the
+/// caller may delete objects, as that replacement also requires.
+pub(super) fn authorized_replacement<'a>(
     connection: &Connection,
     bucket: &'a str,
     access: &'a BucketAccess,
-) -> Result<(StorageClass, DeletePermission<'a>), ObjectError> {
-    let view = bucket_view(connection, bucket)?;
-    let delete_permission = view.check_access(connection, access)?;
-    Ok((view.storage_class, delete_permission))
+) -> Result<DeletePermission<'a>, ObjectError> {
+    Ok(bucket_view(connection, bucket)?.check_replacement(connection, access)?)
 }
 
 /// The bucket a request names, as this connection's snapshot reads it. A missing bucket is
@@ -882,8 +891,9 @@ pub(super) fn check_upload_destination(
     now: std::time::SystemTime,
 ) -> Result<Option<StoredObject>, ObjectError> {
     let bucket = key.bucket().into_inner();
-    let (_, permission) = authorized_bucket(connection, bucket, access)?;
-    let previous = lookup(connection, key)?;
+    let view = bucket_view(connection, bucket)?;
+    let permission = view.check_replacement(connection, access)?;
+    let previous = lookup_at_period(connection, key, None, view.retention_period)?;
     check_publication(previous.as_ref(), conditions, permission, now)?;
     Ok(previous)
 }

@@ -195,12 +195,12 @@ impl BucketAccess {
     }
 }
 
-pub(super) fn check_access<'a>(
+pub(super) fn check_access(
     connection: &Connection,
-    bucket: &'a str,
+    bucket: &str,
     project: &str,
-    access: &'a BucketAccess,
-) -> Result<DeletePermission<'a>, CatalogError> {
+    access: &BucketAccess,
+) -> Result<(), CatalogError> {
     check_access_with(connection, bucket, project, access, || {
         Ok((
             read_policy(connection, bucket)?,
@@ -214,9 +214,20 @@ impl<'a> BucketView<'a> {
     pub(super) fn check_access(
         &self,
         connection: &Connection,
+        access: &BucketAccess,
+    ) -> Result<(), CatalogError> {
+        check_access_with(connection, self.name, &self.project, access, || {
+            Ok((self.policy(connection)?, self.public_access))
+        })
+    }
+
+    /// [`check_replacement_with`] against the settings this view already read.
+    pub(super) fn check_replacement(
+        &self,
+        connection: &Connection,
         access: &'a BucketAccess,
     ) -> Result<DeletePermission<'a>, CatalogError> {
-        check_access_with(connection, self.name, &self.project, access, || {
+        check_replacement_with(connection, self.name, &self.project, access, || {
             Ok((self.policy(connection)?, self.public_access))
         })
     }
@@ -224,53 +235,112 @@ impl<'a> BucketView<'a> {
 
 /// Checks `access` with the bucket's IAM policy and public access prevention from `settings`,
 /// which runs only for a policy caller whose observed project still owns the bucket.
-pub(super) fn check_access_with<'a, P: Borrow<Policy>>(
+pub(super) fn check_access_with<P: Borrow<Policy>>(
+    connection: &Connection,
+    bucket: &str,
+    project: &str,
+    access: &BucketAccess,
+    settings: impl FnOnce() -> Result<(P, crate::auth::PublicAccess), CatalogError>,
+) -> Result<(), CatalogError> {
+    granted(connection, bucket, project, access, settings)?;
+    Ok(())
+}
+
+/// [`check_access_with`] for a write that may replace a live object, which also learns whether
+/// the caller may delete it. Only such a write asks, because the answer can read the bucket ACL.
+pub(super) fn check_replacement_with<'a, P: Borrow<Policy>>(
     connection: &Connection,
     bucket: &'a str,
     project: &str,
     access: &'a BucketAccess,
     settings: impl FnOnce() -> Result<(P, crate::auth::PublicAccess), CatalogError>,
 ) -> Result<DeletePermission<'a>, CatalogError> {
-    if let BucketAccess::Policy {
+    let Some(mut grants) = granted(connection, bucket, project, access, settings)? else {
+        return Ok(DeletePermission::Granted);
+    };
+    let delete = grants.requested == OBJECTS_DELETE || grants.allows(OBJECTS_DELETE)?;
+    Ok(if delete {
+        DeletePermission::Granted
+    } else {
+        DeletePermission::Denied {
+            identity: grants.identity,
+            bucket,
+        }
+    })
+}
+
+/// The grants of a policy caller that holds the permission it asked for, or `None` for a caller
+/// that no policy constrains.
+fn granted<'c, 'a, P: Borrow<Policy>>(
+    connection: &'c Connection,
+    bucket: &'c str,
+    project: &'c str,
+    access: &'a BucketAccess,
+    settings: impl FnOnce() -> Result<(P, crate::auth::PublicAccess), CatalogError>,
+) -> Result<Option<Grants<'c, 'a, P>>, CatalogError> {
+    let BucketAccess::Policy {
         identity,
         permission,
         project: observed,
     } = access
-    {
-        let identity = identity.as_ref();
-        // The bucket was recreated in another project after authorization.
-        if observed.as_deref().is_some_and(|owner| owner != project) {
-            return Err(denied(identity, *permission, bucket));
-        }
-        let (policy, pap) = settings()?;
-        let policy = policy.borrow();
-        let mut entries = None;
-        let mut allows = |permission| -> Result<bool, CatalogError> {
-            if identity.is_some_and(|identity| identity.allows(permission, project))
-                || policy.allows(identity, permission, pap)
-            {
-                return Ok(true);
-            }
-            let entries = match &entries {
-                Some(entries) => entries,
-                None => entries.insert(super::acl::bucket_entries(connection, bucket, project)?),
-            };
-            Ok(entries.iter().any(|entry| {
-                entry.role.bucket_iam_role().grants(permission)
-                    && entry.entity.matches(identity, pap)
-            }))
-        };
-        if !allows(*permission)? {
-            return Err(denied(identity, *permission, bucket));
-        }
-        let delete = *permission == OBJECTS_DELETE || allows(OBJECTS_DELETE)?;
-        return Ok(if delete {
-            DeletePermission::Granted
-        } else {
-            DeletePermission::Denied { identity, bucket }
-        });
+    else {
+        return Ok(None);
+    };
+    let identity = identity.as_ref();
+    // The bucket was recreated in another project after authorization.
+    if observed.as_deref().is_some_and(|owner| owner != project) {
+        return Err(denied(identity, *permission, bucket));
     }
-    Ok(DeletePermission::Granted)
+    let (policy, public_access) = settings()?;
+    let mut grants = Grants {
+        connection,
+        bucket,
+        project,
+        identity,
+        requested: *permission,
+        policy,
+        public_access,
+        entries: None,
+    };
+    if !grants.allows(*permission)? {
+        return Err(denied(identity, *permission, bucket));
+    }
+    Ok(Some(grants))
+}
+
+/// What a policy caller holds in one bucket. The bucket ACL is read at most once, and only for a
+/// permission that neither the caller's project roles nor the IAM policy grant.
+struct Grants<'c, 'a, P> {
+    connection: &'c Connection,
+    bucket: &'c str,
+    project: &'c str,
+    identity: Option<&'a Identity>,
+    requested: crate::auth::Permission,
+    policy: P,
+    public_access: crate::auth::PublicAccess,
+    entries: Option<Vec<crate::acl::AclEntry>>,
+}
+
+impl<P: Borrow<Policy>> Grants<'_, '_, P> {
+    fn allows(&mut self, permission: crate::auth::Permission) -> Result<bool, CatalogError> {
+        let (identity, pap) = (self.identity, self.public_access);
+        if identity.is_some_and(|identity| identity.allows(permission, self.project))
+            || self.policy.borrow().allows(identity, permission, pap)
+        {
+            return Ok(true);
+        }
+        let entries = match &self.entries {
+            Some(entries) => entries,
+            None => self.entries.insert(super::acl::bucket_entries(
+                self.connection,
+                self.bucket,
+                self.project,
+            )?),
+        };
+        Ok(entries.iter().any(|entry| {
+            entry.role.bucket_iam_role().grants(permission) && entry.entity.matches(identity, pap)
+        }))
+    }
 }
 
 pub(super) fn install_parent_policy(
@@ -495,6 +565,9 @@ fn authorize_policy(
     check_access(connection, bucket, &project, access)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod cancellation_tests {

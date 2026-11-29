@@ -1030,7 +1030,7 @@ impl Catalog {
         let principals = self.0.policy.principals.clone();
         self.run_upload::<_, AppendError>(move |connection| {
             let transaction = sql::immediate(connection)?;
-            let (storage_class, _) = authorized_bucket(&transaction, &bucket, &options.access)?;
+            let storage_class = authorized_bucket(&transaction, &bucket, &options.access)?;
             let (current, stale) = existing_generation(
                 &transaction,
                 ObjectKey::from_parts_unchecked(&bucket, &name),
@@ -1143,7 +1143,7 @@ impl Catalog {
         let selected = self
             .run_upload::<_, AppendError>(move |connection| {
                 let transaction = sql::immediate(connection)?;
-                let (storage_class, _) = authorized_bucket(&transaction, bucket.as_str(), &access)?;
+                let storage_class = authorized_bucket(&transaction, bucket.as_str(), &access)?;
                 let row = match select(&transaction, bucket.as_str(), &name)? {
                     Lookup::Live(row) if row.generation.get() == generation => row,
                     Lookup::Live(_) | Lookup::Stale(_) | Lookup::Absent => {
@@ -1271,7 +1271,7 @@ impl Catalog {
         let id = self
             .run_upload(move |connection| {
                 let transaction = sql::immediate(connection)?;
-                let (storage_class, _) = authorized_bucket(&transaction, bucket.as_str(), &access)?;
+                let storage_class = authorized_bucket(&transaction, bucket.as_str(), &access)?;
                 let Lookup::Live(row) = select(&transaction, bucket.as_str(), &name)? else {
                     return Err(ObjectError::ObjectNotFound);
                 };

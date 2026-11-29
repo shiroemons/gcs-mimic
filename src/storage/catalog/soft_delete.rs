@@ -167,7 +167,7 @@ fn restore_candidate(
     let generation = request.target.generation;
     let view = objects::bucket_view(connection, bucket)?;
     view.check_access(connection, &request.restore)?;
-    let delete_permission = view.check_access(connection, &request.create)?;
+    let delete_permission = view.check_replacement(connection, &request.create)?;
     let source = match selected(connection, key, generation, now.micros) {
         Err(ObjectError::ObjectNotFound) => {
             return Err(
