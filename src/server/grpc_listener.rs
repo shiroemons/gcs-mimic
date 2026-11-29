@@ -80,13 +80,24 @@ struct Activity {
     last_frame: Instant,
 }
 
+/// Records a frame as the connection's latest. With a stream open this wakes nothing: only the
+/// streams' silence deadline follows the time, and the connection task rechecks it when that
+/// deadline passes, so a busy stream does not wake the task and re-arm its timer every frame. A
+/// frame with no stream open, a request frame after its response ended, starts a new idle period,
+/// so it still wakes the task.
+fn record_frame(activity: &watch::Sender<Activity>) {
+    activity.send_if_modified(|activity| {
+        activity.last_frame = Instant::now();
+        activity.streams == 0
+    });
+}
+
 #[must_use = "dropping the guard marks the stream inactive"]
 struct StreamGuard(watch::Sender<Activity>);
 
 impl StreamGuard {
     fn progress(&self) {
-        self.0
-            .send_modify(|activity| activity.last_frame = Instant::now());
+        record_frame(&self.0);
     }
 }
 
@@ -172,6 +183,31 @@ impl ConnectionPhase {
     /// longer changes the phase or its deadline.
     fn is_draining(&self) -> bool {
         matches!(self, Self::Draining | Self::Stopping)
+    }
+
+    /// When the connection's silence ends after `activity`, in a phase that stream activity set.
+    fn deadline_after(&self, activity: Activity, config: &Config, idle_grace: Duration) -> Instant {
+        match (self, activity.streams) {
+            (Self::ClosingIdle, 0) => Instant::now() + idle_grace,
+            (_, 0) => config
+                .keep_alive_timeout()
+                .deadline_from(activity.last_frame),
+            (_, _) => config
+                .body_inactivity_timeout()
+                .deadline_from(activity.last_frame),
+        }
+    }
+
+    /// The open streams' silence deadline while it is still ahead, or `None` once it passed or
+    /// where no open stream's silence bounds this phase. [`record_frame`] moves this deadline
+    /// without waking the connection task, so a fired timer may find it moved.
+    fn pending_silence(&self, activity: Activity, silence: TimeLimit) -> Option<Instant> {
+        let bounded = matches!(
+            self,
+            Self::Idle { .. } | Self::Streaming | Self::ClosingIdle
+        );
+        let deadline = silence.deadline_from(activity.last_frame);
+        (bounded && activity.streams > 0 && deadline > Instant::now()).then_some(deadline)
     }
 
     /// Moves to the phase that `streams`, the open stream count after some stream activity, puts
@@ -276,7 +312,7 @@ where
     let incoming = active.clone();
     let request = request.map(|body| {
         tonic::body::Body::new(body.map_frame(move |frame| {
-            incoming.send_modify(|activity| activity.last_frame = Instant::now());
+            record_frame(&incoming);
             frame
         }))
     });
@@ -365,12 +401,7 @@ async fn serve_with_service<S, F>(
             Ok(()) = progress.changed(), if !phase.is_draining() => {
                 let activity = *progress.borrow_and_update();
                 phase.after_stream_activity(activity.streams, slots);
-                let deadline = match (&phase, activity.streams) {
-                    (ConnectionPhase::ClosingIdle, 0) => Instant::now() + idle_grace,
-                    (_, 0) => config.keep_alive_timeout().deadline_from(activity.last_frame),
-                    (_, _) => config.body_inactivity_timeout().deadline_from(activity.last_frame),
-                };
-                idle.as_mut().reset(deadline);
+                idle.as_mut().reset(phase.deadline_after(activity, config, idle_grace));
             }
             _ = reads.arrived.notified(), if matches!(phase, ConnectionPhase::Handshake) => {
                 if reads.total() >= HTTP2_PREFACE_BYTES {
@@ -391,8 +422,13 @@ async fn serve_with_service<S, F>(
                 }
             }
             _ = &mut idle => {
-                let streams = progress.borrow().streams;
-                let (next, wait) = match (&phase, streams) {
+                let activity = *progress.borrow();
+                let silence = config.body_inactivity_timeout();
+                if let Some(deadline) = phase.pending_silence(activity, silence) {
+                    idle.as_mut().reset(deadline);
+                    continue;
+                }
+                let (next, wait) = match (&phase, activity.streams) {
                     (ConnectionPhase::AwaitingFirstStream { since }, _) => {
                         // Keep-alive may have run out first, and then this deadline fires at once.
                         idle.as_mut().reset(config.keep_alive_timeout().deadline_from(*since));
