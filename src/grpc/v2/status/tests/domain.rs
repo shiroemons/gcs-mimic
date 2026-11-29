@@ -591,6 +591,33 @@ fn every_catalog_error_has_its_storage_v2_status() {
     }
 }
 
+/// A storage failure keeps the cause its message summarizes as the status's `source()`, which
+/// tonic never sends; a refusal of the request has no cause to keep.
+#[test]
+fn storage_failures_keep_their_cause_as_the_source() {
+    for case in object_cases() {
+        let label = format!("{:?}", case.error);
+        let failed = matches!(
+            case.error,
+            ObjectError::Io(_) | ObjectError::Corrupt(_) | ObjectError::Unavailable(_)
+        );
+        let source = std::error::Error::source(&Status::from(case.error)).map(ToString::to_string);
+        assert_eq!(source.is_some(), failed, "{label}: {source:?}");
+    }
+    for case in catalog_cases() {
+        let label = format!("{:?}", case.error);
+        let failed = matches!(
+            case.error,
+            CatalogError::Io(_)
+                | CatalogError::Corrupt(_)
+                | CatalogError::Unavailable(_)
+                | CatalogError::NewerSchema { .. }
+        );
+        let source = std::error::Error::source(&Status::from(case.error)).map(ToString::to_string);
+        assert_eq!(source.is_some(), failed, "{label}: {source:?}");
+    }
+}
+
 /// A backend cause without fixed guidance is logged with only its allowlisted text, once per
 /// conversion; a cause with guidance, a full disk and every domain refusal log nothing.
 #[test]

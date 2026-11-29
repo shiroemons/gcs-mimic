@@ -3,7 +3,6 @@
 use std::{
     future::Future,
     pin::Pin,
-    sync::Arc,
     task::{Context, Poll, ready},
 };
 use tokio::{sync::mpsc, task::JoinHandle};
@@ -67,9 +66,10 @@ impl<T> Stream for TaskResponses<T> {
         self.task = None;
         Poll::Ready(ended.err().map(|error| {
             // The supervisor already reported the panic; the cause stays for logs.
-            let mut status = Status::internal(self.failure);
-            status.set_source(Arc::new(error));
-            Err(status)
+            Err(crate::grpc::status::with_source(
+                Status::internal(self.failure),
+                error,
+            ))
         }))
     }
 }
