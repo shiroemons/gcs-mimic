@@ -186,25 +186,19 @@ fn string_to_sign(
         .collect();
     names.sort_unstable();
     for name in names {
-        let values = headers
-            .get_all(name)
-            .iter()
-            .map(|value| {
-                value
-                    .to_str()
-                    .map(|value| {
-                        if profile == Profile::GoogleQuery {
-                            value.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
-                        } else {
-                            value.trim().to_owned()
-                        }
-                    })
-                    .map_err(|_| Failure::Malformed)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
         message.push_str(name);
         message.push(':');
-        message.push_str(&values.join(","));
+        for (index, value) in headers.get_all(name).iter().enumerate() {
+            let value = value.to_str().map_err(|_| Failure::Malformed)?;
+            if index > 0 {
+                message.push(',');
+            }
+            if profile == Profile::GoogleQuery {
+                super::push_folded(&mut message, value);
+            } else {
+                message.push_str(value.trim());
+            }
+        }
         message.push('\n');
     }
     // The trusted endpoint selector supplies a virtual bucket without decoding the raw object path.

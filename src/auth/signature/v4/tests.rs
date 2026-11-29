@@ -306,6 +306,31 @@ fn canonicalization_bounds_resource_use_and_preserves_header_wire_order() {
     );
 }
 
+/// The port-less string to sign exists only for a Host that names a port, and it is the one the
+/// same request signs under the Host without that port. An IPv6 literal's colons name none.
+#[test]
+fn only_a_host_with_a_port_prepares_a_portless_message() {
+    let now = parse_timestamp(DATE).unwrap();
+    let uri: Uri = "/bucket/object".parse().unwrap();
+    let prepared = |host: &str| {
+        let mut headers = headers();
+        headers.insert("host", host.parse().unwrap());
+        prepare(&Method::GET, &uri, &headers, now).unwrap()
+    };
+    for host in ["localhost", "[::1]", "localhost:port"] {
+        assert_eq!(prepared(host).portless, None, "{host}");
+    }
+    for (host, without_port) in [("localhost:4443", "localhost"), ("[::1]:4443", "[::1]")] {
+        let with_port = prepared(host);
+        assert_ne!(with_port.message, prepared(without_port).message, "{host}");
+        assert_eq!(
+            with_port.portless,
+            Some(prepared(without_port).message),
+            "{host}"
+        );
+    }
+}
+
 #[test]
 fn signed_url_post_only_starts_a_resumable_upload_with_a_signed_header() {
     let now = parse_timestamp(DATE).unwrap();

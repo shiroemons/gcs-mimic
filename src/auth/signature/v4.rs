@@ -289,13 +289,17 @@ pub(super) fn prepare(
     let as_sent = request.render(CanonicalHost::AsSent)?;
     // Go storage drops an explicit port from the canonical host. A signature that fails as sent
     // is checked against this form too: exact names the port as the cause, lenient accepts.
-    let without_port = request.render(CanonicalHost::WithoutPort)?;
+    let without_port = request
+        .host_may_name_port()
+        .then(|| request.render(CanonicalHost::WithoutPort))
+        .transpose()?;
     Ok(Prepared {
         signer: credential.signer.into(),
         scheme: algorithm.scheme(date, scope),
         message: string_to_sign(name, date, scope, &as_sent),
-        portless: (without_port != as_sent)
-            .then(|| string_to_sign(name, date, scope, &without_port)),
+        portless: without_port
+            .filter(|without_port| *without_port != as_sent)
+            .map(|without_port| string_to_sign(name, date, scope, &without_port)),
         signature: unhex(signature)?,
     })
 }

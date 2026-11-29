@@ -637,36 +637,26 @@ impl CanonicalRequest<'_> {
         }
         let mut canonical_headers = String::new();
         for &name in &signed.names {
-            let values = headers
-                .get_all(name)
-                .iter()
-                .map(|value| {
-                    value
-                        .to_str()
-                        .map(|v| v.split_ascii_whitespace().collect::<Vec<_>>().join(" "))
-                        .map_err(|_| Failure::Malformed)
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let Some(first) = values.first() else {
-                return Err(Failure::Mismatch);
-            };
-            if name == "host" && (values.len() != 1 || first.is_empty()) {
-                return Err(Failure::Mismatch);
-            }
-            // The authority check binds the request as sent, whichever host form is signed.
-            if name == "host"
-                && uri
-                    .authority()
-                    .is_some_and(|authority| authority.as_str() != first)
-            {
-                return Err(Failure::Mismatch);
-            }
             canonical_headers.push_str(name);
             canonical_headers.push(':');
+            let values_start = canonical_headers.len();
+            let count = push_signed_values(&mut canonical_headers, headers, name)?;
+            if count == 0 {
+                return Err(Failure::Mismatch);
+            }
             if name == "host" {
-                canonical_headers.push_str(host.value(first));
-            } else {
-                canonical_headers.push_str(&values.join(","));
+                let sent = canonical_headers.split_off(values_start);
+                if count != 1 || sent.is_empty() {
+                    return Err(Failure::Mismatch);
+                }
+                // The authority check binds the request as sent, whichever host form is signed.
+                if uri
+                    .authority()
+                    .is_some_and(|authority| authority.as_str() != sent)
+                {
+                    return Err(Failure::Mismatch);
+                }
+                canonical_headers.push_str(host.value(&sent));
             }
             canonical_headers.push('\n');
         }
@@ -676,6 +666,44 @@ impl CanonicalRequest<'_> {
             canonical_query(query),
             signed.raw
         ))
+    }
+
+    /// Whether the signed Host may name an explicit port, the only case in which the two host
+    /// forms render differently. Rendering fails only on what both forms share, so the port-less
+    /// form needs rendering only then.
+    fn host_may_name_port(&self) -> bool {
+        self.headers
+            .get_all("host")
+            .iter()
+            .any(|value| value.as_bytes().contains(&b':'))
+    }
+}
+
+/// Appends the values of the signed header `name`, each folded and the values joined by commas,
+/// and returns how many it has.
+fn push_signed_values(out: &mut String, headers: &HeaderMap, name: &str) -> Result<usize, Failure> {
+    let mut count = 0;
+    for value in headers.get_all(name) {
+        let value = value.to_str().map_err(|_| Failure::Malformed)?;
+        if count > 0 {
+            out.push(',');
+        }
+        push_folded(out, value);
+        count += 1;
+    }
+    Ok(count)
+}
+
+/// Appends `value` with its ends trimmed and each inner run of ASCII whitespace folded to one
+/// space, the form a V4 or V2 query signature signs a header value in.
+fn push_folded(out: &mut String, value: &str) {
+    let mut words = value.split_ascii_whitespace();
+    if let Some(first) = words.next() {
+        out.push_str(first);
+        for word in words {
+            out.push(' ');
+            out.push_str(word);
+        }
     }
 }
 
@@ -753,21 +781,22 @@ pub fn encode_query_component(raw: &str) -> String {
 /// The signed form of a query, which keeps every name as sent: a signer signs the spelling it
 /// sends, so normalizing a name here would break a valid signature or accept a changed one.
 fn canonical_query(query: &BTreeMap<String, String>) -> String {
-    query
-        .iter()
-        .filter(|(k, _)| {
-            !k.parse::<V4Parameter>()
-                .is_ok_and(V4Parameter::is_signature)
-        })
-        .map(|(k, v)| {
-            format!(
-                "{}={}",
-                encode_query_component(k),
-                encode_query_component(v)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("&")
+    let mut canonical = String::new();
+    let signed = query.iter().filter(|(name, _)| {
+        !name
+            .parse::<V4Parameter>()
+            .is_ok_and(V4Parameter::is_signature)
+    });
+    for (name, value) in signed {
+        // Every pair writes at least `=`, so only the first finds the string empty.
+        if !canonical.is_empty() {
+            canonical.push('&');
+        }
+        canonical.push_str(&encode_query_component(name));
+        canonical.push('=');
+        canonical.push_str(&encode_query_component(value));
+    }
+    canonical
 }
 
 fn string_to_sign(algorithm: &str, date: &str, scope: &str, canonical: &str) -> String {
