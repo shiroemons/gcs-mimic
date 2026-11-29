@@ -21981,6 +21981,20 @@
             "TestGRPCBuckets",
             "TestGRPCBucketsStrict"
           ]
+        },
+        {
+          "language": "Java",
+          "toolchain": "openjdk 27.0.1.1",
+          "sdk": "com.google.cloud:google-cloud-storage",
+          "version": "2.79.0",
+          "transport": "Storage v2 gRPC; StorageOptions.grpc() create, get and delete bucket with the SDK's default bucket read mask",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "sdk-scorecard grpc.bucket_create_get_delete (Java)"
+          ]
         }
       ],
       "known_deviations": [
@@ -25095,7 +25109,7 @@
         {"command": "just check-sdk", "result": "PASS", "verified_at": "2026-10-28", "artifact": "docs/en/slices/grpc-v2-bidi-read.md", "test_ids": ["TestGRPCBidiRead", "TestGRPCBidiReadWire", "TestGRPCBidiReadStrict", "TestGRPCBidiReadManyRanges"]},
         {"command": "just check", "result": "PASS", "verified_at": "2026-11-28", "artifact": "docs/en/evidence/rust-hardening.md", "test_ids": ["read_handle_table_evicts_the_oldest_entry_at_its_bound"]}
       ],
-      "sdk_evidence": [{"language": "Go", "toolchain": "1.27.3", "sdk": "cloud.google.com/go/storage", "version": "v1.70.0", "api_client_version": "v0.309.0", "transport": "gRPC h2c; JSON fixtures; ordinary NewMultiRangeDownloader with WithGRPCBidiReads, 600 Add calls, Wait, Close and bounded backpressure", "result": "PASS", "verified_at": "2026-10-28", "command": "GCS_MIMIC_GO_TEST_RUN='TestGRPCBidiRead|TestGRPCFoundation' bash scripts/sdk-go.sh", "artifact": "docs/en/slices/grpc-v2-bidi-read.md", "test_ids": ["TestGRPCBidiRead", "TestGRPCBidiReadWire", "TestGRPCBidiReadStrict", "TestGRPCBidiReadManyRanges"]}, {"language": "Java", "toolchain": "openjdk 27.0.1", "sdk": "com.google.cloud:google-cloud-storage", "version": "2.78.0", "transport": "Storage v2 gRPC; blobReadSession with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.java.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Java)"]}, {"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "Storage v2 gRPC; AsyncMultiRangeDownloader with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.python.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Python)"]}, {"language": "Rust", "toolchain": "1.100.0", "sdk": "google-cloud-storage", "version": "1.22.0", "transport": "Storage v2 gRPC; Storage::open_object with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.rust.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Rust)"]}, {"language": "Go", "toolchain": "1.27.4", "sdk": "cloud.google.com/go/storage", "version": "v1.71.1", "api_client_version": "v0.317.0", "transport": "Go suite with GCSM_SDK_SCHEME=http: HTTP JSON and XML, and gRPC over h2c and TLS with grpc-go v1.85.0 where a test uses it, against permissive, strict and local strict servers", "result": "PASS", "verified_at": "2026-11-29", "command": "just check-sdk", "artifact": "docs/en/evidence/go-sdk-1.71.1.md", "test_ids": ["TestGRPCBidiRead", "TestGRPCBidiReadManyRanges", "TestGRPCBidiReadStrict", "TestGRPCBidiReadWire"]}],
+      "sdk_evidence": [{"language": "Go", "toolchain": "1.27.3", "sdk": "cloud.google.com/go/storage", "version": "v1.70.0", "api_client_version": "v0.309.0", "transport": "gRPC h2c; JSON fixtures; ordinary NewMultiRangeDownloader with WithGRPCBidiReads, 600 Add calls, Wait, Close and bounded backpressure", "result": "PASS", "verified_at": "2026-10-28", "command": "GCS_MIMIC_GO_TEST_RUN='TestGRPCBidiRead|TestGRPCFoundation' bash scripts/sdk-go.sh", "artifact": "docs/en/slices/grpc-v2-bidi-read.md", "test_ids": ["TestGRPCBidiRead", "TestGRPCBidiReadWire", "TestGRPCBidiReadStrict", "TestGRPCBidiReadManyRanges"]}, {"language": "Java", "toolchain": "openjdk 27.0.1", "sdk": "com.google.cloud:google-cloud-storage", "version": "2.78.0", "transport": "Storage v2 gRPC; blobReadSession with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.java.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Java)"]}, {"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "Storage v2 gRPC; AsyncMultiRangeDownloader with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.python.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Python)"]}, {"language": "Rust", "toolchain": "1.100.0", "sdk": "google-cloud-storage", "version": "1.22.0", "transport": "Storage v2 gRPC; Storage::open_object with two ranges", "result": "PASS", "verified_at": "2026-11-15", "command": "bash sdk-scorecard/run.sh", "artifact": "sdk-scorecard/results/2026-11-15-5/gcs-mimic.rust.jsonl", "test_ids": ["sdk-scorecard grpc.multi_range_read (Rust)"]}, {"language": "Go", "toolchain": "1.27.4", "sdk": "cloud.google.com/go/storage", "version": "v1.71.1", "api_client_version": "v0.317.0", "transport": "Go suite with GCSM_SDK_SCHEME=http: HTTP JSON and XML, and gRPC over h2c and TLS with grpc-go v1.85.0 where a test uses it, against permissive, strict and local strict servers", "result": "PASS", "verified_at": "2026-11-29", "command": "just check-sdk", "artifact": "docs/en/evidence/go-sdk-1.71.1.md", "test_ids": ["TestGRPCBidiRead", "TestGRPCBidiReadManyRanges", "TestGRPCBidiReadStrict", "TestGRPCBidiReadWire"]}, {"language": "Java", "toolchain": "openjdk 27.0.1.1", "sdk": "com.google.cloud:google-cloud-storage", "version": "2.79.0", "transport": "Storage v2 gRPC; blobReadSession with two ranges", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard grpc.multi_range_read (Java)"]}, {"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.2", "transport": "Storage v2 gRPC; AsyncMultiRangeDownloader with two ranges", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard grpc.multi_range_read (Python)"]}],
       "known_deviations": ["No test pins how a BidiReadObject stream evaluates a metageneration condition of 0, a negative condition or a match together with a not-match."],
       "scoped_differences": [
         {"text": "Read handles are process-local and reader-free: a FIFO keeps at most 1024 of them for ten injected-clock minutes. A handle the table does not hold answers FAILED_PRECONDITION, so the client reopens without a handle: one the FIFO evicted, one past its ten minutes, and one this process never issued, as after a restart, which starts with an empty table. A deleted or nonversioned-replaced generation answers NOT_FOUND and invalidates the handle. Google documents no lifetime, capacity or answer for a removed generation.", "gap": "SPEC-GRPC-READ-HANDLES", "test_ids": ["read_handles_expire_with_the_injected_clock", "read_handle_table_evicts_the_oldest_entry_at_its_bound", "read_handles_are_isolated_by_state_and_survive_reconnection", "read_handle_rejects_a_deleted_generation_and_discards_the_token", "read_handles_reopen_only_generations_still_in_the_catalog"]},
@@ -29887,6 +29901,34 @@
           "transport": "JSON; sdk-scorecard object.storage_class_on_write",
           "result": "PASS",
           "test_ids": ["object.storage_class_on_write"]
+        },
+        {
+          "language": "Go",
+          "toolchain": "1.27.4",
+          "sdk": "cloud.google.com/go/storage",
+          "version": "v1.71.1",
+          "transport": "JSON; sdk-scorecard object.storage_class_on_write",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "object.storage_class_on_write"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "JSON; sdk-scorecard object.storage_class_on_write",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "object.storage_class_on_write"
+          ]
         }
       ],
       "known_deviations": [
@@ -29895,7 +29937,7 @@
         "Unrecorded legacy-class details are inferred: MULTI_REGIONAL in a dual-region is accepted, as the documentation says; resumable initiation refuses a class the location cannot hold before any byte arrives; a requested class must fit the location even in an Autoclass bucket, which stores STANDARD; an XML copy that inherits a source class the destination's location cannot hold is refused; an XML bucket creation gets the XML refusal of an object write. gcs-mimic has no project registry, so the refusal names project 0 for a non-numeric project ID."
       ],
       "implemented_in": "ce521fd213b389c63c48cd29d67395cdb21aac38",
-      "last_verified": "2026-11-17"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-BUCKET-005",
@@ -31338,6 +31380,34 @@
           "transport": "JSON; sdk-scorecard bucket.autoclass",
           "result": "PASS",
           "test_ids": ["bucket.autoclass"]
+        },
+        {
+          "language": "Go",
+          "toolchain": "1.27.4",
+          "sdk": "cloud.google.com/go/storage",
+          "version": "v1.71.1",
+          "transport": "JSON; sdk-scorecard bucket.autoclass",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "bucket.autoclass"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "JSON; sdk-scorecard bucket.autoclass",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "bucket.autoclass"
+          ]
         }
       ],
       "known_deviations": [
@@ -31347,7 +31417,7 @@
         "No access/age-driven class transitions, pricing, 128 KiB rule or relocation pause (BEHAVIOR-BUCKET-020); changing the terminal class moves no objects."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-13"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-BUCKET-020",
@@ -33492,6 +33562,20 @@
             "TestObjectResumableWriter",
             "TestStrictAuthResumableCreatorOverwriteRace",
             "TestStrictAuthResumableWriter"
+          ]
+        },
+        {
+          "language": "PHP",
+          "toolchain": "PHP 8.5.13",
+          "sdk": "google/cloud-storage",
+          "version": "2.7.0",
+          "transport": "HTTP JSON resumable upload through the gs:// stream wrapper's StreamableUploader, which declares X-Upload-Content-Length: 0 and streams 256 KiB chunks with an open total",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "sdk-scorecard sdk.stream_wrapper (PHP)"
           ]
         }
       ],
@@ -37359,11 +37443,13 @@
       ],
       "sdk_evidence": [
         {"language":"Go","toolchain":"1.27.3","sdk":"cloud.google.com/go/storage","version":"v1.70.0","transport":"HTTP JSON; SetObjectRetention, Writer.Retention and retained delete","result":"PASS","verified_at":"2026-10-29","command":"bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard-retention\" gcs-mimic","artifact":"docs/en/slices/sdk-object-retention.md","test_ids":["object.retention"]},
-        {"language":"Ruby","toolchain":"4.0.9","sdk":"google-cloud-storage","version":"1.62.1","transport":"HTTP JSON; enable_object_retention, File#retention= and retained delete","result":"PASS","verified_at":"2026-10-29","command":"bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard-retention\" gcs-mimic","artifact":"docs/en/slices/sdk-object-retention.md","test_ids":["object.retention"]}
+        {"language":"Ruby","toolchain":"4.0.9","sdk":"google-cloud-storage","version":"1.62.1","transport":"HTTP JSON; enable_object_retention, File#retention= and retained delete","result":"PASS","verified_at":"2026-10-29","command":"bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard-retention\" gcs-mimic","artifact":"docs/en/slices/sdk-object-retention.md","test_ids":["object.retention"]},
+        {"language": "Go", "toolchain": "1.27.4", "sdk": "cloud.google.com/go/storage", "version": "v1.71.1", "transport": "HTTP JSON; SetObjectRetention, Writer.Retention and retained delete", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["object.retention"]},
+        {"language": "Ruby", "toolchain": "4.0.10", "sdk": "google-cloud-storage", "version": "1.62.2", "transport": "HTTP JSON; enable_object_retention, File#retention= and retained delete", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["object.retention"]}
       ],
       "known_deviations": ["SPEC-OBJECT-RETENTION: shortening, removing or locking an Unlocked retention without overrideUnlockedRetention=true and every reduction of a Locked one return 403 forbidden, while other invalid transitions, disabled buckets and event-hold conflicts return a local 400; retained deletes reuse 403 retentionPolicyNotMet; past retainUntilTime is accepted; PUT omission keeps retention. gRPC input, copy/rewrite/compose destination retention, XML retention headers, lifecycle interaction, initialization files and the project lien remain PENDING."],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-OBJECT-035",
@@ -37984,13 +38070,41 @@
           "test_ids": [
             "object.csek_rotation"
           ]
+        },
+        {
+          "language": "Go",
+          "toolchain": "1.27.4",
+          "sdk": "cloud.google.com/go/storage",
+          "version": "v1.71.1",
+          "transport": "HTTP JSON upload with ObjectHandle.Key; XML media reads with and without the key",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "object.customer_supplied_key"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTP JSON upload_file and download with and without encryption_key",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "object.customer_supplied_key"
+          ]
         }
       ],
       "known_deviations": [
         "SPEC-CSEK-LOCAL: object bytes are stored unencrypted on local disk (only the key fingerprint is persisted); XML HEAD without a key is refused with 400 like the GET, as recorded on Cloud Storage on 2026-11-17; resumable chunks may omit key headers; a key supplied for an unencrypted object's metadata returns resourceNotEncryptedWithCustomerEncryptionKey; keys are accepted over plain HTTP; legacy v1 gRPC requests cannot supply keys; on Storage v2 a key after a keyless write started fails with INVALID_ARGUMENT where Cloud Storage answers INTERNAL, and BidiReadObject, rewrite continuations and RestoreObject follow local rules (SPEC-GRPC-CSEK)."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-15"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "BEHAVIOR-OBJECT-038",
@@ -40622,6 +40736,34 @@
           "test_ids": [
             "TestGRPCAppendable",
             "TestGRPCFoundationFailsFast"
+          ]
+        },
+        {
+          "language": "Java",
+          "toolchain": "openjdk 27.0.1.1",
+          "sdk": "com.google.cloud:google-cloud-storage",
+          "version": "2.79.0",
+          "transport": "Storage v2 gRPC; blobAppendableUpload with a flush before finalization",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "sdk-scorecard grpc.appendable_object (Java)"
+          ]
+        },
+        {
+          "language": "Python",
+          "toolchain": "3.15.2",
+          "sdk": "google-cloud-storage",
+          "version": "3.17.2",
+          "transport": "Storage v2 gRPC; AsyncAppendableObjectWriter.open, append, flush and finalize",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "sdk-scorecard grpc.appendable_object (Python)"
           ]
         }
       ],
@@ -44902,10 +45044,10 @@
       ],
       "test_ids": ["multipart-wire", "multipart_part_responses_carry_one_hash_field_per_algorithm", "multipart-remaining", "xml-multipart-list", "a_conflicting_lease_waits_for_the_holder_and_fails_only_past_its_budget", "a_multipart_completion_past_the_catalog_wait_reports_its_commit", "a_part_finishes_while_two_other_bodies_stay_stalled", "the_same_part_number_waits_and_the_last_to_finish_wins", "a_completion_waits_for_the_part_in_flight_and_a_later_part_cannot_overtake_it", "an_abort_answers_while_a_part_is_in_flight_and_the_part_then_fails", "an_abort_answers_while_a_part_stays_stalled_on_the_wire_and_the_part_then_fails", "parts_in_flight_cannot_together_pass_the_retained_limit", "a_part_succeeds_while_other_parts_of_its_upload_stay_stalled_on_the_wire", "only_a_conflicting_request_answers_503_past_the_catalog_wait"],
       "verification": [{"command":"cargo xtask differential run --reference compatibility/differential/reference/gcs.json --filter xml- --fail-on-diff --fail-on-note","result":"PASS","verified_at":"2026-11-16","artifact":"docs/en/evidence/xml-listing-provider-probe.md","test_ids":["xml-multipart-list"]},{"command":"cargo test --locked --all-targets --no-fail-fast (2,653 passed, 1 ignored)","result":"PASS","verified_at":"2026-11-07","artifact":"docs/en/evidence/zero-config-defaults.md","test_ids":["a_conflicting_lease_waits_for_the_holder_and_fails_only_past_its_budget", "a_multipart_completion_past_the_catalog_wait_reports_its_commit", "a_part_finishes_while_two_other_bodies_stay_stalled", "the_same_part_number_waits_and_the_last_to_finish_wins", "a_completion_waits_for_the_part_in_flight_and_a_later_part_cannot_overtake_it", "parts_in_flight_cannot_together_pass_the_retained_limit", "a_part_succeeds_while_other_parts_of_its_upload_stay_stalled_on_the_wire", "only_a_conflicting_request_answers_503_past_the_catalog_wait"]},{"command":"cargo check --tests; cargo test --test xml_multipart_http; cargo test --lib multipart","result":"PASS","verified_at":"2026-10-30","artifact":"docs/en/slices/xml-multipart-upload.md","test_ids":["multipart-wire"]},{"command":"cargo test --locked --test it_xml_auth (320 passed)","result":"PASS","verified_at":"2026-11-15","artifact":"docs/en/slices/xml-multipart-upload.md","test_ids":["multipart_part_responses_carry_one_hash_field_per_algorithm"]},{"command":"cargo test --locked --lib -- storage::catalog::xml_multipart storage::catalog::resumable::writers storage::catalog::memory_tests::xml_multipart storage::resumable_http_tests::catalog_wait (58 passed)","result":"PASS","verified_at":"2026-11-25","artifact":"tests/evidence/xml-multipart-abort-in-flight-parts.txt","test_ids":["a_conflicting_lease_waits_for_the_holder_and_fails_only_past_its_budget","a_multipart_completion_past_the_catalog_wait_reports_its_commit","a_part_finishes_while_two_other_bodies_stay_stalled","the_same_part_number_waits_and_the_last_to_finish_wins","a_completion_waits_for_the_part_in_flight_and_a_later_part_cannot_overtake_it","an_abort_answers_while_a_part_is_in_flight_and_the_part_then_fails","an_abort_answers_while_a_part_stays_stalled_on_the_wire_and_the_part_then_fails","parts_in_flight_cannot_together_pass_the_retained_limit","a_part_succeeds_while_other_parts_of_its_upload_stay_stalled_on_the_wire","only_a_conflicting_request_answers_503_past_the_catalog_wait"]}],
-      "sdk_evidence": [{"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "XML multipart; transfer_manager.upload_chunks_concurrently with the default checksum validation", "command": "bash sdk-scorecard/run.sh", "result": "PASS", "verified_at": "2026-11-15", "artifact": "sdk-scorecard/results/2026-11-15-7/gcs-mimic.python.jsonl", "test_ids": ["sdk-scorecard sdk.xml_multipart_upload (Python)"]}],
+      "sdk_evidence": [{"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "XML multipart; transfer_manager.upload_chunks_concurrently with the default checksum validation", "command": "bash sdk-scorecard/run.sh", "result": "PASS", "verified_at": "2026-11-15", "artifact": "sdk-scorecard/results/2026-11-15-7/gcs-mimic.python.jsonl", "test_ids": ["sdk-scorecard sdk.xml_multipart_upload (Python)"]}, {"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.2", "transport": "XML multipart; transfer_manager.upload_chunks_concurrently with the default checksum validation", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard sdk.xml_multipart_upload (Python)"]}],
       "known_deviations": ["Unfinished uploads expire after seven days, where the provider sets no limit, by owner decision: abandoned parts do not appear in object listings, so they would keep using a local disk unnoticed. A repeated part number or a completion waits its turn and receives a retryable busy error past catalog_wait_timeout_ms, and an abort fails the parts in flight at their commit instead of waiting for them; aggregate retained parts share max_object_bytes and RAM storage budgets where selected. Full provider concurrency/header/error and final SDK/container cases remain pending."],
       "implemented_in": null,
-      "last_verified": "2026-11-25"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-XML-024",
@@ -48165,11 +48307,13 @@
       ],
       "sdk_evidence": [
         {"language": "Go", "toolchain": "1.27.3", "sdk": "cloud.google.com/go/storage", "version": "v1.70.0", "transport": "HTTP XML POST Object; unchanged GenerateSignedPostPolicyV4 path-style form; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Go)"]},
-        {"language": "Ruby", "toolchain": "4.0.9", "sdk": "google-cloud-storage", "version": "1.62.1", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]}
+        {"language": "Ruby", "toolchain": "4.0.9", "sdk": "google-cloud-storage", "version": "1.62.1", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]},
+        {"language": "Go", "toolchain": "1.27.4", "sdk": "cloud.google.com/go/storage", "version": "v1.71.1", "transport": "HTTP XML POST Object; unchanged GenerateSignedPostPolicyV4 path-style form; permissive profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Go)"]},
+        {"language": "Ruby", "toolchain": "4.0.10", "sdk": "google-cloud-storage", "version": "1.62.2", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]}
       ],
       "known_deviations": ["The file part's own Content-Type is not stored; only the Content-Type field is. Redirects use the success_action_redirect URL unchanged (no bucket/key/etag query parameters) with 303. Cache-Control is stored without the documented public-ACL restriction. acl, Expires and Expect: 100-continue rejection (417) are not implemented. Browser CORS preflight and response headers are not applied to POST /BUCKET. Exact provider error codes and wording are unverified."],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "EXT-BEH-005",
@@ -57061,11 +57205,13 @@
       ],
       "sdk_evidence": [
         {"language": "Go", "toolchain": "1.27.3", "sdk": "cloud.google.com/go/storage", "version": "v1.70.0", "transport": "HTTP XML POST Object; unchanged GenerateSignedPostPolicyV4 path-style form; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Go)"]},
-        {"language": "Ruby", "toolchain": "4.0.9", "sdk": "google-cloud-storage", "version": "1.62.1", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]}
+        {"language": "Ruby", "toolchain": "4.0.9", "sdk": "google-cloud-storage", "version": "1.62.1", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "command": "bash sdk-scorecard/run.sh --out $TMPDIR/scorecard-post-policy gcs-mimic", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/README.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]},
+        {"language": "Go", "toolchain": "1.27.4", "sdk": "cloud.google.com/go/storage", "version": "v1.71.1", "transport": "HTTP XML POST Object; unchanged GenerateSignedPostPolicyV4 path-style form; permissive profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Go)"]},
+        {"language": "Ruby", "toolchain": "4.0.10", "sdk": "google-cloud-storage", "version": "1.62.2", "transport": "HTTP XML POST Object; unchanged generate_signed_post_policy_v4 fields posted to the path-style bucket URL; permissive profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["sdk-scorecard signed.post_policy_v4 (Ruby)"]}
       ],
       "known_deviations": ["Provider error codes, wording and precedence are local choices without cloud differential evidence: condition, expiry and document failures use 400 InvalidPolicyDocument, size-range failures 400 EntityTooSmall/EntityTooLarge. V4 locally applies signed-URL early/seven-day limits without an established form-policy contract; V2 does not. Repeated conditions, V4 Content-Length eq/prefix handling and noncanonical base64 padding retain validator acceptance. The key condition matches the submitted value before ${filename} substitution. No-policy header authentication is an existing local extension with an unresolved Google form contract. Full authority, interrupted-network, strict-client, provider and field acceptance remains pending. Historical permissive SDK results do not verify the new strict variants or later source.", "The official C++ SDK 3.13.0 writes the V4 policy expiration with nanoseconds (for example 2026-11-15T05:58:19.766459053Z). An RFC 3339 expiration may carry up to nine fractional digits; the digits beyond the microsecond are dropped, which can only end a policy earlier (src/xml/post.rs policy tests). This flooring is a local choice; a tenth nonzero digit is still an invalid policy document."],
       "implemented_in": null,
-      "last_verified": "2026-10-31"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-042",
@@ -65471,11 +65617,12 @@
       ],
       "sdk_evidence": [
         {"language": "Node.js", "toolchain": "26.13.0", "sdk": "@google-cloud/storage", "version": "8.4.0", "transport": "HTTP JSON/XML; explicit anonymous custom endpoint and offline signing", "command": "bash sdk-scorecard/run.sh --out sdk-scorecard/results/2026-10-29-3", "result": "FAIL", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-3/gcs-mimic.node.jsonl", "test_ids": ["scorecard-node"]},
-        {"language": "Node.js", "toolchain": "26.13.0", "sdk": "@google-cloud/storage", "version": "8.4.0", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded anonymous endpoint; offline signing and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.node.jsonl", "test_ids": ["scorecard-node"]}
+        {"language": "Node.js", "toolchain": "26.13.0", "sdk": "@google-cloud/storage", "version": "8.4.0", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded anonymous endpoint; offline signing and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.node.jsonl", "test_ids": ["scorecard-node"]},
+        {"language": "Node.js", "toolchain": "24.22.1", "sdk": "@google-cloud/storage", "version": "9.0.0", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded anonymous endpoint; offline signing and unchanged URLs; permissive server profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["scorecard-node"]}
       ],
       "known_deviations": ["Historical HTTP failures (29/51) and initial HTTPS failures (2/51) remain in their original results. The final shared-HTTPS permissive subset passes 51/51; this does not verify strict SDK authorization, native TLS, other profiles/transports or real-GCS parity. Node Storage 8.4.0 V4 canonicalization omits a nondefault port; permissive signing cases do not establish emulator cryptographic verification."],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-086",
@@ -65509,11 +65656,12 @@
       ],
       "sdk_evidence": [
         {"language": "Python", "toolchain": "3.14.10", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "HTTP JSON/XML; AnonymousCredentials, guarded session and offline signer", "command": "bash sdk-scorecard/run.sh --out sdk-scorecard/results/2026-10-29-3", "result": "FAIL", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-3/gcs-mimic.python.jsonl", "test_ids": ["scorecard-python"]},
-        {"language": "Python", "toolchain": "3.14.10", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded AnonymousCredentials session, offline signer and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.python.jsonl", "test_ids": ["scorecard-python"]}
+        {"language": "Python", "toolchain": "3.14.10", "sdk": "google-cloud-storage", "version": "3.17.1", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded AnonymousCredentials session, offline signer and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.python.jsonl", "test_ids": ["scorecard-python"]},
+        {"language": "Python", "toolchain": "3.15.2", "sdk": "google-cloud-storage", "version": "3.17.2", "transport": "Shared trusted-CA HTTPS JSON/XML and plaintext Storage v2 gRPC for the grpc cases; guarded AnonymousCredentials session, offline signer and unchanged URLs; permissive server profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["scorecard-python"]}
       ],
       "known_deviations": ["Historical HTTP failures (33/51) and initial HTTPS failures (4/51) remain in their original results. Final shared-HTTPS permissive scope passes 51/51. Advisory MIME, null SDK defaults and repeated chunk hashes are explicit local accommodations, not provider-exact claims; strict SDK authorization, native TLS, other profiles/transports and real-GCS parity remain pending."],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-087",
@@ -72656,13 +72804,27 @@
           "test_ids": [
             "scorecard-cpp"
           ]
+        },
+        {
+          "language": "C++",
+          "toolchain": "GCC 16.2.0",
+          "sdk": "google-cloud-cpp storage",
+          "version": "3.14.2",
+          "transport": "Shared trusted-CA HTTPS JSON/XML; insecure credentials, zero retries and removed endpoint variables; offline signing with the origin's scheme and unchanged URLs; permissive server profile",
+          "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md",
+          "test_ids": [
+            "scorecard-cpp"
+          ]
         }
       ],
       "known_deviations": [
         "The probe keeps the SDK defaults, so the restore {} body and nanosecond POST policy expirations are accepted by local rules recorded in JSON-OBJECTS-011 and DESIGN-041. Only the JSON/REST transport is measured. Object list pages are observed through the SDK's own rpc log, because no public reader exposes them. The scored signed cases run with signatures unverified, as for every SDK; their cryptographic validity is established by the separate signed_urls=verify run (CPP-SIGNED-VERIFY). gRPC, strict authorization, native TLS, other profiles and real-GCS parity remain pending."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-15"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "AUDIT-004",
@@ -72697,11 +72859,12 @@
       ],
       "sdk_evidence": [
         {"language": "PHP", "toolchain": "8.5.12", "sdk": "google/cloud-storage", "version": "2.6.1", "transport": "HTTP JSON/XML; anonymous endpoint, guarded Guzzle/cURL transport and offline signer", "command": "bash sdk-scorecard/run.sh --out sdk-scorecard/results/2026-10-29-3", "result": "FAIL", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-3/gcs-mimic.php.jsonl", "test_ids": ["scorecard-php"]},
-        {"language": "PHP", "toolchain": "8.5.12", "sdk": "google/cloud-storage", "version": "2.6.1", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded Guzzle/cURL anonymous endpoint; offline signing, final-URL RSA checks and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.php.jsonl", "test_ids": ["scorecard-php"]}
+        {"language": "PHP", "toolchain": "8.5.12", "sdk": "google/cloud-storage", "version": "2.6.1", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded Guzzle/cURL anonymous endpoint; offline signing, final-URL RSA checks and unchanged URLs; permissive server profile", "command": "bash sdk-scorecard/run.sh --out <scratch-output>", "result": "PASS", "verified_at": "2026-10-29", "artifact": "sdk-scorecard/results/2026-10-29-5/gcs-mimic.php.jsonl", "test_ids": ["scorecard-php"]},
+        {"language": "PHP", "toolchain": "PHP 8.5.13", "sdk": "google/cloud-storage", "version": "2.7.0", "transport": "Shared trusted-CA HTTPS JSON/XML; guarded Guzzle/cURL anonymous endpoint; offline signing, final-URL RSA checks and unchanged URLs; permissive server profile", "result": "PASS", "verified_at": "2026-11-29", "command": "bash sdk-scorecard/run.sh --out \"$TMPDIR/scorecard\" gcs-mimic", "artifact": "docs/en/evidence/sdk-scorecard-2026-11-29.md", "test_ids": ["scorecard-php"]}
       ],
       "known_deviations": ["Historical HTTP failures (30/51, including the V2 HTTPS-origin constraint) and initial HTTPS failures (7/51) remain immutable. Final shared-HTTPS permissive scope passes 51/51; strict SDK authorization, native TLS, other profiles/transports and real-GCS parity remain pending. Repeated nonfinal checksums use the documented local persisted-hash rule; signed cases do not establish emulator-side cryptographic verification."],
       "implemented_in": null,
-      "last_verified": "2026-10-29"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "AUDIT-005",

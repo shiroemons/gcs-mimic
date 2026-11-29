@@ -52,6 +52,6 @@ Each refreshed row's `last_verified` is 2026-11-29. Every test ID in the new ent
 
 ## Not repeated
 
-- **SDK scorecard probes.** BEHAVIOR-BUCKET-004, BEHAVIOR-BUCKET-019, BEHAVIOR-OBJECT-034, BEHAVIOR-OBJECT-037, EXT-BEH-004 and DESIGN-041 have Ruby evidence only from `sdk-scorecard/run.sh`, which these runs did not execute. They received no new entry.
+- **SDK scorecard probes.** BEHAVIOR-BUCKET-004, BEHAVIOR-BUCKET-019, BEHAVIOR-OBJECT-034, BEHAVIOR-OBJECT-037, EXT-BEH-004 and DESIGN-041 have Ruby evidence only from `sdk-scorecard/run.sh`, which these runs did not execute. Their Ruby evidence at 1.62.2 comes from the [scorecard run of the same day](sdk-scorecard-2026-11-29.md).
 - **Test IDs the suite no longer prints.** `ruby-api-default-https` (DESIGN-055 and UX-003), `ruby-https-sdk-journey` (DESIGN-065) and `ruby-basic-api` (DESIGN-083) name no current test or run, so they are not in the new entries. DESIGN-083's other Ruby IDs are.
 - **Already current.** DESIGN-102's Ruby entry already names 1.62.2.

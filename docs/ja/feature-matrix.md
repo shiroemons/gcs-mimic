@@ -414,7 +414,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | EXT-XML-020 | XMLマルチパート完了 | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-021 | HTMLフォームアップロード | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | EXT-XML-022 | オブジェクトアップロード | PARTIAL | P2 | EXACT | LOCAL_SIMULATION | 7 |
-| EXT-XML-023 | XMLマルチパートのパート送信 | PARTIAL | P3 | EXACT | EXACT | 1 |
+| EXT-XML-023 | XMLマルチパートのパート送信 | PARTIAL | P3 | EXACT | EXACT | 2 |
 | EXT-XML-024 | オブジェクトコピー | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-XML-025 | オブジェクト合成 | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | EXT-XML-026 | オブジェクトACL設定 | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
@@ -467,7 +467,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
 | RPC-STORAGE-001 | DeleteBucket | PARTIAL | P6 | EXACT | EXACT | 2 |
-| RPC-STORAGE-002 | GetBucket | PARTIAL | P6 | EXACT | EXACT | 3 |
+| RPC-STORAGE-002 | GetBucket | PARTIAL | P6 | EXACT | EXACT | 4 |
 | RPC-STORAGE-003 | CreateBucket | PARTIAL | P6 | EXACT | EXACT | 2 |
 | RPC-STORAGE-004 | ListBuckets | PARTIAL | P6 | EXACT | EXACT | 2 |
 | RPC-STORAGE-005 | LockBucketRetentionPolicy | PARTIAL | P6 | EXACT | EXACT | 2 |
@@ -481,7 +481,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | RPC-STORAGE-013 | CancelResumableWrite | PARTIAL | P6 | EXACT | EXACT | 2 |
 | RPC-STORAGE-014 | GetObject | PARTIAL | P6 | EXACT | EXACT | 2 |
 | RPC-STORAGE-015 | ReadObject | PARTIAL | P6 | EXACT | EXACT | 2 |
-| RPC-STORAGE-016 | BidiReadObject | PARTIAL | P6 | EXACT | EXACT | 5 |
+| RPC-STORAGE-016 | BidiReadObject | PARTIAL | P6 | EXACT | EXACT | 7 |
 | RPC-STORAGE-017 | UpdateObject | PARTIAL | P6 | EXACT | LOCAL_SIMULATION | 2 |
 | RPC-STORAGE-018 | WriteObject | PARTIAL | P6 | EXACT | EXACT | 2 |
 | RPC-STORAGE-019 | BidiWriteObject | PARTIAL | P6 | EXACT | EXACT | 3 |
@@ -519,7 +519,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-BUCKET-001 | バケット識別子と時刻 | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-BUCKET-002 | バケットラベル | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-BUCKET-003 | ロケーションと配置設定 | PARTIAL | P7 | LOCAL_SIMULATION | METADATA_ONLY | 0 |
-| BEHAVIOR-BUCKET-004 | ストレージクラス | PARTIAL | P1 | EXACT | METADATA_ONLY | 2 |
+| BEHAVIOR-BUCKET-004 | ストレージクラス | PARTIAL | P1 | EXACT | METADATA_ONLY | 4 |
 | BEHAVIOR-BUCKET-005 | RPO・レプリケーション設定 | NOT_APPLICABLE | P7 | LOCAL_SIMULATION | NONE | 0 |
 | BEHAVIOR-BUCKET-006 | バケット既定暗号鍵 | NOT_APPLICABLE | P7 | EXACT | NONE | 0 |
 | BEHAVIOR-BUCKET-007 | 暗号方式の強制設定 | NOT_APPLICABLE | P7 | EXACT | NONE | 0 |
@@ -534,7 +534,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-BUCKET-016 | 恒久削除一時停止フィールド | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 | BEHAVIOR-BUCKET-017 | バケットのSoft deleteと復元 | PARTIAL | P4 | EXACT | EXACT | 1 |
 | BEHAVIOR-BUCKET-018 | 階層名前空間設定 | NOT_APPLICABLE | P5 | EXACT | NONE | 0 |
-| BEHAVIOR-BUCKET-019 | Autoclass設定 | PARTIAL | P4 | EXACT | EXACT | 2 |
+| BEHAVIOR-BUCKET-019 | Autoclass設定 | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-BUCKET-020 | Autoclassの状態遷移 | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 
 ### Batch semantics
@@ -708,7 +708,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-OBJECT-007 | mediaLink・selfLinkの生成 | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-OBJECT-008 | 単純メディアアップロード | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 0 |
 | BEHAVIOR-OBJECT-009 | JSON multipartアップロード | PARTIAL | P1 | EXACT | LOCAL_SIMULATION | 3 |
-| BEHAVIOR-OBJECT-010 | 再開可能アップロード開始 | IMPLEMENTED | P3 | EXACT | EXACT | 3 |
+| BEHAVIOR-OBJECT-010 | 再開可能アップロード開始 | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-011 | 再開可能アップロードのチャンク送信 | IMPLEMENTED | P3 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-012 | アップロード進捗照会 | IMPLEMENTED | P3 | EXACT | EXACT | 2 |
 | BEHAVIOR-OBJECT-013 | アップロード中止と期限切れ | IMPLEMENTED | P3 | EXACT | EXACT | 0 |
@@ -732,10 +732,10 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | BEHAVIOR-OBJECT-031 | オブジェクト復元の意味論 | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-032 | HNSのrestoreToken識別 | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
 | BEHAVIOR-OBJECT-033 | 一括復元の条件と件数 | NOT_APPLICABLE | P4 | EXACT | NONE | 0 |
-| BEHAVIOR-OBJECT-034 | オブジェクト保持設定 | PARTIAL | P4 | EXACT | EXACT | 2 |
+| BEHAVIOR-OBJECT-034 | オブジェクト保持設定 | PARTIAL | P4 | EXACT | EXACT | 4 |
 | BEHAVIOR-OBJECT-035 | 一時保留・イベントベース保留 | PARTIAL | P4 | EXACT | LOCAL_SIMULATION | 5 |
 | BEHAVIOR-OBJECT-036 | バケット保持期間の強制 | PARTIAL | P4 | EXACT | EXACT | 4 |
-| BEHAVIOR-OBJECT-037 | 顧客指定暗号鍵の検証 | PARTIAL | P7 | LOCAL_SIMULATION | LOCAL_SIMULATION | 3 |
+| BEHAVIOR-OBJECT-037 | 顧客指定暗号鍵の検証 | PARTIAL | P7 | LOCAL_SIMULATION | LOCAL_SIMULATION | 5 |
 | BEHAVIOR-OBJECT-038 | CMEKのローカル再現 | NOT_APPLICABLE | P7 | LOCAL_SIMULATION | NONE | 0 |
 
 ### RAPID
@@ -743,7 +743,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | ID | Feature | Status | Phase | Target fidelity | Achieved fidelity | SDK records |
 | --- | --- | --- | --- | --- | --- | ---: |
 | BEHAVIOR-RAPID-001 | RAPIDのゾーン構成と制約 | NOT_APPLICABLE | P6 | LOCAL_SIMULATION | NONE | 0 |
-| BEHAVIOR-RAPID-002 | 追記可能オブジェクト作成 | PARTIAL | P6 | EXACT | EXACT | 4 |
+| BEHAVIOR-RAPID-002 | 追記可能オブジェクト作成 | PARTIAL | P6 | EXACT | EXACT | 6 |
 | BEHAVIOR-RAPID-003 | 追記の単一writer制御 | PARTIAL | P6 | EXACT | EXACT | 2 |
 | BEHAVIOR-RAPID-004 | 追記flush・確定 | PARTIAL | P6 | EXACT | EXACT | 2 |
 | BEHAVIOR-RAPID-005 | 追記中の読み取り | PARTIAL | P6 | EXACT | EXACT | 2 |
@@ -773,7 +773,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DESIGN-038 | 署名対象メソッド・リソースの制限 | IMPLEMENTED | P2 | EXACT | EXACT | 5 |
 | DESIGN-039 | V4 Authorizationヘッダー署名 | PARTIAL | P2 | EXACT | EXACT | 0 |
 | DESIGN-040 | 従来のV2署名付きURL | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 4 |
-| DESIGN-041 | 署名付きPOSTフォームポリシーの検証 | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 2 |
+| DESIGN-041 | 署名付きPOSTフォームポリシーの検証 | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 4 |
 | DESIGN-042 | 署名による再開可能アップロード開始 | PARTIAL | P3 | EXACT | EXACT | 0 |
 | DESIGN-043 | 再開可能アップロードのセッションURI権限 | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | DESIGN-044 | 署名失敗時のXMLエラー応答 | PARTIAL | P2 | EXACT | EXACT | 0 |
@@ -811,7 +811,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | EXT-BEH-001 | XML一覧のページング | PARTIAL | P3 | EXACT | EXACT | 0 |
 | EXT-BEH-002 | XML名前空間・エラー形式 | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 | EXT-BEH-003 | 再開可能アップロード継続・状態確認・中止 | PARTIAL | P3 | EXACT | EXACT | 0 |
-| EXT-BEH-004 | 署名付きフォームのポリシー検証 | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 2 |
+| EXT-BEH-004 | 署名付きフォームのポリシー検証 | PARTIAL | P3 | EXACT | LOCAL_SIMULATION | 4 |
 | EXT-BEH-005 | 独自ドメインの静的サイト挙動 | NOT_APPLICABLE | P3 | EXACT | NONE | 0 |
 
 ## project_requirement
@@ -956,14 +956,14 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | --- | --- | --- | --- | --- | --- | ---: |
 | AUDIT-001 | 公式Java SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 0 |
 | AUDIT-002 | 公式.NET SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 0 |
-| AUDIT-003 | 公式C++ SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 3 |
-| AUDIT-004 | 公式PHP SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 2 |
+| AUDIT-003 | 公式C++ SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 4 |
+| AUDIT-004 | 公式PHP SDK互換 | PARTIAL | P7 | PROJECT | PROJECT | 3 |
 | AUDIT-007 | S3互換クライアントの対応範囲検証 | PARTIAL | P3 | PROJECT | PROJECT | 0 |
 | DESIGN-082 | Go公式SDKとの統合検証 | PARTIAL | P1 | PROJECT | PROJECT | 14 |
 | DESIGN-083 | Ruby公式SDKとの統合検証 | PARTIAL | P1 | PROJECT | PROJECT | 5 |
 | DESIGN-084 | Rails Active Storageの一連の操作 | PARTIAL | P2 | PROJECT | PROJECT | 4 |
-| DESIGN-085 | Node公式SDKとの統合検証 | PARTIAL | P3 | PROJECT | PROJECT | 2 |
-| DESIGN-086 | Python公式SDKとの統合検証 | PARTIAL | P3 | PROJECT | PROJECT | 2 |
+| DESIGN-085 | Node公式SDKとの統合検証 | PARTIAL | P3 | PROJECT | PROJECT | 3 |
+| DESIGN-086 | Python公式SDKとの統合検証 | PARTIAL | P3 | PROJECT | PROJECT | 3 |
 | DESIGN-087 | Rust公式SDKとの統合検証 | PARTIAL | P3 | PROJECT | PROJECT | 0 |
 | DESIGN-088 | SDK試験の意図しない外部通信防止 | NOT_STARTED | P0 | PROJECT | NONE | 0 |
 | DESIGN-089 | 任意の実GCS差分適合試験 | NOT_APPLICABLE | P0 | EXTERNAL | NONE | 0 |
