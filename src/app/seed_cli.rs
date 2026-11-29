@@ -474,12 +474,12 @@ async fn exchange(
         })?;
     let deadline = command.deadline();
     tokio::time::timeout(deadline, async {
-        let stream = super::connect(&origin.authority)
+        let stream = super::healthcheck::connect(&origin.authority)
             .await
             .map_err(ExchangeFailure::Connect)?;
         match client {
             Some(client) => {
-                let stream = super::connect_tls(client, &origin.host, stream)
+                let stream = super::healthcheck::connect_tls(client, &origin.host, stream)
                     .await
                     .map_err(ExchangeFailure::Tls)?;
                 send(stream, &origin.authority, command).await

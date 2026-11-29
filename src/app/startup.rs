@@ -1,32 +1,28 @@
 use crate::{
     auth::Auth,
     bucket::CatalogError,
-    bucket_init::InitOutcome,
     clock::{Clock, SystemClock},
-    config::{Config, GrpcScheme},
+    config::Config,
     diagnostics::{
         DiagnosticSource, Diagnostics, Event, combine_shutdown_results as merge_close_result,
     },
-    seed::{SeedError, SeedOutcome},
     server,
     service::state::State,
-    storage::{
-        Catalog, CatalogOpenError, CatalogOpenFailure, CatalogOptions, DataDirState, MemoryBudget,
-        RecoveredCatalog, admin::AdminError,
-    },
-    time_limit::TimeLimit,
+    storage::{Catalog, CatalogOpenError, CatalogOpenFailure, CatalogOptions, RecoveredCatalog},
 };
-use serde::Serialize;
-use std::{borrow::Cow, future::Future, io, net::SocketAddr, pin::Pin, sync::Arc};
+use std::{borrow::Cow, future::Future, io, pin::Pin, sync::Arc};
 
 mod authentication;
 mod listeners;
 mod ready;
 mod seed_advice;
 pub(crate) use authentication::Failure as CatalogAuthenticationFailure;
-use listeners::*;
-use ready::*;
-use seed_advice::*;
+use listeners::{
+    BoundGrpcListener, BoundListeners, BoundStartup, ListenerSetting, PrimaryListener,
+    bind_configured_listener, bind_optional, bind_primary,
+};
+use ready::ready_event;
+use seed_advice::seed_failure;
 
 pub(crate) enum PhaseResult<T> {
     Complete(T),
@@ -343,6 +339,8 @@ mod tests {
     mod opening;
     mod shutdown;
     use super::*;
+    use crate::seed::SeedError;
+    use crate::storage::admin::AdminError;
     use crate::test_support::TestDir;
     use crate::{
         clock::{Clock, SystemClock},

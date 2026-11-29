@@ -2,7 +2,8 @@
 //! plan inside the transaction that applies it, so a rejected plan changes nothing.
 
 use super::{
-    Collected, InitEntry, InitOutcome, Reason, Written,
+    InitEntry, InitOutcome, Written,
+    collected::{Collected, Reason},
     written::{self, Member},
 };
 use crate::{

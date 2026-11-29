@@ -4,7 +4,10 @@
 //! Diagnostics never repeat a role or member: like every other initializer diagnostic they name
 //! the field and the fix, so a mistyped principal cannot leak into logs.
 
-use super::{Collected, Members, Reason, array, closed_with, error, members, path, value};
+use super::{
+    check::{Members, array, closed_with, error, members, path, value},
+    collected::{Collected, Reason},
+};
 use crate::{
     auth::{
         Policy,
@@ -106,7 +109,7 @@ pub(super) fn check_shape(raw: &RawValue, key: &str, diagnostics: &mut Collected
                     diagnostics,
                     Reason::Shape,
                     path(&binding_key, field),
-                    format!("Missing {field}; use {}.", super::example(field)),
+                    format!("Missing {field}; use {}.", super::check::example(field)),
                 );
             }
         }
