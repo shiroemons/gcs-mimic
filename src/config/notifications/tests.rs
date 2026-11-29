@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn no_selected_source_events_disables_the_global_rule_without_enabling_all_events() {
     let mut config = ConfigDraft {
-        pubsub_emulator_host: Some("127.0.0.1:8085".into()),
+        pubsub_emulator_host: Some("127.0.0.1:8085".parse().unwrap()),
         event_pubsub_project_id: "local".into(),
         event_pubsub_topic: "events".into(),
         event_list: "none".into(),
@@ -170,7 +170,10 @@ fn native_emulator_host_wins_over_standard_alias_in_both_environment_readers() {
     ]);
     let config = ConfigDraft::load(&[], &env).unwrap();
     assert_eq!(
-        config.pubsub_emulator_host.as_deref(),
+        config
+            .pubsub_emulator_host
+            .as_ref()
+            .map(Endpoint::authority),
         Some("127.0.0.1:8086")
     );
     for entries in [
@@ -191,7 +194,11 @@ fn native_emulator_host_wins_over_standard_alias_in_both_environment_readers() {
         );
         assert!(!report.diagnostics.is_err());
         assert_eq!(
-            report.draft.pubsub_emulator_host.as_deref(),
+            report
+                .draft
+                .pubsub_emulator_host
+                .as_ref()
+                .map(Endpoint::authority),
             Some("127.0.0.1:8086")
         );
     }

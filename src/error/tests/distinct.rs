@@ -34,7 +34,6 @@ fn retained_diagnostic_pair(outer: &(dyn Error + 'static), inner: &(dyn Error + 
             Some(e)
         } else {
             match (outer.downcast_ref(), outer.downcast_ref()) {
-                (Some(EventSettingsError::Endpoint(e)), _) => Some(e),
                 (Some(EventSettingsError::Topic(e) | EventSettingsError::ObjectPrefix(e)), _) => {
                     Some(e)
                 }

@@ -65,7 +65,8 @@ pub(crate) struct ConfigDraft {
     /// authorization input.
     pub(crate) local_creator_email: Option<String>,
     pub(crate) runtime_endpoints: RuntimeEndpoints,
-    pub(crate) pubsub_emulator_host: Option<String>,
+    /// Parsed when the setting is read, so building the notification runtime cannot fail on it.
+    pub(crate) pubsub_emulator_host: Option<crate::notification::Endpoint>,
     pub(crate) event_pubsub_project_id: String,
     pub(crate) event_pubsub_topic: String,
     pub(crate) event_bucket: String,
