@@ -45,6 +45,7 @@ async fn open(
             read_ahead,
         )
         .await
+        .map(|(record, reader)| (Arc::unwrap_or_clone(record), reader))
 }
 
 async fn download(catalog: &Catalog, name: &str) -> Result<(ObjectRecord, Vec<u8>), ObjectError> {
@@ -81,6 +82,41 @@ async fn a_repeated_read_does_not_reach_the_catalog() {
     assert_eq!(metadata(&catalog, "object").await.unwrap(), written);
     drop(admission);
     assert_eq!(catalog.pooled_reads(), served);
+    catalog.close().await.unwrap();
+}
+
+/// A read that only renders the record gets the one the cache holds, not a copy of it.
+#[tokio::test]
+async fn a_hit_hands_out_the_cached_record() {
+    let dir = TestDir::new();
+    let catalog = open_catalog(&dir).await;
+    let written = put(&catalog, "object", &b"contents"[..]).await;
+    let shared = async || {
+        catalog
+            .shared_object(live("bucket", "object"), Default::default(), PERMISSIVE)
+            .await
+            .unwrap()
+    };
+    let stored = shared().await;
+    assert_eq!(*stored, written);
+    assert!(Arc::ptr_eq(&shared().await, &stored));
+    let opened = async || {
+        catalog
+            .open_object_keyed(
+                live("bucket", "object"),
+                Default::default(),
+                PERMISSIVE,
+                None,
+                ReadAhead::None,
+            )
+            .await
+            .unwrap()
+            .0
+    };
+    let kept = opened().await;
+    assert_eq!(*kept, written);
+    assert!(Arc::ptr_eq(&opened().await, &kept));
+    assert!(Arc::ptr_eq(&shared().await, &kept));
     catalog.close().await.unwrap();
 }
 
@@ -550,7 +586,7 @@ async fn a_hit_serves_ranges_and_bounded_chunks() {
 
 fn cached(name: &str, file: Option<Arc<File>>) -> CachedObject {
     CachedObject {
-        record: ObjectRecord {
+        record: Arc::new(ObjectRecord {
             bucket: "bucket".to_owned(),
             name: name.to_owned(),
             generation: crate::object::Generation::for_test(1),
@@ -581,7 +617,7 @@ fn cached(name: &str, file: Option<Arc<File>>) -> CachedObject {
             retention_expiration_time: None,
             retention: None,
             customer_key_sha256: None,
-        },
+        }),
         download: file.map(|file| CachedDownload {
             data: ReaderData::Disk(file),
             publicly_readable: false,
@@ -664,8 +700,7 @@ fn the_record_bytes_are_bounded() {
     let cache = ReadCache::new(MAX_OPEN_FILES);
     let revision = cache.revision();
     let mut large = cached("large", None);
-    large
-        .record
+    Arc::make_mut(&mut large.record)
         .metadata
         .insert("key".into(), "v".repeat(MAX_RECORD_BYTES + 1));
     cache.store_object(revision, large);

@@ -76,7 +76,7 @@ async fn read_with(
             crate::object::ReadAhead::None,
         )
         .await
-        .map(|(record, _)| record)
+        .map(|(record, _)| std::sync::Arc::unwrap_or_clone(record))
 }
 
 fn customer_encryption(key: &[u8; 32]) -> Option<pb::CustomerEncryption> {

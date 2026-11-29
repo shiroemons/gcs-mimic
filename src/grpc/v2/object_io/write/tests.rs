@@ -116,7 +116,7 @@ async fn read_with(
             crate::object::ReadAhead::None,
         )
         .await
-        .map(|(record, _)| record)
+        .map(|(record, _)| std::sync::Arc::unwrap_or_clone(record))
 }
 
 async fn missing(catalog: &Catalog, name: &str) -> bool {
