@@ -16,6 +16,7 @@ The [release policy](release-policy.md) lists what each release must pass.
 | `X.Y.Z` | Exact stable product version | Never replace with different contents |
 | `X.Y.Z-rc.N` | Exact release candidate, with positive `N` | Never replace; never move a floating tag |
 | `X.Y` | Highest published stable patch in that minor series | Advance only for stable releases |
+| `X` | Highest published stable version in that major line, from `1.0.0` on | Advance only for stable releases |
 | `latest` | Highest published stable product version | Advance only |
 | `@sha256:...` | Exact multi-platform index or platform manifest | Content addressed |
 
@@ -28,9 +29,11 @@ There is no broad `0` tag, development `edge` tag, or main-push publication.
 Candidates publish only their exact tag, with the same immutability and
 attestation checks as stable versions. Publishing `1.0.0-rc.1` and then
 `1.0.0-rc.2` while `0.17.1` is the highest stable release leaves `latest` on
-`0.17.1`. Publishing stable `1.0.0` afterwards can advance `1.0` and `latest`;
-candidates never count as the highest stable version, including candidates for
-later patches. No major alias is introduced. The accepted version grammar is
+`0.17.1`. Publishing stable `1.0.0` afterwards can advance `1.0`, `1` and
+`latest`; candidates never count as the highest stable version, including
+candidates for later patches. `1` then follows the 1.x line: a stable `1.x.y`
+advances it, and after `2.0.0` a stable `1.x.y` still advances `1` while
+`latest` stays on the 2.x line. The accepted version grammar is
 defined in the [release policy](release-policy.md#product-version-and-compatibility).
 
 Use an exact version or, preferably, a digest in reproducible CI. Human-readable
@@ -127,7 +130,8 @@ After the GHCR manifest job succeeds, the release workflow calls
 A single-source `imagetools create` copies the index unchanged, so both registries
 share one index digest, platform manifests, SBOM and provenance. The job then
 applies the same tag policy as GHCR: candidates get only the exact tag; stable
-versions may also advance `X.Y` and `latest` using stable versions alone.
+versions may also advance `X.Y`, the major alias and `latest` using stable
+versions alone.
 
 Before any copy, `scripts/container-mirror.sh` verifies that the Docker Hub
 repository is public, the source Git tag still names the reported commit, the

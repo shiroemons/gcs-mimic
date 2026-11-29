@@ -184,6 +184,18 @@ grep -Fx 0.3.0 "$work/policy-arguments" > /dev/null
 reset_case
 export MIRROR_TEST_TAGS=$'0.2.3\nedge'
 fail_before_mutation
+reset_case
+export MIRROR_TEST_TAGS=$'0.2.3\n0'
+fail_before_mutation
+
+reset_case
+export MIRROR_TEST_VERSION=1.2.3 MIRROR_TEST_TAGS=$'1.2.3\n1.2\n1\nlatest' MIRROR_TEST_RELEASES=1.2.3
+run_case
+grep -Fx "docker:create --tag $IMAGE:1 $IMAGE@$MIRROR_TEST_INDEX" "$work/mutations" > /dev/null
+test "$(wc -l < "$work/mutations")" -eq 4
+reset_case
+export MIRROR_TEST_VERSION=1.2.3 MIRROR_TEST_TAGS=$'1.2.3\n2'
+fail_before_mutation
 
 reset_case
 export MIRROR_TEST_VERSION=1.0.0-rc.1 MIRROR_TEST_TAGS=1.0.0-rc.1

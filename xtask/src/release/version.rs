@@ -119,6 +119,17 @@ impl Version {
     pub(crate) fn same_minor(&self, other: &Self) -> bool {
         self.core[..2] == other.core[..2]
     }
+
+    /// The tag that follows this version's major line. A `0.x` version has none: its minors may
+    /// break, so a `0` tag would promise compatibility the line does not keep.
+    pub(crate) fn major_alias(&self) -> Option<&str> {
+        let major = self.core[0].0.as_str();
+        (major != "0").then_some(major)
+    }
+
+    pub(crate) fn same_major(&self, other: &Self) -> bool {
+        self.core[0] == other.core[0]
+    }
 }
 
 impl fmt::Display for Version {

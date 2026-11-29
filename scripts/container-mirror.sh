@@ -87,11 +87,14 @@ while IFS= read -r release; do
 done <<< "$releases"
 tags=$(cargo xtask release container-tags "${policy_args[@]}")
 [[ "${tags%%$'\n'*}" == "$version" ]] || exit 1
+# A 0.x minor may break, so no `0` alias follows the zero major line.
+major=${version%%.*}
 while IFS= read -r tag; do
   if [[ "$stage" == candidate ]]; then
     [[ "$tag" == "$version" ]] || exit 1
   else
-    [[ "$tag" == "$version" || "$tag" == "${version%.*}" || "$tag" == latest ]] || exit 1
+    [[ "$tag" == "$version" || "$tag" == "${version%.*}" || "$tag" == latest \
+      || ( "$major" != 0 && "$tag" == "$major" ) ]] || exit 1
   fi
 done <<< "$tags"
 if [[ "$full_exists" == true ]]; then

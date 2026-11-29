@@ -232,6 +232,19 @@ export GHCR_TEST_EXISTING=0.2.3
 run_case
 test "$(wc -l < "$work/mutations")" -eq 3
 
+reset_case
+export GHCR_TEST_VERSION=1.2.3 GITHUB_REF_NAME=v1.2.3 GHCR_TEST_RELEASES=1.2.3
+export GHCR_TEST_TAGS=$'1.2.3\n1.2\n1\nlatest'
+run_case
+grep -F "docker:create --tag $IMAGE:1 $IMAGE@$GHCR_TEST_INDEX" "$work/mutations" > /dev/null
+test "$(wc -l < "$work/mutations")" -eq 5
+reset_case
+export GHCR_TEST_TAGS=$'0.2.3\n0.2\n0\nlatest'
+fail_before_mutation
+reset_case
+export GHCR_TEST_VERSION=1.2.3 GITHUB_REF_NAME=v1.2.3 GHCR_TEST_TAGS=$'1.2.3\n2'
+fail_before_mutation
+
 for version in 1.0.0-rc.1 1.0.0-rc.2; do
   reset_case
   export GHCR_TEST_VERSION="$version" GITHUB_REF_NAME="v$version" GHCR_TEST_TAGS="$version"
