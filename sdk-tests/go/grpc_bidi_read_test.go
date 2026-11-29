@@ -97,7 +97,9 @@ func TestGRPCBidiReadManyRanges(t *testing.T) {
 	ctx, jsonClient, _, _ := newEmulatorClient(t)
 	bucket := resumableBucket(t, ctx, jsonClient, "bidi-many-ranges")
 	object := resumableObject(t, bucket, "many-ranges")
-	payload := bytes.Repeat([]byte("0123456789abcdef"), 10000)
+	// One byte more than a 256 KiB message, so every range stays queued for a second turn.
+	const rangeLength = 262145
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 17000)
 	if _, err := strictUpload(ctx, object, payload); err != nil {
 		t.Fatal(err)
 	}
@@ -119,9 +121,9 @@ func TestGRPCBidiReadManyRanges(t *testing.T) {
 	go func() {
 		for i := range writers {
 			offset := i % 1000
-			writers[i].want = payload[offset : offset+65537]
-			downloader.Add(&writers[i], int64(offset), 65537, func(_, length int64, err error) {
-				if err == nil && length != 65537 {
+			writers[i].want = payload[offset : offset+rangeLength]
+			downloader.Add(&writers[i], int64(offset), rangeLength, func(_, length int64, err error) {
+				if err == nil && length != rangeLength {
 					err = fmt.Errorf("received %d bytes", length)
 				}
 				completed <- err
@@ -239,7 +241,8 @@ func TestGRPCBidiReadWire(t *testing.T) {
 	defer cancel()
 	bucket := resumableBucket(t, ctx, jsonClient, "bidi-wire")
 	object := resumableObject(t, bucket, "object")
-	payload := bytes.Repeat([]byte("abcdefghijk"), 17000)
+	// Each range spans three messages of at most 256 KiB, so the two ranges take turns.
+	payload := bytes.Repeat([]byte("abcdefghijk"), 60000)
 	attrs, err := strictUpload(ctx, object, payload)
 	if err != nil {
 		t.Fatal(err)
@@ -252,11 +255,12 @@ func TestGRPCBidiReadWire(t *testing.T) {
 		t.Fatalf("initial metadata/handle: %+v %v", first, err)
 	}
 	bidiSend(t, stream, map[string]any{"readRanges": []any{
-		map[string]any{"readId": 1, "readOffset": 0, "readLength": 140000},
-		map[string]any{"readId": 2, "readOffset": 111, "readLength": 150000},
+		map[string]any{"readId": 1, "readOffset": 0, "readLength": 640000},
+		map[string]any{"readId": 2, "readOffset": 111, "readLength": 650000},
 	}})
 	contents := map[string][]byte{}
 	ended := map[string]bool{}
+	interleaved := false
 	for len(ended) < 2 {
 		response, err := bidiReceive(t, stream)
 		if err != nil {
@@ -267,17 +271,23 @@ func TestGRPCBidiReadWire(t *testing.T) {
 		}
 		for _, part := range response.ObjectDataRanges {
 			data := part.ChecksummedData.Content
-			if len(data) > 65536 || crc32.Checksum(data, crc32.MakeTable(crc32.Castagnoli)) != part.ChecksummedData.CRC32C {
+			if len(data) > 262144 || crc32.Checksum(data, crc32.MakeTable(crc32.Castagnoli)) != part.ChecksummedData.CRC32C {
 				t.Fatal("invalid bounded chunk or CRC32C")
 			}
 			id := part.ReadRange.ReadID
+			if id == "2" && !ended["1"] {
+				interleaved = true
+			}
 			contents[id] = append(contents[id], data...)
 			if part.RangeEnd {
 				ended[id] = true
 			}
 		}
 	}
-	if !bytes.Equal(contents["1"], payload[:140000]) || !bytes.Equal(contents["2"], payload[111:150111]) {
+	if !interleaved {
+		t.Fatal("range 2 arrived only after range 1 ended")
+	}
+	if !bytes.Equal(contents["1"], payload[:640000]) || !bytes.Equal(contents["2"], payload[111:650111]) {
 		t.Fatal("interleaved range data mismatch")
 	}
 	if _, err := strictUpload(ctx, object, []byte("replacement")); err != nil {

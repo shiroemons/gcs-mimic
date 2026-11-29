@@ -4,8 +4,7 @@ use super::{
     object_io::naming_object,
     pb,
     routing::{Admitted, Route},
-    status::unsupported,
-    task_responses::TaskResponses,
+    status::{read_failure, unsupported},
 };
 use crate::{
     auth::{self, Caller},
@@ -17,12 +16,17 @@ use crate::{
     },
     object::{ObjectConditions, ObjectError, ObjectRecord, generation::Generation},
     service::read_handles::{Handle, HandleToken},
-    storage::{Finality, ObjectReader},
+    storage::{BlobError, Finality, FrameLimit, ObjectFrames, ObjectReader},
 };
+use bytes::Bytes;
 use prost::Message;
-use std::{collections::VecDeque, time::Duration};
-use tokio::sync::mpsc;
-use tonic::{Request, Response, Status, Streaming};
+use std::{
+    collections::VecDeque,
+    pin::Pin,
+    task::{Context, Poll, ready},
+    time::Duration,
+};
+use tonic::{Request, Response, Status, Streaming, codegen::tokio_stream::Stream};
 
 const MAX_RANGES: usize = 100;
 const HANDLE_TTL: Duration = Duration::from_mins(10);
@@ -194,9 +198,7 @@ impl Storage {
                 super::access_status(naming_object(bucket, object)(error), caller)
             })?;
         let size = record.size.min(entry.size);
-        reader
-            .set_range(0, size)
-            .map_err(super::status::read_failure)?;
+        reader.set_range(0, size).map_err(read_failure)?;
         Ok((
             Selected {
                 record,
@@ -212,7 +214,7 @@ impl Storage {
         &self,
         request: Request<Streaming<pb::BidiReadObjectRequest>>,
         caller: Option<Caller<'_>>,
-    ) -> Result<Response<TaskResponses<pb::BidiReadObjectResponse>>, Status> {
+    ) -> Result<Response<BidiReadObjectStream>, Status> {
         let header_fields = header_fields(request.metadata())?;
         let (_, extensions, mut input) = request.into_parts();
         let first = input.message().await?.ok_or_else(|| {
@@ -237,7 +239,7 @@ impl Storage {
         let (bucket, object) = object_key.parts();
         let access = self.access(caller, bucket, auth::OBJECTS_GET).await?;
         let resumed = spec.read_handle.is_some();
-        let (mut selected, token) = if resumed {
+        let (selected, token) = if resumed {
             self.resume_read_handle(&spec, generation, &access, caller, key)
                 .await?
         } else {
@@ -298,30 +300,166 @@ impl Storage {
             }),
             ..Default::default()
         };
-        let responses = TaskResponses::spawn("grpc-bidi-read", 2, READ_FAILED, |tx| async move {
-            let work = async {
-                tx.send(Ok(initial))
-                    .await
-                    .map_err(|_| Status::cancelled("Read stream closed"))?;
-                let result = serve(&mut input, &mut selected, &mut ranges, &tx).await;
-                result.map_err(|failure| failure.into_status(queued_ids(&ranges)))
-            };
-            tokio::select! {
-                _ = tx.closed() => {},
-                result = work => {
-                    if let Err(error) = result {
-                        let _ = tx.send(Err(error)).await;
-                    }
-                }
-            }
-        });
-        Ok(Response::new(responses))
+        Ok(Response::new(BidiReadObjectStream {
+            first: Some(initial),
+            input,
+            input_ended: false,
+            ranges,
+            reader: selected.reader,
+            size: selected.size,
+            turn: Turn::Between,
+        }))
     }
 }
 
-/// The message of a read whose task panicked. It names no ranges, because the queue of
-/// unfinished ones ended with the task.
-const READ_FAILED: &str = "Read stream failed before it completed; retry the read";
+/// BidiReadObject's responses, read when tonic polls for the next one, as ReadObject's are.
+/// HTTP/2 polls only when it can send more, so its flow control bounds what is read, and a read
+/// that panics resets the stream instead of ending it as if every range had been sent. A task
+/// feeding a channel would hold responses beside the one being written, and its panic would need
+/// handling of its own.
+pub(crate) struct BidiReadObjectStream {
+    /// The object's metadata and the read handle, which precede any data.
+    first: Option<pb::BidiReadObjectResponse>,
+    input: Streaming<pb::BidiReadObjectRequest>,
+    /// The client has closed its side, so the stream ends once the queue is empty.
+    input_ended: bool,
+    ranges: VecDeque<pb::ReadRange>,
+    /// The selected generation, which every range reads.
+    reader: ObjectReader,
+    /// The size ranges resolve against; an appendable snapshot stops at the size persisted when
+    /// it was opened.
+    size: u64,
+    turn: Turn,
+}
+
+/// What the stream does when it is polled next.
+enum Turn {
+    /// Take the requests that have arrived, then start a frame of the range at the front of the
+    /// queue.
+    Between,
+    /// Finish reading a frame of this range, which left the queue when the frame started.
+    Reading(pb::ReadRange, ObjectFrames),
+    /// Nothing: the stream has sent its last response.
+    Ended,
+}
+
+const LATE_SPEC: &str =
+    "read_object_spec is only allowed in the first message; send only read_ranges afterward";
+
+impl Stream for BidiReadObjectStream {
+    type Item = Result<pb::BidiReadObjectResponse, Status>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        if let Some(first) = this.first.take() {
+            return Poll::Ready(Some(Ok(first)));
+        }
+        Poll::Ready(match ready!(this.poll_data(cx)) {
+            Ok(data) => data.map(Ok),
+            Err(failure) => Some(Err(failure.into_status(queued_ids(&this.ranges)))),
+        })
+    }
+}
+
+impl BidiReadObjectStream {
+    /// The next data message, or `None` once the input has ended and every range is sent. One
+    /// frame of one range is read at a time, so ranges take turns message by message.
+    fn poll_data(
+        &mut self,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<Option<pb::BidiReadObjectResponse>, ReadFailure>> {
+        // Each path that goes on sets the next turn, so a failure stays the last response.
+        let (range, mut frames) = match std::mem::replace(&mut self.turn, Turn::Ended) {
+            Turn::Ended => return Poll::Ready(Ok(None)),
+            Turn::Reading(range, frames) => (range, frames),
+            Turn::Between => {
+                self.take_arrived_requests(cx)?;
+                let Some(range) = self.ranges.pop_front() else {
+                    if self.input_ended {
+                        return Poll::Ready(Ok(None));
+                    }
+                    // The input's poll registered the waker for the next request.
+                    self.turn = Turn::Between;
+                    return Poll::Pending;
+                };
+                (range, self.frames_of(range)?)
+            }
+        };
+        let Poll::Ready(frame) = frames.poll_next(cx, FrameLimit::Grpc) else {
+            self.turn = Turn::Reading(range, frames);
+            return Poll::Pending;
+        };
+        let content = match frame {
+            Some(frame) => frame.map_err(|error| ReadFailure::read(range.read_id, error))?,
+            // A range with no bytes left still gets one message, which ends it.
+            None => Bytes::new(),
+        };
+        self.turn = Turn::Between;
+        Poll::Ready(Ok(Some(self.data_message(range, content))))
+    }
+
+    /// Queues the requests that have already arrived, until [`MAX_RANGES`] descriptors wait, so
+    /// a read never waits for input while ranges are queued. A request still on its way registers
+    /// the waker, which a stream with nothing left to read then waits on.
+    fn take_arrived_requests(&mut self, cx: &mut Context<'_>) -> Result<(), ReadFailure> {
+        while !self.input_ended && self.ranges.len() < MAX_RANGES {
+            let Poll::Ready(request) = Pin::new(&mut self.input).poll_next(cx) else {
+                break;
+            };
+            match request.transpose().map_err(ReadFailure::stream)? {
+                Some(request) if request.read_object_spec.is_some() => {
+                    return Err(ReadFailure::stream(Status::invalid_argument(LATE_SPEC)));
+                }
+                Some(request) => add_ranges(&mut self.ranges, &request.read_ranges, self.size)?,
+                None => self.input_ended = true,
+            }
+        }
+        Ok(())
+    }
+
+    /// The frames of what `range` has left, at most 256 KiB each, as ReadObject sends them.
+    fn frames_of(&self, range: pb::ReadRange) -> Result<ObjectFrames, ReadFailure> {
+        // A queued range was resolved against the size, so neither value is negative.
+        let offset = range.read_offset.cast_unsigned();
+        self.reader
+            .range_reader(offset, range.read_length.cast_unsigned())
+            .map(ObjectFrames::from)
+            .map_err(|error| ReadFailure::read(range.read_id, error))
+    }
+
+    /// The message that carries `content`, the next bytes of `range`. A range with bytes left
+    /// goes to the back of the queue, so the ranges take turns.
+    fn data_message(
+        &mut self,
+        mut range: pb::ReadRange,
+        content: Bytes,
+    ) -> pb::BidiReadObjectResponse {
+        let read_offset = range.read_offset;
+        // A frame holds at most 256 KiB; widening the signed pointer-sized length cannot fail.
+        let read_length = content.len().cast_signed() as i64;
+        range.read_offset += read_length;
+        range.read_length -= read_length;
+        let range_end = range.read_length == 0;
+        if !range_end {
+            self.ranges.push_back(range);
+        }
+        pb::BidiReadObjectResponse {
+            object_data_ranges: vec![pb::ObjectRangeData {
+                checksummed_data: Some(pb::ChecksummedData {
+                    crc32c: Some(crc32c::crc32c(&content)),
+                    content,
+                }),
+                read_range: Some(pb::ReadRange {
+                    read_offset,
+                    read_length,
+                    read_id: range.read_id,
+                }),
+                range_end,
+            }],
+            ..Default::default()
+        }
+    }
+}
 
 const RANGE_ERROR: &str = "Range exceeds object size or has negative read_length; use offset 0 and read_length 0 to read the object";
 
@@ -374,7 +512,8 @@ impl ReadFailure {
     }
 
     /// A queued range whose bytes could not be read; the stream fails with the read's status.
-    fn read(read_id: i64, status: Status) -> Self {
+    fn read(read_id: i64, error: BlobError) -> Self {
+        let status = read_failure(error);
         let failed = RangeFailure {
             read_id,
             code: status.code(),
@@ -497,61 +636,6 @@ fn add_ranges(
         });
     }
     Ok(())
-}
-
-async fn serve(
-    input: &mut Streaming<pb::BidiReadObjectRequest>,
-    selected: &mut Selected,
-    ranges: &mut VecDeque<pb::ReadRange>,
-    tx: &mpsc::Sender<Result<pb::BidiReadObjectResponse, Status>>,
-) -> Result<(), ReadFailure> {
-    let mut eof = false;
-    loop {
-        if eof && ranges.is_empty() {
-            return Ok(());
-        }
-        // Input that has already arrived is taken first, until MAX_RANGES descriptors wait;
-        // dropping an unchosen `Streaming::message` future loses nothing, as it is cancel safe.
-        tokio::select! {
-            biased;
-            message = input.message(), if !eof && ranges.len() < MAX_RANGES => {
-                if let Some(message) = message.map_err(ReadFailure::stream)? {
-                    if message.read_object_spec.is_some() {
-                        return Err(ReadFailure::stream(Status::invalid_argument("read_object_spec is only allowed in the first message; send only read_ranges afterward")));
-                    }
-                    add_ranges(ranges, &message.read_ranges, selected.size)?;
-                } else { eof = true; }
-            }
-            // Always ready: the body reads one chunk of the next range, so that work does not
-            // race the input future.
-            _ = std::future::ready(()), if !ranges.is_empty() => {
-                let Some(mut range) = ranges.pop_front() else { continue };
-                let offset = range.read_offset;
-                let data = {
-                    let reader = &mut selected.reader;
-                    reader.set_range(offset.cast_unsigned(), range.read_length.cast_unsigned())
-                        .map_err(|error| ReadFailure::read(range.read_id, super::status::read_failure(error)))?;
-                    reader.read_chunk().await.map_err(|error| ReadFailure::read(range.read_id, super::status::read_failure(error)))?
-                        .unwrap_or_default()
-                };
-                // Readers cap chunks at 64 KiB; widening the signed pointer-sized length cannot fail.
-                let length = data.len().cast_signed() as i64;
-                range.read_offset += length;
-                range.read_length -= length;
-                let range_end = range.read_length == 0;
-                let response = pb::BidiReadObjectResponse {
-                    object_data_ranges: vec![pb::ObjectRangeData {
-                        checksummed_data: Some(pb::ChecksummedData { crc32c: Some(crc32c::crc32c(&data)), content: data }),
-                        read_range: Some(pb::ReadRange { read_offset: offset, read_length: length, read_id: range.read_id }),
-                        range_end,
-                    }],
-                    ..Default::default()
-                };
-                if !range_end { ranges.push_back(range); }
-                if tx.send(Ok(response)).await.is_err() { return Ok(()); }
-            }
-        }
-    }
 }
 
 #[cfg(test)]

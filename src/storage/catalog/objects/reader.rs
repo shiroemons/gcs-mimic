@@ -344,6 +344,21 @@ impl ObjectReader {
         Ok(())
     }
 
+    /// A reader of `length` bytes at `offset` in the same open generation. It shares this one's
+    /// data, so a stream that sends several ranges a frame at a time can read each frame where its
+    /// range stopped without moving a reader that the other ranges still need.
+    pub(crate) fn range_reader(&self, offset: u64, length: u64) -> Result<Self, BlobError> {
+        let mut reader = Self {
+            file: self.file.clone(),
+            remaining: 0,
+            position: 0,
+            head: None,
+            publicly_readable: self.publicly_readable,
+        };
+        reader.set_range(offset, length)?;
+        Ok(reader)
+    }
+
     /// Reads up to `limit` leading bytes without consuming them, so a caller can classify the
     /// content before choosing response headers. It reads one bounded chunk, never the whole
     /// object.

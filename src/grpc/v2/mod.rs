@@ -148,7 +148,7 @@ macro_rules! storage_methods {
         #[tonic::async_trait]
         impl pb::storage_server::Storage for Storage {
             type ReadObjectStream = object_io::ReadObjectStream;
-            type BidiReadObjectStream = TaskResponses<pb::BidiReadObjectResponse>;
+            type BidiReadObjectStream = bidi_read::BidiReadObjectStream;
             type BidiWriteObjectStream = TaskResponses<pb::BidiWriteObjectResponse>;
 
             $(
