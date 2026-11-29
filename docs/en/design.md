@@ -368,9 +368,10 @@ because a sweep over more objects than fit defeats a recency policy entirely. In
 out the map before the write replies. A supervised blocking job releases its file descriptors.
 Live and retired entries share the descriptor limit, and shutdown drains them before unlocking.
 
-HTTP and gRPC `ReadObject` share a frame reader. HTTP reads up to 256 KiB, or 1 MiB while
-more than that remains. `ReadObject` reads up to 256 KiB per message. Dropping the response releases
-its reader and cancels a queued read. A positional read already executing in the OS releases
+HTTP, gRPC `ReadObject` and `BidiReadObject` share a frame reader. HTTP reads up to 256 KiB, or
+1 MiB while more than that remains. `ReadObject` reads up to 256 KiB per message, and
+`BidiReadObject` reads one such frame of one range each time it is polled. Dropping the response
+releases its reader and cancels a queued read. A positional read already executing in the OS releases
 its descriptor when that call returns.
 File content I/O, publication/removal and gzip decoding stay on the
 runtime's bounded blocking pool, so a saturated pool cannot hold the execution permit
