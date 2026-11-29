@@ -83,8 +83,9 @@ async fn authorize_source(
         })
         .map(|(_, session)| session.binding.source.generation)
         .or_else(|| operation.source_generation.map(Generation::get));
+    // The read only authorizes the source, so a read-cache hit is shared instead of copied.
     catalog
-        .get_object(
+        .shared_object(
             operation.names.source_at(generation),
             ObjectConditions::default(),
             access,
