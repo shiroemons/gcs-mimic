@@ -479,8 +479,11 @@ fn stage_session(
     catalog: &Catalog,
     request: &CreateSession,
 ) -> Result<(), ResumableError> {
-    let (_, delete_permission) =
-        super::objects::authorized_bucket(transaction, &request.bucket, &request.options.access)?;
+    let delete_permission = super::objects::authorized_replacement(
+        transaction,
+        &request.bucket,
+        &request.options.access,
+    )?;
     // Refuses a class the bucket's location cannot hold before any byte arrives rather than at
     // publication; no recording shows when Cloud Storage refuses it.
     super::objects::BucketPublication::load(transaction, &request.bucket)?

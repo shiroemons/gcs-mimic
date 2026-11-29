@@ -30,7 +30,7 @@ fn selected_appendable(
     conditions: ObjectConditions,
     access: &BucketAccess,
 ) -> Result<(ObjectRecord, BlobId), ObjectError> {
-    let (storage_class, _) = authorized_bucket(snapshot, target.bucket.as_str(), access)?;
+    let storage_class = authorized_bucket(snapshot, target.bucket.as_str(), access)?;
     let Lookup::Live(row) = select(snapshot, target.bucket.as_str(), &target.name)? else {
         return Err(ObjectError::ObjectNotFound);
     };

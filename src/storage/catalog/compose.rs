@@ -288,7 +288,7 @@ impl Catalog {
         self.run(move |connection| {
             let transaction = sql::read_snapshot(connection)?;
             let view = objects::bucket_view(&transaction, &destination.bucket)?;
-            let destination_delete = view.check_access(&transaction, &destination.access)?;
+            let destination_delete = view.check_replacement(&transaction, &destination.access)?;
             if disposal == SourceDisposal::Delete {
                 view.check_access(
                     &transaction,
