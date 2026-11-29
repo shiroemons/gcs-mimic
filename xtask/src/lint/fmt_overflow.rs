@@ -35,8 +35,16 @@ pub(super) fn check(root: &Path) -> Result<Vec<String>, String> {
     let root = root
         .canonicalize()
         .map_err(|error| format!("{RULE}: {}: {error}", root.display()))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let found = overflows(&stderr, &root)?;
+    if !looked(output.status.code(), found.len(), !output.stdout.is_empty()) {
+        return Err(format!(
+            "{RULE}: rustfmt exited with {}:\n{stderr}",
+            output.status
+        ));
+    }
     let mut problems = Vec::new();
-    for (file, line) in overflows(&String::from_utf8_lossy(&output.stderr), &root)? {
+    for (file, line) in found {
         if !production_file(&file) || in_test_item(&root, &file, line)? {
             continue;
         }
@@ -49,6 +57,18 @@ pub(super) fn check(root: &Path) -> Result<Vec<String>, String> {
     Ok(problems)
 }
 
+/// Whether rustfmt's exit status shows that it read the crate. It exits 0 when it found
+/// nothing, and 1 for the overflows it reported or, under `--check`, for a diff on stdout. A
+/// refused option or edition also exits 1 with neither, and a panic or a signal exits
+/// otherwise; any of them would let the check pass without having looked.
+fn looked(code: Option<i32>, overflows: usize, diff: bool) -> bool {
+    match code {
+        Some(0) => true,
+        Some(1) => overflows > 0 || diff,
+        _ => false,
+    }
+}
+
 /// The repository-relative file and one-based line of each overflow rustfmt reports in
 /// `stderr`. Any other rustfmt error, or a warning that it ignored the option, fails: either
 /// would let the check pass without having looked.
@@ -56,13 +76,15 @@ fn overflows(stderr: &str, root: &Path) -> Result<Vec<(String, usize)>, String> 
     let mut found = Vec::new();
     let mut lines = stderr.lines();
     while let Some(line) = lines.next() {
-        if line.starts_with("error") && line.contains(OVERFLOW) {
+        let lower = line.to_ascii_lowercase();
+        if lower.starts_with("error") && line.contains(OVERFLOW) {
             let location = lines
                 .next()
                 .and_then(|next| next.trim_start().strip_prefix("--> "))
                 .ok_or_else(|| format!("{RULE}: no location after `{line}`"))?;
-            found.push(location_of(location, root)?);
-        } else if line.starts_with("error") || line.to_ascii_lowercase().contains("can't set") {
+            let (path, line) = location_of(location)?;
+            found.push((repository_relative(path, root)?, line));
+        } else if lower.starts_with("error") || lower.contains("can't set") {
             return Err(format!("{RULE}: rustfmt failed:\n{stderr}"));
         }
     }
@@ -71,19 +93,33 @@ fn overflows(stderr: &str, root: &Path) -> Result<Vec<(String, usize)>, String> 
 
 /// Splits `path:line:..` after the `.rs` extension, so a colon in a Windows drive letter stays
 /// in the path.
-fn location_of(location: &str, root: &Path) -> Result<(String, usize), String> {
+fn location_of(location: &str) -> Result<(&str, usize), String> {
     let malformed = || format!("{RULE}: unexpected rustfmt location `{location}`");
-    let (path, position) = location.rsplit_once(".rs:").ok_or_else(malformed)?;
-    let line = position
+    let end = location.rfind(".rs:").ok_or_else(malformed)? + ".rs".len();
+    let line = location[end + 1..]
         .split(':')
         .next()
         .and_then(|line| line.parse().ok())
         .ok_or_else(malformed)?;
-    let path = format!("{path}.rs");
-    let relative = Path::new(&path)
-        .strip_prefix(root)
-        .unwrap_or(Path::new(&path));
-    Ok((normalize(&relative.to_string_lossy()), line))
+    Ok((&location[..end], line))
+}
+
+/// `path` relative to the repository. An absolute path outside `root` fails rather than being
+/// read as a non-production file, which would drop its overflow unchecked.
+fn repository_relative(path: &str, root: &Path) -> Result<String, String> {
+    let path = Path::new(path);
+    let relative = match path.strip_prefix(root) {
+        Ok(relative) => relative,
+        Err(_) if path.is_relative() => path,
+        Err(_) => {
+            return Err(format!(
+                "{RULE}: rustfmt reported {}, outside {}",
+                path.display(),
+                root.display()
+            ));
+        }
+    };
+    Ok(normalize(&relative.to_string_lossy()))
 }
 
 /// Whether `line` of `file` lies in an item marked `#[cfg(test)]`, which the gate leaves to the
@@ -132,20 +168,55 @@ mod tests {
     fn a_failure_that_is_not_an_overflow_fails_the_check() {
         for stderr in [
             "error: expected one of `;` or `}`, found `)`\n --> src/a.rs:3:1\n",
+            "Error writing files: failed to resolve mod `missing`: src/missing.rs does not exist\n",
             "Warning: can't set `error_on_line_overflow = true`, unstable features are only available in nightly channel.\n",
         ] {
             assert!(overflows(stderr, Path::new(ROOT)).is_err(), "{stderr}");
         }
         let unlocated = format!("error[internal]: {OVERFLOW}\n");
         assert!(overflows(&unlocated, Path::new(ROOT)).is_err());
+        let outside = report("/elsewhere/src/url.rs", 12);
+        assert!(overflows(&outside, Path::new(ROOT)).is_err());
+    }
+
+    /// A refused option or edition prints no overflow and exits 1, which only the exit status
+    /// tells apart from a clean run.
+    #[test]
+    fn an_exit_that_did_not_read_the_crate_fails_the_check() {
+        for stderr in [
+            "invalid key=val pair: `not_an_option=true`\n",
+            "Invalid value for `--edition`\n",
+        ] {
+            let found = overflows(stderr, Path::new(ROOT)).unwrap();
+            assert!(!looked(Some(1), found.len(), false), "{stderr}");
+        }
+        assert!(!looked(Some(101), 0, false));
+        assert!(!looked(None, 0, false));
+        assert!(looked(Some(0), 0, false));
+        assert!(looked(Some(1), 1, false));
+        assert!(looked(Some(1), 0, true));
     }
 
     #[test]
     fn a_drive_letter_stays_in_the_path() {
         assert_eq!(
-            location_of(r"C:\work\gcs-mimic\src\url.rs:12:12:101", Path::new(ROOT)).unwrap(),
-            ("C:/work/gcs-mimic/src/url.rs".to_owned(), 12)
+            location_of(r"C:\work\gcs-mimic\src\url.rs:12:12:101").unwrap(),
+            (r"C:\work\gcs-mimic\src\url.rs", 12)
         );
+    }
+
+    #[test]
+    fn a_reported_path_is_read_relative_to_the_repository() {
+        let root = Path::new(ROOT);
+        assert_eq!(
+            repository_relative(&format!("{ROOT}/src/url.rs"), root).unwrap(),
+            "src/url.rs"
+        );
+        assert_eq!(
+            repository_relative("src/url.rs", root).unwrap(),
+            "src/url.rs"
+        );
+        assert!(repository_relative("/elsewhere/src/url.rs", root).is_err());
     }
 
     #[test]
