@@ -27,4 +27,4 @@ BEHAVIOR-OBJECT-011 received a new entry dated 2026-11-29 that names this record
 
 ## Not repeated
 
-- **SDK scorecard probes.** DESIGN-085's Node.js evidence comes from `sdk-scorecard/run.sh`, which this run did not execute.
+- **SDK scorecard probes.** DESIGN-085's Node.js evidence comes from `sdk-scorecard/run.sh`, which this run did not execute. Its evidence at 9.0.0 comes from the [scorecard run of the same day](sdk-scorecard-2026-11-29.md).
