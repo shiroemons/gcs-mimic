@@ -287,16 +287,20 @@ impl Catalog {
         let clock = self.0.policy.clock.clone();
         self.run(move |connection| {
             let transaction = sql::read_snapshot(connection)?;
-            let (_, destination_delete) =
-                objects::authorized_bucket(&transaction, &destination.bucket, &destination.access)?;
+            let view = objects::bucket_view(&transaction, &destination.bucket)?;
+            let destination_delete = view.check_access(&transaction, &destination.access)?;
             if disposal == SourceDisposal::Delete {
-                objects::authorized_bucket(
+                view.check_access(
                     &transaction,
-                    &destination.bucket,
                     &read_access.with_permission(crate::auth::Permission::ObjectsDelete),
                 )?;
             }
-            let previous = objects::lookup(&transaction, destination.key())?;
+            let previous = objects::lookup_at_period(
+                &transaction,
+                destination.key(),
+                None,
+                view.retention_period,
+            )?;
             objects::check_publication(
                 previous.as_ref(),
                 destination.conditions,
