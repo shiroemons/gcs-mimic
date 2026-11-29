@@ -633,11 +633,11 @@ pub(crate) fn select_object_with_endpoints(
                 &endpoints.xml_virtual_host_domains,
             )
             .is_some())
-        && !sole(headers, "host")
+        && sole(headers, "host")
             .value()
             .ok()
             .flatten()
-            .is_some_and(|host| host.as_bytes() == authority.as_str().as_bytes())
+            .is_none_or(|host| host.as_bytes() != authority.as_str().as_bytes())
     {
         return Err(if crate::auth::signature::is_signed(uri.query()) {
             Error::new(
