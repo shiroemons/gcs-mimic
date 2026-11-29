@@ -39,10 +39,42 @@ pub(crate) fn insert_key_headers(sha256: &[u8; 32], headers: &mut HeaderMap) {
     }
 }
 
-/// Header prefix carrying the key that encrypts (or decrypts) the addressed object.
-pub(crate) const DESTINATION_PREFIX: &str = "x-goog-encryption-";
-/// Header prefix carrying the source object's key on copy and rewrite.
-pub(crate) const SOURCE_PREFIX: &str = "x-goog-copy-source-encryption-";
+/// The object a customer-supplied key belongs to, which selects the headers carrying it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KeyRole {
+    /// The key that encrypts (or decrypts) the addressed object, or the destination of a copy
+    /// or rewrite: `x-goog-encryption-*`.
+    Destination,
+    /// The source object's key on copy and rewrite: `x-goog-copy-source-encryption-*`.
+    Source,
+}
+
+impl KeyRole {
+    /// The prefix every header of this role starts with, including headers that are not
+    /// customer-supplied keys such as `x-goog-encryption-kms-key-name`.
+    pub(crate) const fn prefix(self) -> &'static str {
+        match self {
+            Self::Destination => "x-goog-encryption-",
+            Self::Source => "x-goog-copy-source-encryption-",
+        }
+    }
+
+    /// The algorithm, key and key fingerprint headers, in that order.
+    const fn header_names(self) -> [&'static str; 3] {
+        match self {
+            Self::Destination => [
+                "x-goog-encryption-algorithm",
+                "x-goog-encryption-key",
+                "x-goog-encryption-key-sha256",
+            ],
+            Self::Source => [
+                "x-goog-copy-source-encryption-algorithm",
+                "x-goog-copy-source-encryption-key",
+                "x-goog-copy-source-encryption-key-sha256",
+            ],
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum CsekError {
@@ -183,24 +215,13 @@ impl CustomerKey {
         Ok(Self { sha256: declared })
     }
 
-    /// Read one key from `prefix` + `algorithm` / `key` / `key-sha256`; repeated headers are invalid.
+    /// Read the key of `role` from its `algorithm` / `key` / `key-sha256` headers; repeated
+    /// headers are invalid.
     pub(crate) fn from_headers(
         headers: &HeaderMap,
-        prefix: &str,
+        role: KeyRole,
     ) -> Result<Option<Self>, CsekError> {
-        let [algorithm, key, sha256] = match prefix {
-            DESTINATION_PREFIX => [
-                "x-goog-encryption-algorithm",
-                "x-goog-encryption-key",
-                "x-goog-encryption-key-sha256",
-            ],
-            SOURCE_PREFIX => [
-                "x-goog-copy-source-encryption-algorithm",
-                "x-goog-copy-source-encryption-key",
-                "x-goog-copy-source-encryption-key-sha256",
-            ],
-            _ => return Err(CsekError::AlgorithmInvalid),
-        };
+        let [algorithm, key, sha256] = role.header_names();
         let single = |name: &str, error: CsekError| {
             let first = crate::http_header::sole(headers, name)
                 .value()
@@ -296,43 +317,41 @@ pub(crate) fn check_metadata(
 
 /// The key for the addressed (or destination) object: `x-goog-encryption-*`.
 pub(crate) fn request_key(headers: &HeaderMap) -> Result<Option<CustomerKey>, CsekError> {
-    CustomerKey::from_headers(headers, DESTINATION_PREFIX)
+    CustomerKey::from_headers(headers, KeyRole::Destination)
 }
 
 /// The copy or rewrite source key: `x-goog-copy-source-encryption-*`.
 pub(crate) fn source_key(headers: &HeaderMap) -> Result<Option<CustomerKey>, CsekError> {
-    CustomerKey::from_headers(headers, SOURCE_PREFIX)
+    CustomerKey::from_headers(headers, KeyRole::Source)
 }
 
-/// Whether `name` is one of the three key headers under `prefix`. Other names sharing the
-/// prefix (for example `x-goog-encryption-kms-key-name`) are not customer-supplied keys.
-pub(crate) fn is_key_header(name: &str, prefix: &str) -> bool {
-    name.strip_prefix(prefix)
-        .is_some_and(|suffix| matches!(suffix, "algorithm" | "key" | "key-sha256"))
+/// Whether `name` is one of the three key headers of `role`. Other names sharing its prefix
+/// (for example `x-goog-encryption-kms-key-name`) are not customer-supplied keys.
+pub(crate) fn is_key_header(name: &str, role: KeyRole) -> bool {
+    role.header_names().contains(&name)
 }
 
-/// Keys apply only to object data routes; other routes reject them instead of ignoring them.
-pub(crate) fn has_headers(headers: &HeaderMap, prefix: &str) -> Option<String> {
+/// The first key header of `role` that `headers` carries. Keys apply only to object data
+/// routes; other routes name it to reject the key instead of ignoring it.
+pub(crate) fn key_header(headers: &HeaderMap, role: KeyRole) -> Option<&str> {
     headers
         .keys()
-        .find(|name| is_key_header(name.as_str(), prefix))
-        .map(|name| name.as_str().to_owned())
+        .map(hyper::header::HeaderName::as_str)
+        .find(|name| is_key_header(name, role))
 }
 
-/// Request headers carrying `key` under `prefix`, for wire tests.
+/// Request headers carrying `key` for `role`, for wire tests.
 #[cfg(test)]
-pub(crate) fn key_headers(prefix: &str, key: &[u8; 32]) -> HeaderMap {
+pub(crate) fn key_headers(role: KeyRole, key: &[u8; 32]) -> HeaderMap {
     let digest = ring::digest::digest(&ring::digest::SHA256, key);
+    let [algorithm, key_name, sha256] = role.header_names();
     let mut headers = HeaderMap::new();
-    for (suffix, value) in [
-        ("algorithm", ALGORITHM.to_owned()),
-        ("key", crate::base64::encode(key)),
-        ("key-sha256", crate::base64::encode(digest.as_ref())),
+    for (name, value) in [
+        (algorithm, ALGORITHM.to_owned()),
+        (key_name, crate::base64::encode(key)),
+        (sha256, crate::base64::encode(digest.as_ref())),
     ] {
-        headers.insert(
-            hyper::header::HeaderName::from_bytes(format!("{prefix}{suffix}").as_bytes()).unwrap(),
-            value.parse().unwrap(),
-        );
+        headers.insert(name, value.parse().unwrap());
     }
     headers
 }
@@ -352,25 +371,25 @@ mod tests {
 
     #[test]
     fn parses_valid_key_and_keeps_only_its_fingerprint() {
-        let headers = key_headers(DESTINATION_PREFIX, &[7; 32]);
-        let key = CustomerKey::from_headers(&headers, DESTINATION_PREFIX)
+        let headers = key_headers(KeyRole::Destination, &[7; 32]);
+        let key = CustomerKey::from_headers(&headers, KeyRole::Destination)
             .unwrap()
             .unwrap();
         let digest = ring::digest::digest(&ring::digest::SHA256, &[7; 32]);
         assert_eq!(key.sha256().as_slice(), digest.as_ref());
         assert_eq!(
-            CustomerKey::from_headers(&headers, SOURCE_PREFIX).unwrap(),
+            CustomerKey::from_headers(&headers, KeyRole::Source).unwrap(),
             None
         );
         assert_eq!(
-            CustomerKey::from_headers(&HeaderMap::new(), DESTINATION_PREFIX).unwrap(),
+            CustomerKey::from_headers(&HeaderMap::new(), KeyRole::Destination).unwrap(),
             None
         );
     }
 
     #[test]
     fn rejects_invalid_algorithm_key_and_fingerprint() {
-        let valid = key_headers(DESTINATION_PREFIX, &[7; 32]);
+        let valid = key_headers(KeyRole::Destination, &[7; 32]);
         let case = |name: &str, value: Option<&str>| {
             let mut headers = valid.clone();
             match value {
@@ -384,7 +403,7 @@ mod tests {
                     headers.remove(name);
                 }
             }
-            CustomerKey::from_headers(&headers, DESTINATION_PREFIX).unwrap_err()
+            CustomerKey::from_headers(&headers, KeyRole::Destination).unwrap_err()
         };
         assert_eq!(
             case("x-goog-encryption-algorithm", Some("AES128")),
@@ -425,7 +444,7 @@ mod tests {
         let mut duplicate = valid.clone();
         duplicate.append("x-goog-encryption-key", "AAAA".parse().unwrap());
         assert_eq!(
-            CustomerKey::from_headers(&duplicate, DESTINATION_PREFIX).unwrap_err(),
+            CustomerKey::from_headers(&duplicate, KeyRole::Destination).unwrap_err(),
             CsekError::KeyFormatInvalid
         );
     }

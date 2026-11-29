@@ -5,14 +5,14 @@ use std::assert_matches;
 #[tokio::test]
 async fn copy_replay_binds_both_encryption_keys_and_keeps_retained_entries_at_capacity() {
     let h = Harness::start(1000, Permissive, None).await;
-    let key = |prefix, bytes: &[u8; 32]| {
-        crate::csek::key_headers(prefix, bytes)
+    let key = |role, bytes: &[u8; 32]| {
+        crate::csek::key_headers(role, bytes)
             .iter()
             .map(|(name, value)| format!("{name}: {}\r\n", value.to_str().unwrap()))
             .collect::<String>()
     };
-    let destination = key(crate::csek::DESTINATION_PREFIX, &[1; 32]);
-    let source = key(crate::csek::SOURCE_PREFIX, &[1; 32]);
+    let destination = key(crate::csek::KeyRole::Destination, &[1; 32]);
+    let source = key(crate::csek::KeyRole::Source, &[1; 32]);
     assert_eq!(
         h.request(
             "POST",
@@ -32,11 +32,11 @@ async fn copy_replay_binds_both_encryption_keys_and_keeps_retained_entries_at_ca
     for changed in [
         format!(
             "{token}{destination}{}",
-            key(crate::csek::SOURCE_PREFIX, &[2; 32])
+            key(crate::csek::KeyRole::Source, &[2; 32])
         ),
         format!(
             "{token}{source}{}",
-            key(crate::csek::DESTINATION_PREFIX, &[2; 32])
+            key(crate::csek::KeyRole::Destination, &[2; 32])
         ),
     ] {
         h.request("POST", path, &changed, b"")

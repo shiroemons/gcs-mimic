@@ -7,19 +7,19 @@ use serde_json::json;
 const OLD: [u8; 32] = [1; 32];
 const NEW: [u8; 32] = [2; 32];
 
-fn key(prefix: &str, key: &[u8; 32]) -> String {
-    crate::csek::key_headers(prefix, key)
+fn key(role: crate::csek::KeyRole, key: &[u8; 32]) -> String {
+    crate::csek::key_headers(role, key)
         .iter()
         .map(|(name, value)| format!("{name}: {}\r\n", value.to_str().unwrap()))
         .collect()
 }
 
 fn destination(value: &[u8; 32]) -> String {
-    key(crate::csek::DESTINATION_PREFIX, value)
+    key(crate::csek::KeyRole::Destination, value)
 }
 
 fn source(value: &[u8; 32]) -> String {
-    key(crate::csek::SOURCE_PREFIX, value)
+    key(crate::csek::KeyRole::Source, value)
 }
 
 fn sha256(value: &[u8; 32]) -> String {

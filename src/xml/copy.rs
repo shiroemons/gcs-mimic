@@ -124,7 +124,7 @@ fn options(headers: &HeaderMap, signing: put::Signing) -> Result<put::Headers, E
         selected.remove(*name);
     }
     for name in headers.keys() {
-        if crate::csek::is_key_header(name.as_str(), crate::csek::SOURCE_PREFIX) {
+        if crate::csek::is_key_header(name.as_str(), crate::csek::KeyRole::Source) {
             selected.remove(name);
         }
     }

@@ -137,7 +137,10 @@ pub(super) async fn respond(
     )?;
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX, crate::csek::SOURCE_PREFIX],
+        &[
+            crate::csek::KeyRole::Destination,
+            crate::csek::KeyRole::Source,
+        ],
     )?;
     let keys = json::copy_keys(request.headers())?;
     let projection = operation.projection;

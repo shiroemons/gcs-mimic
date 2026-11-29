@@ -59,7 +59,7 @@ impl HeaderKind {
 
 // These headers have the same meaning on XML reads, PUT and resumable initiation.
 fn is_common_object_header(name: &str) -> bool {
-    crate::csek::is_key_header(name, crate::csek::DESTINATION_PREFIX)
+    crate::csek::is_key_header(name, crate::csek::KeyRole::Destination)
         || name == super::BILLING_HEADER
         || matches!(
             name,

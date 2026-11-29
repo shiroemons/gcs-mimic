@@ -67,7 +67,7 @@ pub(super) async fn list(
             "checksums on a multipart listing request",
         ));
     }
-    if crate::csek::has_headers(request.headers(), crate::csek::DESTINATION_PREFIX).is_some() {
+    if crate::csek::key_header(request.headers(), crate::csek::KeyRole::Destination).is_some() {
         return Err(Error::unsupported(
             "encryption headers on multipart listing",
         ));

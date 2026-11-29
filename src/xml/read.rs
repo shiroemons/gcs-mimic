@@ -47,9 +47,9 @@ pub(crate) async fn respond(
     )?;
     if delete
         && let Some(name) =
-            crate::csek::has_headers(request.headers(), crate::csek::DESTINATION_PREFIX)
+            crate::csek::key_header(request.headers(), crate::csek::KeyRole::Destination)
     {
-        return Err(xml::Error::unsupported(&name));
+        return Err(xml::Error::unsupported(name));
     }
     let key = crate::csek::request_key(request.headers())?;
     // Reads and DELETE have no payload; consume framing before any mutation or response.

@@ -26,7 +26,10 @@ pub(super) async fn copy(
 ) -> Result<Written, ApiError> {
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX, crate::csek::SOURCE_PREFIX],
+        &[
+            crate::csek::KeyRole::Destination,
+            crate::csek::KeyRole::Source,
+        ],
     )?;
     let keys = json::copy_keys(request.headers())?;
     let token = idempotency_token(request.headers())?;
@@ -209,7 +212,7 @@ pub(super) async fn compose(
     } = params;
     object_headers::validate_keyed_object_headers(
         request.headers(),
-        &[crate::csek::DESTINATION_PREFIX],
+        &[crate::csek::KeyRole::Destination],
     )?;
     let key = crate::csek::request_key(request.headers())?;
     reject_headers(
