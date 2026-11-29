@@ -1649,7 +1649,7 @@
       ],
       "observed_at": "2026-11-13",
       "kind": "LOCAL_DEVIATION",
-      "observed_evidence": "When the emulator rejects an unsupported Storage v2 method, field or value, the status carries google.rpc.ErrorInfo with reason badRequest and domain global, the same contract as its JSON rejection (src/grpc/v2/status.rs, pinned by grpc::v2::status::tests::unsupported_errors_keep_their_details). A valid Google RPC that Cloud Storage would serve has no provider counterpart for this rejection, so no provider reason exists to match. Errors that the 2026-11-01 differential recording covers (malformed resource names, an empty object name, failed preconditions) follow the recorded details instead.",
+      "observed_evidence": "When the emulator rejects an unsupported Storage v2 method, field or value, the status carries google.rpc.ErrorInfo with reason badRequest and domain global, the same contract as its JSON rejection (src/grpc/status.rs, pinned by grpc::v2::status::tests::unsupported_errors_keep_their_details). A valid Google RPC that Cloud Storage would serve has no provider counterpart for this rejection, so no provider reason exists to match. Errors that the 2026-11-01 differential recording covers (malformed resource names, an empty object name, failed preconditions) follow the recorded details instead.",
       "required_resolution": "Keep the badRequest/global ErrorInfo as the emulator's own rejection contract and record it as a scoped difference of BEHAVIOR-RPC-005. Replace it only where an opted-in recording shows Cloud Storage's own details for the same request."
     },
     {
