@@ -12,7 +12,7 @@ use crate::{
     cause::{BackendCause, IoCause},
     fsutil::{SOURCE_METADATA_CAP, SourceMetadataBuffer, SourceMetadataError},
     hashing::{Hasher, Hashes},
-    object::{generation::Generation, name::ObjectName, retention::ObjectRetention},
+    object::{CustomTime, generation::Generation, name::ObjectName, retention::ObjectRetention},
     source_tree::{self, WalkEntry, WalkError, Walker},
 };
 use serde::Serialize;
@@ -604,7 +604,7 @@ pub(super) struct ObjectChecks {
     fixed_metadata: Checked<()>,
     acl: Checked<Option<Vec<AclEntry>>>,
     /// `None` when the source leaves it unset (empty or the zero time).
-    custom_time: Checked<Option<String>>,
+    custom_time: Checked<Option<CustomTime>>,
     created_micros: Checked<i64>,
     updated_micros: Checked<i64>,
     md5: Checked<[u8; 16]>,
@@ -744,14 +744,13 @@ pub(super) fn check_object_fields(
             serde_json::to_string(&attrs.acl)?,
         )?),
     };
-    let custom_time = match codec::is_unset_time(&attrs.custom_time) {
-        Ok(true) => Ok(None),
-        Ok(false) => Ok(Some(attrs.custom_time.clone())),
-        Err(reason) => Err(reject(
+    let custom_time = match codec::custom_time(&attrs.custom_time) {
+        Ok(time) => Ok(time),
+        Err(error) => Err(reject(
             report,
             relative,
             ObjectField::CustomTime,
-            &reason.to_string(),
+            &error.to_string(),
             attrs.custom_time.clone(),
         )?),
     };

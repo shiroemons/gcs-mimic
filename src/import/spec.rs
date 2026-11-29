@@ -39,7 +39,7 @@ pub(super) struct ObjectSpec {
     pub(super) acl: Option<Vec<AclEntry>>,
     pub(super) retention: Option<ObjectRetention>,
     /// `None` when the source leaves it unset.
-    pub(super) custom_time: Option<String>,
+    pub(super) custom_time: Option<CustomTime>,
 }
 
 impl ObjectSpec {
@@ -54,7 +54,7 @@ impl ObjectSpec {
                 retention: Patch::nullable(self.retention),
                 acl: self.acl.into(),
                 storage_class: Some(self.storage_class),
-                custom_time: Patch::nullable(self.custom_time.map(CustomTime::from_text)),
+                custom_time: Patch::nullable(self.custom_time),
                 content_encoding: named(attrs.content_encoding),
                 content_disposition: named(attrs.content_disposition),
                 content_language: named(attrs.content_language),
