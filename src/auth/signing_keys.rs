@@ -24,14 +24,8 @@ impl SigningKeys {
 
     /// Appends `key` to the signer's keys, keeping any it already has.
     pub(super) fn add(&mut self, signer: &str, key: PublicKey) {
-        let keys = self.0.remove(signer);
-        self.0.insert(
-            signer.to_owned(),
-            keys.iter()
-                .flat_map(|keys| keys.iter().cloned())
-                .chain([key])
-                .collect(),
-        );
+        let keys = self.0.entry(signer.to_owned()).or_default();
+        *keys = keys.iter().cloned().chain([key]).collect();
     }
 
     #[cfg(test)]

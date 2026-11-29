@@ -1,8 +1,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use super::{
-    BucketRecord, Checked, MetadataMode, ObjectRecord, Options, Record, Reported, Reporter,
-    ScanPurpose, Severity, SourcePlatform,
+    BucketRecord, Checked, FindingSpec, MetadataMode, ObjectRecord, Options, Record, Reported,
+    Reporter, ScanPurpose, Severity, SourcePlatform,
     codec::{self, BucketAttrs, ObjectAttrs},
     spec::{BucketSpec, ObjectSpec, SourceHashes},
 };
@@ -371,10 +371,7 @@ impl BodyStream {
     pub(super) fn into_file(self) -> File {
         self.source.into_file()
     }
-    pub fn next_chunk<'a>(
-        &mut self,
-        buffer: &'a mut [u8; 65_536],
-    ) -> Result<&'a [u8], ImportFailure> {
+    pub fn next_chunk<'a>(&mut self, buffer: &'a mut [u8]) -> Result<&'a [u8], ImportFailure> {
         // One byte past the cap is enough to see that the body grew.
         let length = self
             .source
@@ -496,7 +493,14 @@ fn metadata_bytes(
                 Ok(_) => (),
                 Err(SourceMetadataError::Unsupported) => {
                     report.summary.mixed_format_absence_verified = false;
-                    report.finding(relative, "user.metadata", "xattr absence could not be verified on this filesystem", "Inspect the snapshot on a host supporting source xattrs before claiming complete mixed-format verification.", Severity::Warning, None)?;
+                    report.finding(FindingSpec {
+                        path: relative,
+                        field: "user.metadata",
+                        reason: "xattr absence could not be verified on this filesystem".into(),
+                        fix: "Inspect the snapshot on a host supporting source xattrs before claiming complete mixed-format verification.".into(),
+                        severity: Severity::Warning,
+                        original: None,
+                    })?;
                 }
                 Err(error) => return Err(xattr_failure(error)),
             }
@@ -880,7 +884,7 @@ pub(super) fn verify_body(
     attrs: &ObjectAttrs,
     checks: &ObjectChecks,
     body: &mut BodyStream,
-    buffer: &mut [u8; 65_536],
+    buffer: &mut [u8],
 ) -> Result<VerifiedBody, ImportFailure> {
     let mut hasher = Hasher::default();
     loop {
@@ -932,7 +936,7 @@ fn object(
     input: ObjectInput<'_>,
     options: &Options,
     metadata_buffer: &mut SourceMetadataBuffer,
-    body_buffer: Option<&mut [u8; 65_536]>,
+    body_buffer: Option<&mut [u8]>,
     xattr: XattrReader,
 ) -> Result<(), ImportFailure> {
     let ObjectInput {
@@ -1078,7 +1082,9 @@ pub(super) fn scan(
         xattr,
         buckets: classify_buckets(walk.root_entries()),
         metadata_buffer: SourceMetadataBuffer::default(),
-        body_buffer: options.verify_bodies.then(|| Box::new([0; 65_536])),
+        body_buffer: options
+            .verify_bodies
+            .then(|| vec![0; 65_536].into_boxed_slice()),
     };
     for entry in walk {
         let WalkEntry {
@@ -1109,14 +1115,14 @@ pub(super) fn scan(
             )
         })?;
         let Some(relative) = relative_path.to_str() else {
-            report.finding(
-                "<non-utf8>",
-                "name",
-                "source path is not UTF-8",
-                "Restore representable UTF-8 names from the original export.",
-                Severity::Blocking,
-                None,
-            )?;
+            report.finding(FindingSpec {
+                path: "<non-utf8>",
+                field: "name",
+                reason: "source path is not UTF-8".into(),
+                fix: "Restore representable UTF-8 names from the original export.".into(),
+                severity: Severity::Blocking,
+                original: None,
+            })?;
             continue;
         };
         let relative = if cfg!(windows) {
@@ -1152,7 +1158,7 @@ struct Scan<'a> {
     xattr: XattrReader,
     buckets: BTreeMap<String, BucketState>,
     metadata_buffer: SourceMetadataBuffer,
-    body_buffer: Option<Box<[u8; 65_536]>>,
+    body_buffer: Option<Box<[u8]>>,
 }
 
 /// One walked source entry with its UTF-8 path relative to the source root.
@@ -1202,7 +1208,14 @@ impl Scan<'_> {
                     path: relative.to_owned(),
                 })?;
             }
-            report.finding(relative, "name", "directory-only candidate: no trailing-slash body or attributes can be recovered", "Compare with the original API inventory if trailing-slash objects matter; no object is synthesized.", Severity::Warning, None)?;
+            report.finding(FindingSpec {
+                path: relative,
+                field: "name",
+                reason: "directory-only candidate: no trailing-slash body or attributes can be recovered".into(),
+                fix: "Compare with the original API inventory if trailing-slash objects matter; no object is synthesized.".into(),
+                severity: Severity::Warning,
+                original: None,
+            })?;
         } else if self.options.metadata_mode == MetadataMode::Sidecar && leaf.ends_with(".metadata")
         {
             check_object_sidecar(path, leaf)?;

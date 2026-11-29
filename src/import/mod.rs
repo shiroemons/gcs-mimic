@@ -123,6 +123,16 @@ pub(crate) enum Severity {
     Warning,
 }
 
+/// What a finding reports before the reporter assigns it to a page.
+pub(crate) struct FindingSpec<'a> {
+    pub(crate) path: &'a str,
+    pub(crate) field: &'a str,
+    pub(crate) reason: String,
+    pub(crate) fix: String,
+    pub(crate) severity: Severity,
+    pub(crate) original: Option<String>,
+}
+
 /// A check that reported a blocking finding instead of producing its value. The finding is
 /// already in the report; the marker only keeps the entry out of publication. Whether an entry
 /// is published follows from its own checks, never from the scan-wide counter, which every
@@ -443,15 +453,15 @@ impl Reporter {
         self.page.records.push(record);
         self.boundary()
     }
-    pub(crate) fn finding(
-        &mut self,
-        path: &str,
-        field: &str,
-        reason: impl Into<String>,
-        fix: impl Into<String>,
-        severity: Severity,
-        original: Option<String>,
-    ) -> Result<(), ImportFailure> {
+    pub(crate) fn finding(&mut self, spec: FindingSpec<'_>) -> Result<(), ImportFailure> {
+        let FindingSpec {
+            path,
+            field,
+            reason,
+            fix,
+            severity,
+            original,
+        } = spec;
         let blocking = severity == Severity::Blocking;
         if blocking {
             self.summary.block(Blocker::Source);
@@ -460,7 +470,7 @@ impl Reporter {
         }
         self.page.findings.push(Finding {
             diagnostic: Diagnostic::new(DiagnosticSource::Import, format!("{path}:{field}"), fix),
-            reason: reason.into(),
+            reason,
             blocking,
             original,
             changed_fields: Vec::new(),
@@ -476,7 +486,14 @@ impl Reporter {
         fix: impl Into<String>,
         original: Option<String>,
     ) -> Result<Reported, ImportFailure> {
-        self.finding(path, field, reason, fix, Severity::Blocking, original)?;
+        self.finding(FindingSpec {
+            path,
+            field,
+            reason: reason.into(),
+            fix: fix.into(),
+            severity: Severity::Blocking,
+            original,
+        })?;
         Ok(Reported)
     }
     pub(crate) fn failure(
@@ -740,17 +757,31 @@ fn spawn_scan(
     Ok(worker)
 }
 
+impl MetadataMode {
+    /// The byte that stands for this mode in a source identity, which a journal stores.
+    const fn identity_byte(self) -> u8 {
+        match self {
+            Self::Xattr => 0,
+            Self::Sidecar => 1,
+        }
+    }
+}
+
+impl SourcePlatform {
+    /// The byte that stands for this platform in a source identity, which a journal stores.
+    const fn identity_byte(self) -> u8 {
+        match self {
+            Self::Unix => 0,
+            Self::Windows => 1,
+        }
+    }
+}
+
 fn option_fields(options: &Options) -> [Vec<u8>; 6] {
     [
         SOURCE_REVISION.as_bytes().to_vec(),
-        vec![match options.metadata_mode {
-            MetadataMode::Xattr => 0,
-            MetadataMode::Sidecar => 1,
-        }],
-        vec![match options.source_platform {
-            SourcePlatform::Unix => 0,
-            SourcePlatform::Windows => 1,
-        }],
+        vec![options.metadata_mode.identity_byte()],
+        vec![options.source_platform.identity_byte()],
         options.max_object_bytes.to_be_bytes().to_vec(),
         identity_limit(options.max_entries).to_be_bytes().to_vec(),
         identity_limit(options.max_depth).to_be_bytes().to_vec(),

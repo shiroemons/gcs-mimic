@@ -20,60 +20,43 @@ pub(crate) enum InputKind {
 }
 
 impl InputError {
-    pub(crate) fn invalid(message: impl Into<String>) -> Self {
+    fn new(kind: InputKind, message: impl Into<String>) -> Self {
         Self {
-            kind: InputKind::Invalid,
+            kind,
             message: message.into(),
             field: None,
         }
     }
 
+    pub(crate) fn invalid(message: impl Into<String>) -> Self {
+        Self::new(InputKind::Invalid, message)
+    }
+
     pub(crate) fn parameter(message: impl Into<String>) -> Self {
-        Self {
-            kind: InputKind::Parameter,
-            message: message.into(),
-            field: None,
-        }
+        Self::new(InputKind::Parameter, message)
     }
 
     pub(crate) fn field_mask_syntax(message: String) -> Self {
         Self {
-            kind: InputKind::FieldMaskSyntax,
             field: Some("fields"),
-            message,
+            ..Self::new(InputKind::FieldMaskSyntax, message)
         }
     }
 
     pub(crate) fn session_protocol(message: impl Into<String>) -> Self {
-        Self {
-            kind: InputKind::SessionProtocol,
-            message: message.into(),
-            field: None,
-        }
+        Self::new(InputKind::SessionProtocol, message)
     }
 
     pub(crate) fn unsupported_object(field: &str) -> Self {
-        Self {
-            kind: InputKind::Unsupported,
-            message: unsupported_object_setting(field),
-            field: None,
-        }
+        Self::new(InputKind::Unsupported, unsupported_object_setting(field))
     }
 
     pub(crate) fn missing(field: &str) -> Self {
-        Self {
-            kind: InputKind::Required,
-            message: format!("Missing required {field}"),
-            field: None,
-        }
+        Self::new(InputKind::Required, format!("Missing required {field}"))
     }
 
     pub(crate) fn unsupported_bucket(field: &str) -> Self {
-        Self {
-            kind: InputKind::Unsupported,
-            message: unsupported_bucket_setting(field),
-            field: None,
-        }
+        Self::new(InputKind::Unsupported, unsupported_bucket_setting(field))
     }
 }
 
