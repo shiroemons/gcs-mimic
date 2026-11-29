@@ -331,7 +331,9 @@ pub(crate) async fn batch_part_expired(
                 }
                 request_deadline = limit.deadline();
             }
-            () = tokio::time::sleep_until(at), if current.stage != RequestStage::AwaitingCatalog => {
+            () = tokio::time::sleep_until(at),
+                if current.stage != RequestStage::AwaitingCatalog =>
+            {
                 if claim_expiry(activity, expiry) == ExpiryClaim::Granted {
                     return expiry;
                 }
