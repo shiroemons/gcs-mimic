@@ -158,7 +158,7 @@ fn cancelled_cleanup_keeps_its_writer_and_directory_ownership_until_close() {
         let request =
             tokio::spawn(async move { worker.cancel_resumable_session(&id, "bucket").await });
         eventually_async("the cancellation to become an active upload", || async {
-            catalog.0.admission.uploads.lock().unwrap().active != 0
+            catalog.active_uploads() != 0
         })
         .await;
         request.abort();

@@ -40,7 +40,9 @@ pub(super) struct Reads {
 pub(super) struct Admission {
     pub(super) slots: Arc<Semaphore>,
     pub(super) activity: ActivityGate,
-    pub(super) uploads: Mutex<UploadState>,
+    /// Counted uploads still admitted, which only tests read.
+    #[cfg(test)]
+    pub(super) uploads: std::sync::atomic::AtomicUsize,
     #[cfg(test)]
     pub(super) waiters: std::sync::atomic::AtomicUsize,
 }

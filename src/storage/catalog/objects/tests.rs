@@ -496,7 +496,7 @@ async fn replayed_upload_keeps_its_record_when_discard_fails() {
     }
     assert_eq!(fault::pending(&data.0), 0);
     assert_eq!(fault::catalog_thread_io(&data.0), 0);
-    assert_eq!(catalog.0.admission.uploads.lock().unwrap().active, 0);
+    assert_eq!(catalog.active_uploads(), 0);
     catalog.close().await.unwrap();
     let recovered = Catalog::open(&data.0).await.unwrap();
     assert_eq!(
@@ -559,7 +559,7 @@ async fn invalid_body_keeps_its_error_when_discard_fails() {
         });
         assert_eq!(fault::pending(&data.0), 0);
     }
-    assert_eq!(catalog.0.admission.uploads.lock().unwrap().active, 0);
+    assert_eq!(catalog.active_uploads(), 0);
     catalog.close().await.unwrap();
 }
 
@@ -678,15 +678,16 @@ async fn upload_publication_reads_the_clock_once() {
 }
 
 #[tokio::test]
-async fn poisoned_upload_counter_remains_usable() {
+async fn panic_under_upload_admission_leaves_admission_usable() {
     let data = crate::test_support::TestDir::new();
     let catalog = Catalog::open(&data.0).await.unwrap();
     let other = catalog.clone();
     let _ = std::thread::spawn(move || {
-        let _guard = other.0.admission.uploads.lock().unwrap();
-        panic!("injected upload counter poison");
+        let _guard = other.admit_object_upload().unwrap();
+        panic!("injected panic under upload admission");
     })
     .join();
+    assert_eq!(catalog.active_uploads(), 0);
     drop(catalog.admit_object_upload().unwrap());
     assert!(catalog.is_healthy());
     catalog.close().await.unwrap();

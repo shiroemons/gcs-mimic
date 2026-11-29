@@ -628,7 +628,8 @@ impl RecoveredCatalog {
             admission: state::Admission {
                 slots: Arc::new(Semaphore::new(MAX_IN_FLIGHT)),
                 activity: ActivityGate::default(),
-                uploads: Mutex::new(UploadState::default()),
+                #[cfg(test)]
+                uploads: std::sync::atomic::AtomicUsize::new(0),
                 #[cfg(test)]
                 waiters: std::sync::atomic::AtomicUsize::new(0),
             },

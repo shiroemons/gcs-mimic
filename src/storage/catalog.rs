@@ -233,25 +233,51 @@ impl Inner {
     }
 }
 
-#[derive(Default)]
-struct UploadState {
-    active: usize,
-}
-
-/// The admission held through publication and cleanup.
+/// The admission held through publication and cleanup. Its parts are held only to be dropped.
 enum UploadSlot {
     Counted {
-        catalog: Catalog,
+        // Keeps the catalog open while the upload is admitted: dropping its last handle cancels
+        // the shutdown token.
+        _catalog: Catalog,
         _task: Arc<crate::task::TaskToken>,
+        #[cfg(test)]
+        _count: CountedUpload,
     },
     Admin {
         _permit: admin::AdminPermit,
     },
 }
 
+/// One admitted upload in the count that tests wait on to drain.
+#[cfg(test)]
+struct CountedUpload(Catalog);
+
+#[cfg(test)]
+impl CountedUpload {
+    fn new(catalog: &Catalog) -> Self {
+        catalog
+            .0
+            .admission
+            .uploads
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self(catalog.clone())
+    }
+}
+
+#[cfg(test)]
+impl Drop for CountedUpload {
+    fn drop(&mut self) {
+        self.0
+            .0
+            .admission
+            .uploads
+            .fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 #[must_use = "dropping the guard releases upload admission"]
 pub(crate) struct UploadGuard {
-    slot: UploadSlot,
+    _slot: UploadSlot,
     replay: Option<upload_replay::UploadReplay>,
     _activity: Activity,
 }
@@ -259,18 +285,9 @@ pub(crate) struct UploadGuard {
 impl UploadGuard {
     fn admin(permit: admin::AdminPermit, activity: Activity) -> Self {
         Self {
-            slot: UploadSlot::Admin { _permit: permit },
+            _slot: UploadSlot::Admin { _permit: permit },
             replay: None,
             _activity: activity,
-        }
-    }
-}
-
-impl Drop for UploadGuard {
-    fn drop(&mut self) {
-        if let UploadSlot::Counted { catalog, .. } = &self.slot {
-            let mut uploads = crate::sync::lock(&catalog.0.admission.uploads);
-            uploads.active -= 1;
         }
     }
 }
@@ -298,7 +315,10 @@ impl Catalog {
 
     #[cfg(test)]
     pub(crate) fn active_uploads(&self) -> usize {
-        self.0.admission.uploads.lock().unwrap().active
+        self.0
+            .admission
+            .uploads
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     #[cfg(test)]
