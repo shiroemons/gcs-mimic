@@ -33,6 +33,7 @@ read handle と世代・metageneration の前提条件の併用も ErrorInfo 付
 条件を handle が開き直す世代に適用するのかライブオブジェクトに適用するのかを proto が定めていないためで、条件を使うときは handle なしで開き直す。
 どちらの拒否も記録済みのローカルな選択とする（SPEC-GRPC-LOCAL-CHOICES）。
 最初のメッセージがない、または`read_object_spec`がないストリームと、後のメッセージで`read_object_spec`を繰り返すストリームは INVALID_ARGUMENT。
+ストリームを処理するタスクが panic した場合は、送信済みの応答のあとに INTERNAL「Read stream failed before it completed; retry the read」で終わり、送信済みの応答を読み取り全体に見せる OK のトレーラーでは終わらない（`a_panicking_read_task_ends_the_call_with_internal`）。クライアントが取り消した場合もタスクは終わる（`cancelling_a_read_ends_its_task`）。
 後から追記された内容の読み取りは BEHAVIOR-RAPID-005 で扱う。
 顧客指定の暗号鍵は [gRPC の CSEK](grpc-v2-customer-supplied-keys.md) のとおり、開くたびと再開のたびに spec の鍵を検査する。
 エラー詳細には、受理した未完了範囲のread_idをすべて含める。失敗した範囲は固有のstatusを保ち、ほかの範囲は再試行を促すABORTEDにする。

@@ -87,7 +87,7 @@ impl Storage {
         &self,
         request: Request<Streaming<pb::BidiWriteObjectRequest>>,
         caller: Option<Caller<'_>>,
-    ) -> Result<Response<ResponseStream<pb::BidiWriteObjectResponse>>, Status> {
+    ) -> Result<Response<TaskResponses<pb::BidiWriteObjectResponse>>, Status> {
         let (_, extensions, mut stream) = request.into_parts();
         let first = stream.message().await?.ok_or_else(|| {
             Status::invalid_argument("First message must contain write_object_spec or upload_id")
@@ -97,29 +97,30 @@ impl Storage {
         let append = super::super::append::is_append(&first);
         let caller = caller.map(TaskCaller::from);
         let storage = self.clone();
-        let (tx, rx) = mpsc::channel(1);
-        crate::task::spawn_supervised("grpc-write-object", async move {
-            let caller = caller.as_ref().map(TaskCaller::as_caller);
-            let result = if append {
-                let mut stream = stream;
-                storage
-                    .receive_append(first, &mut stream, caller, &tx)
-                    .await
-            } else {
-                let mut input = tonic::codegen::tokio_stream::once(Ok(first)).chain(stream);
-                storage
-                    .receive_write(&mut input, caller, WriteRpc::Bidi(&tx), &admitted)
-                    .await
-                    .map(|_| ())
-            };
-            // Terminal stream errors bypass the RPC wrapper's anonymous mapping.
-            if let Err(error) = result {
-                let _ = tx
-                    .send(Err(super::super::status::anonymous(error, caller)))
-                    .await;
+        let responses = TaskResponses::spawn("grpc-write-object", 1, WRITE_FAILED, |tx| {
+            async move {
+                let caller = caller.as_ref().map(TaskCaller::as_caller);
+                let result = if append {
+                    let mut stream = stream;
+                    storage
+                        .receive_append(first, &mut stream, caller, &tx)
+                        .await
+                } else {
+                    let mut input = tonic::codegen::tokio_stream::once(Ok(first)).chain(stream);
+                    storage
+                        .receive_write(&mut input, caller, WriteRpc::Bidi(&tx), &admitted)
+                        .await
+                        .map(|_| ())
+                };
+                // Terminal stream errors bypass the RPC wrapper's anonymous mapping.
+                if let Err(error) = result {
+                    let _ = tx
+                        .send(Err(super::super::status::anonymous(error, caller)))
+                        .await;
+                }
             }
         });
-        Ok(Response::new(Box::pin(ReceiverStream::new(rx))))
+        Ok(Response::new(responses))
     }
 
     /// Validates `spec` for `caller`; `checksums` are the ones `StartResumableWrite` declared
@@ -337,6 +338,9 @@ impl Storage {
     }
 }
 
+/// The status of a BidiWriteObject stream whose task panicked before it answered.
+const WRITE_FAILED: &str = "Write stream failed before it completed; retry the write";
+
 fn missing_first_message() -> Status {
     Status::invalid_argument("First message must contain write_object_spec or upload_id")
 }
@@ -373,7 +377,7 @@ pub(super) fn persisted_answer(
     })
 }
 
-pub(in crate::grpc::v2) type Responses = mpsc::Sender<Result<pb::BidiWriteObjectResponse, Status>>;
+pub(in crate::grpc::v2) type Responses = Sender<pb::BidiWriteObjectResponse>;
 
 /// Sends one BidiWriteObject response; the client may have closed its stream.
 pub(in crate::grpc::v2) async fn send(

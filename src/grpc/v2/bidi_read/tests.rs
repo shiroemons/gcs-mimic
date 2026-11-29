@@ -105,6 +105,106 @@ async fn issued_spec(
     }
 }
 
+fn spec_for(object: &str) -> pb::BidiReadObjectRequest {
+    pb::BidiReadObjectRequest {
+        read_object_spec: Some(pb::BidiReadObjectSpec {
+            bucket: "projects/_/buckets/handle-bucket".into(),
+            object: object.into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+async fn dispatch(
+    state: &Arc<crate::service::state::State>,
+    request: hyper::Request<tonic::body::Body>,
+) -> hyper::Response<tonic::body::Body> {
+    let service = crate::grpc::v2::service(
+        state.clone(),
+        1024 * 1024,
+        crate::profile::CompatProfile::Native,
+    );
+    crate::grpc::v2::dispatch(service, request).await.unwrap()
+}
+
+/// A read whose task panics ends with INTERNAL after the responses it sent, instead of OK
+/// trailers that would pass them for the whole read.
+#[tokio::test]
+async fn a_panicking_read_task_ends_the_call_with_internal() {
+    let state = readable_state().await;
+    let (status, responses): (_, Vec<pb::BidiReadObjectResponse>) =
+        crate::grpc::test_support::routed_rpc_status_panicking_after(
+            "/google.storage.v2.Storage/BidiReadObject",
+            &crate::grpc::test_support::bucket_routing("handle-bucket"),
+            &[spec_for("object")],
+            async |request| dispatch(&state, request).await,
+        )
+        .await;
+    assert_eq!(status.code(), tonic::Code::Internal, "{status}");
+    assert_eq!(status.message(), READ_FAILED);
+    // The task sent the object's metadata before it read its input again.
+    let [first] = responses.as_slice() else {
+        panic!("{responses:?}");
+    };
+    assert_eq!(first.metadata.as_ref().unwrap().name, "object");
+    state.catalog.close().await.unwrap();
+}
+
+/// A request stream that sends its bytes and then stays open, holding `_released` until the
+/// server drops it.
+struct OpenInput {
+    first: Option<bytes::Bytes>,
+    _released: tokio::sync::oneshot::Sender<()>,
+}
+
+impl hyper::body::Body for OpenInput {
+    type Data = bytes::Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<hyper::body::Frame<bytes::Bytes>, Self::Error>>> {
+        match self.first.take() {
+            Some(data) => std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(data)))),
+            None => std::task::Poll::Pending,
+        }
+    }
+}
+
+/// A client that cancels a read drops its response stream, and the read task then ends and
+/// releases the request stream.
+#[tokio::test]
+async fn cancelling_a_read_ends_its_task() {
+    use http_body_util::BodyExt;
+    let state = readable_state().await;
+    let (released, dropped) = tokio::sync::oneshot::channel();
+    let input = OpenInput {
+        first: Some(crate::grpc::test_support::encode(&[spec_for("object")])),
+        _released: released,
+    };
+    let request = hyper::Request::builder()
+        .method("POST")
+        .uri("/google.storage.v2.Storage/BidiReadObject")
+        .header("content-type", "application/grpc")
+        .header(
+            "x-goog-request-params",
+            crate::grpc::test_support::bucket_routing("handle-bucket"),
+        )
+        .body(tonic::body::Body::new(input))
+        .unwrap();
+    let mut responses = dispatch(&state, request).await.into_body();
+    let first = responses.frame().await.unwrap().unwrap();
+    assert!(first.is_data());
+    drop(responses);
+    tokio::time::timeout(crate::test_support::HANG_GUARD, dropped)
+        .await
+        .unwrap()
+        .unwrap_err();
+    state.catalog.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn read_handle_rejects_a_deleted_generation_and_discards_the_token() {
     let state = readable_state().await;

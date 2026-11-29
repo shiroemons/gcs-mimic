@@ -12,6 +12,7 @@ use bytes::Bytes;
 use pb::bidi_write_object_request::{Data, FirstMessage};
 use std::assert_matches;
 use tonic::Code;
+use tonic::codegen::tokio_stream::wrappers::ReceiverStream;
 
 /// One write granule: a resumable upload persists whole granules until finish_write (recorded
 /// 2026-11-18).
@@ -473,6 +474,31 @@ async fn run_on_objects(storage: &Storage, cases: Vec<Case>) {
             assert_eq!(actual, expected, "{} over {rpc:?}", case.label);
         }
     }
+}
+
+/// A BidiWriteObject stream whose task panics ends with INTERNAL, instead of OK trailers without
+/// the resource the client waits for, and publishes nothing. The request body panics when the
+/// task reads past the opening message.
+#[tokio::test]
+async fn a_panicking_write_task_ends_the_call_with_internal() {
+    let (_dir, storage) = setup(false).await;
+    let (status, responses): (_, Vec<pb::BidiWriteObjectResponse>) =
+        crate::grpc::test_support::routed_rpc_status_panicking_after(
+            "/google.storage.v2.Storage/BidiWriteObject",
+            &bucket_routing("grpc-io"),
+            &[opening("panicked", b"abc")],
+            async |request| {
+                let service =
+                    crate::grpc::v2::service(storage.state.clone(), MAX, storage.compat_profile);
+                crate::grpc::v2::dispatch(service, request).await.unwrap()
+            },
+        )
+        .await;
+    assert_eq!(status.code(), Code::Internal, "{status}");
+    assert_eq!(status.message(), WRITE_FAILED);
+    assert!(responses.is_empty());
+    assert_eq!(object_left(&storage, "panicked").await, Left::Nothing);
+    storage.state.catalog.close().await.unwrap();
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ mod object_update;
 mod routing;
 pub(crate) mod status;
 mod stored;
+mod task_responses;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
@@ -29,11 +30,9 @@ use crate::{
     service::state::State,
 };
 use routing::{Route, Routes};
-use std::{pin::Pin, sync::Arc};
+use std::sync::Arc;
+use task_responses::TaskResponses;
 use tonic::{Request, Response, Status, Streaming};
-
-pub(crate) type ResponseStream<T> =
-    Pin<Box<dyn tonic::codegen::tokio_stream::Stream<Item = Result<T, Status>> + Send>>;
 
 #[derive(Clone)]
 pub(crate) struct Storage {
@@ -179,8 +178,8 @@ macro_rules! storage_methods {
         #[tonic::async_trait]
         impl pb::storage_server::Storage for Storage {
             type ReadObjectStream = object_io::ReadObjectStream;
-            type BidiReadObjectStream = ResponseStream<pb::BidiReadObjectResponse>;
-            type BidiWriteObjectStream = ResponseStream<pb::BidiWriteObjectResponse>;
+            type BidiReadObjectStream = TaskResponses<pb::BidiReadObjectResponse>;
+            type BidiWriteObjectStream = TaskResponses<pb::BidiWriteObjectResponse>;
 
             $(
                 async fn $method(
