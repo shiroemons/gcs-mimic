@@ -6274,6 +6274,22 @@
             "TestBucketLocations",
             "TestBucketSettingsRoundTrip"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-default-create-bucket",
+            "ruby-regional-location"
+          ]
         }
       ],
       "known_deviations": [
@@ -6931,6 +6947,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestBucketRetentionPolicy"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-retention-policy"
           ]
         }
       ],
@@ -8730,6 +8761,21 @@
           "test_ids": [
             "TestBucketIAMPermissive",
             "TestStrictAuthBucketIAM"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-test-permissions"
           ]
         }
       ],
@@ -11192,6 +11238,21 @@
             "TestBucketNotifications",
             "TestStrictAuthBucketNotifications"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-notifications"
+          ]
         }
       ],
       "scoped_differences": [
@@ -11417,6 +11478,21 @@
           "test_ids": [
             "ruby-bucket-notifications"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-notifications"
+          ]
         }
       ],
       "scoped_differences": [
@@ -11437,7 +11513,7 @@
       ],
       "known_deviations": [],
       "implemented_in": null,
-      "last_verified": "2026-11-13",
+      "last_verified": "2026-11-29",
       "http_method": "GET",
       "path": "b/{bucket}/notificationConfigs/{notification}",
       "path_role": "DISCOVERY_GENERIC_METHOD_PATH",
@@ -11691,6 +11767,21 @@
             "TestBucketNotifications",
             "TestStrictAuthBucketNotifications"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-notifications"
+          ]
         }
       ],
       "known_deviations": [
@@ -11921,6 +12012,21 @@
           "test_ids": [
             "TestBucketNotifications",
             "TestStrictAuthBucketNotifications"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-notifications"
           ]
         }
       ],
@@ -13135,6 +13241,21 @@
           "test_ids": [
             "TestObjectCompose",
             "TestObjectComposeStrictPermissions"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-default-compose"
           ]
         }
       ],
@@ -16745,6 +16866,21 @@
             "TestObjectResumableWriter",
             "TestObjectVersioning"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-default-create-file-content-type"
+          ]
         }
       ],
       "known_deviations": [
@@ -17514,6 +17650,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectMove"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-object-move"
           ]
         }
       ],
@@ -18415,6 +18566,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectSoftDeleteRestore"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-soft-delete-restore"
           ]
         }
       ],
@@ -20015,6 +20181,22 @@
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-hmac-keys",
+            "ruby-project-hmac-keys-strict-denied"
+          ]
         }
       ],
       "scoped_differences": [
@@ -20238,6 +20420,21 @@
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-hmac-keys"
+          ]
         }
       ],
       "scoped_differences": [
@@ -20460,6 +20657,21 @@
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-hmac-keys"
+          ]
         }
       ],
       "known_deviations": [],
@@ -20670,6 +20882,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-hmac-keys"
           ]
         }
       ],
@@ -20907,6 +21134,21 @@
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-hmac-keys"
+          ]
         }
       ],
       "scoped_differences": [
@@ -21075,6 +21317,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestHMACKeysAndServiceAccount"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-project-service-account"
           ]
         }
       ],
@@ -30255,6 +30512,21 @@
           "test_ids": [
             "TestBucketUniformAccess"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-uniform-access"
+          ]
         }
       ],
       "known_deviations": ["SPEC-UBLA-EDGES: conflicting aliases and disabled output follow the 2026-11-13 recording (case bkt-config-edges); no-op input/PUT omission and exact provider errors retain local choices. ACL defaults/restoration, initialization-file UBLA and remaining ACL/UBLA/PAP interactions are pending."],
@@ -30691,6 +30963,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectSoftDeleteRestore"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-soft-delete-restore"
           ]
         }
       ],
@@ -31765,6 +32052,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectTemporaryHoldAndCustomTime"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-object-holds-custom-time"
           ]
         }
       ],
@@ -34890,6 +35192,21 @@
           "test_ids": [
             "TestObjectList"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-match-glob"
+          ]
         }
       ],
       "known_deviations": ["SPEC-LIST-GLOB-EDGES: empty patterns are absent, classes exclude slash, unmatched closing delimiters are invalid; unclosed class and brace errors, a trailing backslash and the delimiter refusal follow the 2026-11-13 recording (case obj-list-edges), while other malformed-pattern reasons and scan boundaries lack provider evidence. Dedicated interval acceptance, context filters and XML glob support are outside this slice."],
@@ -36749,6 +37066,21 @@
           "test_ids": [
             "TestObjectSoftDeleteRestore"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-soft-delete-restore"
+          ]
         }
       ],
       "known_deviations": [
@@ -36888,6 +37220,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectSoftDeleteRestore"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-soft-delete-restore"
           ]
         }
       ],
@@ -37136,6 +37483,21 @@
             "TestObjectEventBasedHold",
             "TestObjectTemporaryHoldAndCustomTime"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-object-holds-custom-time"
+          ]
         }
       ],
       "known_deviations": [
@@ -37200,6 +37562,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestBucketRetentionPolicy"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-retention-policy"
           ]
         }
       ],
@@ -38207,6 +38584,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestBucketLifecycleRules"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-lifecycle-rules"
           ]
         }
       ],
@@ -42951,6 +43343,21 @@
             "TestV4RSASignedDownload/SignedUpload",
             "TestV4RSAVirtualHostedURLs"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
+          ]
         }
       ],
       "known_deviations": [
@@ -44424,6 +44831,21 @@
           "test_ids": [
             "TestV4RSASignedDownload/SignedUpload",
             "TestV4RSAVirtualHostedURLs"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -54060,6 +54482,21 @@
             "TestBucketIAMPermissive",
             "TestStrictAuthBucketIAM"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-bucket-test-permissions"
+          ]
         }
       ],
       "known_deviations": [
@@ -54248,6 +54685,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestV4RSASignedDownload/SignedUpload"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -54482,6 +54934,21 @@
           "test_ids": [
             "TestV4RSASignedDownload",
             "TestV4RSASignedDownload/SignedUpload"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -55057,6 +55524,21 @@
             "TestV4RSASignedDownload/SignedUpload",
             "TestV4RSAVirtualHostedURLs"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
+          ]
         }
       ],
       "known_deviations": [],
@@ -55536,6 +56018,21 @@
             "TestV4RSASignedDownload",
             "TestV4RSASignedDownload/ResponseOverrides"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
+          ]
         }
       ],
       "known_deviations": [
@@ -55776,6 +56273,21 @@
             "TestV4RSASignedDownload",
             "TestV4RSASignedDownload/SignedUpload"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
+          ]
         }
       ],
       "known_deviations": [],
@@ -55977,6 +56489,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestV4RSASignedDownload/SignedUpload"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -56199,6 +56726,21 @@
             "TestV4RSASignedDownload",
             "TestV4RSASignedDownload/SignedUpload"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
+          ]
         }
       ],
       "known_deviations": [],
@@ -56348,6 +56890,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestV2RSASignedTransfers"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -57118,6 +57675,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestV4RSASignedDownload/SignedUpload"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "HTTPS JSON and XML trusting the development CA; the strict run with GCSM_SIGNED_TESTS=1 passed the default and explicit V2 signed GET/PUT, the V4 GET/PUT and the V4 response overrides without rewriting the signed URLs",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb (GCSM_SIGNED_TESTS=1)"
           ]
         }
       ],
@@ -61652,6 +62224,21 @@
           "test_ids": [
             "TestObjectResumableWriter"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb"
+          ]
         }
       ],
       "known_deviations": [
@@ -61927,6 +62514,21 @@
           "artifact": "docs/en/evidence/go-sdk-1.71.1.md",
           "test_ids": [
             "TestObjectResumableWriter"
+          ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "sdk-tests/ruby/https.rb"
           ]
         }
       ],
@@ -64697,6 +65299,25 @@
           "test_ids": [
             "ruby-migration-scenario"
           ]
+        },
+        {
+          "language": "Ruby",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "google-cloud-storage",
+          "version": "1.62.2",
+          "transport": "Ruby suite in just check-sdk: HTTP JSON and XML against the permissive server anonymously and the strict server with a local admin token, including the signed URL cases",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "command": "just check-sdk",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "ruby-default-compose",
+            "ruby-default-create-bucket",
+            "ruby-default-create-file-content-type",
+            "ruby-migration-scenario",
+            "ruby-unsupported-fails-fast"
+          ]
         }
       ],
       "known_deviations": [
@@ -64704,7 +65325,7 @@
         "SPEC-RUBY-DEFAULTS records local null/empty/default normalization without provider parity evidence. Generated bucket/object PUT and actual copy remain necessary because high-level update uses PATCH and File#copy uses rewrite. Signed URL custom-host/path adaptation remains required as documented in sdk-tests/ruby/README.md."
       ],
       "implemented_in": null,
-      "last_verified": "2026-10-27"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-084",
@@ -64750,14 +65371,57 @@
       ],
       "sdk_evidence": [
         {"language": "Ruby/Rails", "toolchain": "4.0.9", "bundler": "4.0.23", "sdk": "Active Storage / google-cloud-storage", "version": "8.1.4.1 / 1.62.1", "transport": "HTTP JSON/XML; default OAuth blocked before network; six conditional passes after authorization removal, including unchanged V2 signed GET/PUT with the signed x-goog-content-length-range", "command": "just check-active-storage", "result": "FAIL", "verified_at": "2026-11-04", "artifact": "docs/en/slices/xml-content-length-range.md", "test_ids": ["AS-DEFAULT-AUTH", "AS-UPLOAD", "AS-DOWNLOAD", "AS-DELETE", "AS-SIGNED-URL", "AS-DIRECT-UPLOAD", "AS-EXIST-COMPOSE"]},
-        {"language": "Ruby/Rails", "toolchain": "4.0.9", "bundler": "4.0.24", "sdk": "Active Storage / google-cloud-storage / googleauth", "version": "8.1.4.1 / 1.62.1 / 1.17.6", "transport": "HTTP JSON/XML in strict mode; self-signed JWT bearer, stock V2 and EmulatorGcs V4 signed URLs from the built-in test signer's printed key against test_signer=enabled, the signer holding only roles/storage.objectUser, implicitly without an identity document or declared in one; unsigned public URLs from the EmulatorGcs adapter and the development initializer", "command": "bash sdk-tests/ruby/active_storage/run-strict.sh", "result": "PASS", "verified_at": "2026-11-08", "artifact": "docs/en/evidence/signed-urls.md", "test_ids": ["sdk-tests/ruby/active_storage/strict.rb gcs_emulator_test_signer", "AS-STRICT-NO-BUCKET-ADMIN", "AS-STRICT-ATTACH-PURGE", "AS-STRICT-METADATA-UPDATE", "AS-STRICT-COMPOSE", "AS-STRICT-PUBLIC-BUCKET", "AS-STRICT-PUBLIC-URL-ADAPTER", "AS-STRICT-PUBLIC-URL-INITIALIZER"]}
+        {"language": "Ruby/Rails", "toolchain": "4.0.9", "bundler": "4.0.24", "sdk": "Active Storage / google-cloud-storage / googleauth", "version": "8.1.4.1 / 1.62.1 / 1.17.6", "transport": "HTTP JSON/XML in strict mode; self-signed JWT bearer, stock V2 and EmulatorGcs V4 signed URLs from the built-in test signer's printed key against test_signer=enabled, the signer holding only roles/storage.objectUser, implicitly without an identity document or declared in one; unsigned public URLs from the EmulatorGcs adapter and the development initializer", "command": "bash sdk-tests/ruby/active_storage/run-strict.sh", "result": "PASS", "verified_at": "2026-11-08", "artifact": "docs/en/evidence/signed-urls.md", "test_ids": ["sdk-tests/ruby/active_storage/strict.rb gcs_emulator_test_signer", "AS-STRICT-NO-BUCKET-ADMIN", "AS-STRICT-ATTACH-PURGE", "AS-STRICT-METADATA-UPDATE", "AS-STRICT-COMPOSE", "AS-STRICT-PUBLIC-BUCKET", "AS-STRICT-PUBLIC-URL-ADAPTER", "AS-STRICT-PUBLIC-URL-INITIALIZER"]},
+        {
+          "language": "Ruby/Rails",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "Active Storage / google-cloud-storage",
+          "version": "8.1.4.1 / 1.62.2",
+          "transport": "HTTP JSON/XML; the unmodified service's OAuth request is blocked before network access, so AS-DEFAULT-AUTH fails as designed; AS-LOCAL-CREDENTIALS passes, and the six other cases pass after authorization removal, including unchanged V2 signed GET/PUT",
+          "command": "just check-active-storage",
+          "result": "FAIL",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "AS-DEFAULT-AUTH",
+            "AS-DELETE",
+            "AS-DIRECT-UPLOAD",
+            "AS-DOWNLOAD",
+            "AS-EXIST-COMPOSE",
+            "AS-SIGNED-URL",
+            "AS-UPLOAD"
+          ]
+        },
+        {
+          "language": "Ruby/Rails",
+          "toolchain": "4.0.10",
+          "bundler": "4.1.1",
+          "sdk": "Active Storage / google-cloud-storage / googleauth",
+          "version": "8.1.4.1 / 1.62.2 / 1.17.6",
+          "transport": "HTTP JSON/XML in strict mode with self-signed JWT bearer tokens, once as gcs_emulator_strict and twice as gcs_emulator_test_signer; V2 and V4 direct uploads with CORS; unsigned public URLs from the EmulatorGcs adapter and the development initializer",
+          "command": "bash sdk-tests/ruby/active_storage/run-strict.sh",
+          "result": "PASS",
+          "verified_at": "2026-11-29",
+          "artifact": "docs/en/evidence/ruby-sdk-1.62.2.md",
+          "test_ids": [
+            "AS-STRICT-ATTACH-PURGE",
+            "AS-STRICT-COMPOSE",
+            "AS-STRICT-METADATA-UPDATE",
+            "AS-STRICT-NO-BUCKET-ADMIN",
+            "AS-STRICT-PUBLIC-BUCKET",
+            "AS-STRICT-PUBLIC-URL-ADAPTER",
+            "AS-STRICT-PUBLIC-URL-INITIALIZER",
+            "sdk-tests/ruby/active_storage/strict.rb gcs_emulator_test_signer"
+          ]
+        }
       ],
       "known_deviations": [
         "Historical AS-SIGNED-URL and AS-DIRECT-UPLOAD evidence used OAuth authorization removal. Later AS-EMULATOR cases use the public universe_domain recipe without that private-client workaround. Neither historical run establishes the new strict final-origin adapter's complete Rails/browser behavior.",
         "AS-DEFAULT-AUTH retains its historical failure at Google's OAuth endpoint. The explicit local universe/JWT strict model/Net::HTTP recipe passes separately. The stock service's public url names storage.googleapis.com, so a local public bucket needs the EmulatorGcs adapter or the development initializer; actual strict Rails browser UI and image transformation remain unverified. DESIGN-040 retains unsupported signing formats and virtual-host differences."
       ],
       "implemented_in": null,
-      "last_verified": "2026-11-08"
+      "last_verified": "2026-11-29"
     },
     {
       "id": "DESIGN-085",
