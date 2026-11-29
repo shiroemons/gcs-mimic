@@ -518,13 +518,13 @@ pub(super) fn list_page_within(
                 })
         });
         let name = match group {
-            Some(group) if is_prefix => group.to_owned(),
-            _ => record.name.clone(),
+            Some(group) if is_prefix => group,
+            _ => record.name.as_str(),
         };
         let matches = query
             .match_glob
             .as_ref()
-            .is_none_or(|glob| glob.matches(&name));
+            .is_none_or(|glob| glob.matches(name));
         let listed = page.items.len() + page.prefixes.len();
         if matches && listed == limit {
             page.next = cursor;
@@ -542,7 +542,7 @@ pub(super) fn list_page_within(
             }
         }
         cursor = Some(ObjectListCursor {
-            name: name.clone(),
+            name: name.to_owned(),
             is_prefix,
             generation: ((query.versions || query.soft_deleted) && !is_prefix)
                 .then_some(record.generation.get()),
@@ -556,7 +556,7 @@ pub(super) fn list_page_within(
             continue;
         }
         if is_prefix {
-            page.prefixes.push(name);
+            page.prefixes.push(name.to_owned());
         } else {
             page.items.push(record);
         }
