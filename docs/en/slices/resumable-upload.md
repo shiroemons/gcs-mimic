@@ -274,6 +274,12 @@ delete a completed object. A DELETE of a completed JSON session returns
 leaves the object and the session as they were; Cloud Storage answered so
 (case `obj-gaps-uploads`, recorded 2026-11-17). The XML session URI and gRPC
 `CancelResumableWrite` keep refusing a completed session, which is unrecorded.
+A session that gRPC completed stores a Storage v2 object, which the JSON and
+XML session URIs cannot answer with: their status requests and a JSON DELETE
+answer **400** with a message that names the cause and says to get the object,
+because clients do not retry 400 and no retry changes the stored form (owner
+decision of 2026-11-29). A session these URIs completed answers gRPC
+QueryWriteStatus and resumed writes with `FAILED_PRECONDITION` alike.
 
 Lifetime is **604800 seconds from initiation**, never sliding on activity.
 Use `Clock::now()` and a persisted absolute deadline. At now >= deadline the

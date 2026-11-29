@@ -96,16 +96,40 @@ impl SessionState {
     }
 }
 
-/// A completed upload's resource in the format its adapter saved.
+/// A completed upload's resource in the format its adapter saved. The schema's CHECK forbids a
+/// complete row without one, so [`read_session`] fails such a row as catalog corruption.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum StoredCompletion {
     Json(Map<String, Value>),
     Proto(Vec<u8>),
     /// Earlier readers accepted any syntactically valid JSON here.
     Unrecognized(Value),
-    /// The schema's CHECK forbids a NULL payload on complete rows. Keep the original
-    /// missing-resource response if a damaged catalog violates that constraint.
-    Missing,
+}
+
+/// Which API completed a session, as the form of its stored resource shows. Each API answers a
+/// completed session only from the form its own adapter stores, so a session completed through
+/// one API refuses the other's status and cancellation requests
+/// ([`ResumableError::CompletedElsewhere`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CompletedThrough {
+    /// A JSON or XML session URI, which stores the JSON API object resource.
+    SessionUri,
+    /// The gRPC API, which stores the Storage v2 object.
+    Grpc,
+}
+
+/// The refusal of a request on another API: what happened and what the caller can do.
+impl fmt::Display for CompletedThrough {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::SessionUri => {
+                "Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead"
+            }
+            Self::Grpc => {
+                "Upload was completed over gRPC, and this session URI cannot report that result; get the object instead"
+            }
+        })
+    }
 }
 
 impl From<Value> for StoredCompletion {
@@ -122,12 +146,23 @@ impl From<Value> for StoredCompletion {
 }
 
 impl StoredCompletion {
-    pub(crate) fn into_value(self) -> Option<Value> {
+    /// The JSON text the column holds, for the adapter whose write stored it.
+    pub(crate) fn into_value(self) -> Value {
         match self {
-            Self::Json(map) => Some(Value::Object(map)),
-            Self::Proto(bytes) => Some(Value::Array(bytes.into_iter().map(Value::from).collect())),
-            Self::Unrecognized(value) => Some(value),
-            Self::Missing => None,
+            Self::Json(map) => Value::Object(map),
+            Self::Proto(bytes) => Value::Array(bytes.into_iter().map(Value::from).collect()),
+            Self::Unrecognized(value) => value,
+        }
+    }
+
+    /// The resource the JSON and XML session URIs answer from: the JSON API resource their
+    /// completions store, or a value earlier readers accepted, which keeps its answer. The
+    /// Storage v2 object a gRPC completion stores is not one these URIs can answer with.
+    pub(crate) fn into_json_resource(self) -> Result<Value, ResumableError> {
+        match self {
+            Self::Json(map) => Ok(Value::Object(map)),
+            Self::Unrecognized(value) => Ok(value),
+            Self::Proto(_) => Err(ResumableError::CompletedElsewhere(CompletedThrough::Grpc)),
         }
     }
 }
@@ -275,6 +310,10 @@ pub(crate) enum ResumableError {
     InvalidContentRange,
     #[error("{0}")]
     Overrun(Overrun),
+    /// A status or cancellation request for a session that another API completed. No retry
+    /// can change the stored form, so each adapter answers with a code its clients do not retry.
+    #[error("{0}")]
+    CompletedElsewhere(CompletedThrough),
     #[error("{0}")]
     Invalid(String),
     #[error(transparent)]
@@ -878,7 +917,25 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<ResumableSession> 
         }
         (StoredState::Active | StoredState::Complete, Some(_)) => return Err(invalid_state()),
     };
-    let completion: Option<String> = row.get(11)?;
+    let completion = row
+        .get::<_, Option<String>>(11)?
+        .map(|text| {
+            serde_json::from_str::<Value>(&text)
+                .map_err(|error| sql::conversion_error(11, Type::Text, error))
+        })
+        .transpose()?;
+    let state = match (incomplete_state, completion) {
+        (Some(state), _) => state,
+        (None, Some(completion)) => SessionState::Complete(completion.into()),
+        // The schema's CHECK forbids this row, so only a damaged catalog holds one.
+        (None, None) => {
+            return Err(sql::conversion_error(
+                11,
+                Type::Null,
+                "complete upload session has no stored response",
+            ));
+        }
+    };
     Ok(ResumableSession {
         id,
         blob_id,
@@ -891,17 +948,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<ResumableSession> 
         offset: row.get(7)?,
         created: row.get::<_, UnixMillis>(8)?.system_time()?,
         deadline: row.get::<_, UnixMillis>(9)?.system_time()?,
-        state: {
-            let completion = completion
-                .map(|text| {
-                    serde_json::from_str::<Value>(&text)
-                        .map_err(|error| sql::conversion_error(11, Type::Text, error))
-                })
-                .transpose()?;
-            incomplete_state.unwrap_or_else(|| {
-                SessionState::Complete(completion.map_or(StoredCompletion::Missing, Into::into))
-            })
-        },
+        state,
         running_hash: running_hash(row, 7, 12)?,
     })
 }
@@ -921,7 +968,7 @@ mod tests {
             let original: Value = serde_json::from_str(text).unwrap();
             let completion = StoredCompletion::from(original.clone());
             assert_eq!(completion, expected, "{text}");
-            assert_eq!(completion.into_value(), Some(original), "{text}");
+            assert_eq!(completion.into_value(), original, "{text}");
         }
         for text in [
             "[256]",
@@ -940,9 +987,30 @@ mod tests {
                 matches!(completion, StoredCompletion::Unrecognized(_)),
                 "{text}"
             );
-            assert_eq!(completion.into_value(), Some(original), "{text}");
+            assert_eq!(completion.into_value(), original, "{text}");
         }
-        assert_eq!(StoredCompletion::Missing.into_value(), None);
+    }
+
+    /// The JSON and XML session URIs answer from the JSON resource and from any value earlier
+    /// readers accepted, and refuse the Storage v2 bytes a gRPC completion stores.
+    #[test]
+    fn only_a_grpc_completion_is_refused_as_a_json_resource() {
+        for text in ["{}", "{\"name\":\"o\"}", "null", "[256]", "\"text\""] {
+            let original: Value = serde_json::from_str(text).unwrap();
+            assert_eq!(
+                StoredCompletion::from(original.clone()).into_json_resource(),
+                Ok(original),
+                "{text}"
+            );
+        }
+        for text in ["[]", "[0,255]"] {
+            let original: Value = serde_json::from_str(text).unwrap();
+            assert_eq!(
+                StoredCompletion::from(original).into_json_resource(),
+                Err(ResumableError::CompletedElsewhere(CompletedThrough::Grpc)),
+                "{text}"
+            );
+        }
     }
 
     /// Only a memory catalog's probe can show that a failed commit left nothing; a failed probe

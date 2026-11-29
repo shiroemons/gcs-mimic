@@ -10,7 +10,7 @@
 use super::{convert, pb};
 use crate::csek::StoredHashes;
 use crate::object::{ObjectError, ObjectRecord};
-use crate::storage::StoredCompletion;
+use crate::storage::{CompletedThrough, ResumableError, StoredCompletion};
 use prost::Message;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -67,19 +67,21 @@ pub(super) fn rewrite_resource(record: &ObjectRecord) -> Result<Value, ObjectErr
     )])))
 }
 
-pub(super) fn from_completion(value: Option<&Value>) -> Result<pb::Object, Status> {
-    let value = value.ok_or_else(|| Status::internal("Missing upload completion"))?;
+pub(super) fn from_completion(value: &Value) -> Result<pb::Object, Status> {
     decode(value).map_err(|cause| internal("Invalid upload completion", cause))
 }
 
+/// The Storage v2 object a completed session answers with. A JSON or XML session URI stores the
+/// JSON API resource instead, which is no Storage v2 object to answer with.
 pub(super) fn from_stored_completion(completion: &StoredCompletion) -> Result<pb::Object, Status> {
     match completion {
         StoredCompletion::Proto(bytes) => {
             decode_proto(bytes).map_err(|cause| internal("Invalid upload completion", cause))
         }
-        StoredCompletion::Json(map) => from_completion(Some(&Value::Object(map.clone()))),
-        StoredCompletion::Unrecognized(value) => from_completion(Some(value)),
-        StoredCompletion::Missing => from_completion(None),
+        StoredCompletion::Json(_) => Err(super::object_io::session_status(
+            ResumableError::CompletedElsewhere(CompletedThrough::SessionUri),
+        )),
+        StoredCompletion::Unrecognized(value) => from_completion(value),
     }
 }
 
@@ -115,7 +117,7 @@ mod tests {
         assert_eq!(rewrite.to_string(), old_rewrite);
 
         let stored: Value = serde_json::from_str(&old_completion).unwrap();
-        assert_eq!(from_completion(Some(&stored)).unwrap(), proto);
+        assert_eq!(from_completion(&stored).unwrap(), proto);
         let stored: Value = serde_json::from_str(&old_rewrite).unwrap();
         assert_eq!(from_rewrite_resource(&stored).unwrap(), proto);
     }
@@ -129,7 +131,7 @@ mod tests {
         assert_ne!(REVERSED_METADATA_COMPLETION, POPULATED_COMPLETION);
         let proto = convert::object(&populated_object_record(), StoredHashes::Revealed).unwrap();
         let stored: Value = serde_json::from_str(REVERSED_METADATA_COMPLETION).unwrap();
-        assert_eq!(from_completion(Some(&stored)).unwrap(), proto);
+        assert_eq!(from_completion(&stored).unwrap(), proto);
     }
 
     /// The column holds a bare JSON array of the protobuf bytes. Earlier releases wrote these
@@ -147,7 +149,7 @@ mod tests {
             let proto = convert::object(&record, StoredHashes::Revealed).unwrap();
             assert_eq!(completion(&record).unwrap().to_string(), expected);
             let stored: Value = serde_json::from_str(expected).unwrap();
-            assert_eq!(from_completion(Some(&stored)).unwrap(), proto);
+            assert_eq!(from_completion(&stored).unwrap(), proto);
         }
     }
 
@@ -165,15 +167,34 @@ mod tests {
         status
     }
 
+    /// A session completed through a JSON or XML session URI stores the JSON API resource, which
+    /// is refused as a completion made elsewhere, with a code clients do not retry; a value no
+    /// adapter stores stays an unreadable completion.
+    #[test]
+    fn a_json_completion_is_refused_as_completed_elsewhere() {
+        let record = record();
+        let proto = convert::object(&record, StoredHashes::Revealed).unwrap();
+        let stored = StoredCompletion::from(completion(&record).unwrap());
+        assert_eq!(from_stored_completion(&stored).unwrap(), proto);
+        for resource in [json!({}), json!({"name": "object", "generation": "1"})] {
+            let status = from_stored_completion(&StoredCompletion::from(resource)).unwrap_err();
+            assert_eq!(status.code(), tonic::Code::FailedPrecondition);
+            assert_eq!(
+                status.message(),
+                "Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead"
+            );
+            assert!(status.details().is_empty());
+        }
+        for unrecognized in [json!(null), json!("bytes"), json!([256])] {
+            assert_internal(
+                from_stored_completion(&StoredCompletion::from(unrecognized)),
+                "Invalid upload completion",
+            );
+        }
+    }
+
     #[test]
     fn unreadable_resources_are_internal_errors_with_their_cause() {
-        assert!(
-            std::error::Error::source(&assert_internal(
-                from_completion(None),
-                "Missing upload completion"
-            ))
-            .is_none()
-        );
         for value in [
             json!({"proto": [1]}),
             json!("bytes"),
@@ -181,8 +202,7 @@ mod tests {
             json!([-1]),
             json!([255]),
         ] {
-            let status =
-                assert_internal(from_completion(Some(&value)), "Invalid upload completion");
+            let status = assert_internal(from_completion(&value), "Invalid upload completion");
             assert!(std::error::Error::source(&status).is_some(), "{value}");
         }
         for value in [

@@ -202,6 +202,13 @@ impl From<crate::storage::ResumableError> for ApiError {
             }
             // The recorded refusal is a bare text page without cache fields.
             ResumableError::Overrun(overrun) => Self::session_protocol(overrun.to_string()),
+            // A session the gRPC API completed stores no JSON resource to answer with. The owner
+            // decided on 2026-11-29 to refuse it with 400, which Go, Java and C++ do not retry
+            // (they retry 408, 429 and 5xx), as no retry changes a completed upload; 404 and 410
+            // would tell them to start the upload again.
+            error @ ResumableError::CompletedElsewhere(_) => {
+                Self::session_protocol(error.to_string())
+            }
             ResumableError::Object(error) => error.into(),
         }
     }

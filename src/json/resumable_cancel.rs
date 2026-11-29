@@ -1,9 +1,6 @@
 use super::ApiError;
 use crate::bounded_body::read_body;
-use crate::cause::BackendFailure;
-use crate::storage::{
-    Catalog, ResumableError, ResumableOptions, SessionState, failure::object_unavailable,
-};
+use crate::storage::{Catalog, ResumableError, ResumableOptions, SessionState};
 use hyper::{Request, body::Body};
 use serde_json::Value;
 
@@ -42,13 +39,10 @@ pub(crate) async fn cancel_response<B: Body + Unpin>(
 async fn completion(catalog: &Catalog, id: &str, bucket: &str) -> Result<Cancellation, ApiError> {
     let session = catalog.resumable_session(id, bucket).await?;
     match session.state {
-        SessionState::Complete(completion) => completion
-            .into_value()
-            .map(|resource| Cancellation::Completed {
-                resource,
-                options: Box::new(session.options),
-            })
-            .ok_or_else(|| object_unavailable(BackendFailure::MissingCompletion).into()),
+        SessionState::Complete(completion) => Ok(Cancellation::Completed {
+            resource: completion.into_json_resource()?,
+            options: Box::new(session.options),
+        }),
         SessionState::Active
         | SessionState::Cancelled
         | SessionState::Aborted

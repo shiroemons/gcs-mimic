@@ -176,9 +176,11 @@ impl From<ResumableError> for Error {
             ),
             ResumableError::Cancelled => Self::new(XmlCode::CancelledUpload, error.to_string()),
             ResumableError::Invalid(message) => Self::invalid(message),
-            ResumableError::Overrun(_) | ResumableError::InvalidContentRange => {
-                Self::invalid(error.to_string())
-            }
+            // A session the gRPC API completed is refused with 400 as on the JSON session URI,
+            // which the clients do not retry.
+            ResumableError::Overrun(_)
+            | ResumableError::InvalidContentRange
+            | ResumableError::CompletedElsewhere(_) => Self::invalid(error.to_string()),
         }
     }
 }

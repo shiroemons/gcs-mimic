@@ -23,13 +23,12 @@ use super::upload_drive::{
 };
 use crate::{
     acl::Projection,
-    cause::BackendFailure,
     csek::CustomerKey,
     input::InputError,
     object::{ObjectError, ObjectKey, ObjectRecord, media_headers::CUSTOM_METADATA_PREFIX},
     storage::{
         ChunkEnd, ChunkWait, Overrun, Progress, ResumableChunk, ResumableError, ResumableOptions,
-        SessionId, SessionLease, SessionState, Written, failure::object_unavailable,
+        SessionId, SessionLease, SessionState, Written,
     },
     time_format::TimeOutOfRange,
 };
@@ -577,10 +576,7 @@ pub(crate) async fn transfer(
     if let SessionState::Complete(completion) = &session.state {
         let view = session.options.view()?;
         // Completing a session stores its resource in the same transaction.
-        let completion = completion
-            .clone()
-            .into_value()
-            .ok_or_else(|| object_unavailable(BackendFailure::MissingCompletion))?;
+        let completion = completion.clone().into_json_resource()?;
         drop(lease);
         return view
             .respond(ctx, completion, Links::Stored)

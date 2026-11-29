@@ -560,16 +560,6 @@ details: none
 -- named object status: same as direct
 -- anonymous caller: same as direct
 
-== ObjectError::Unavailable(MissingCompletion)
--- direct
-code: Unavailable (14)
-message: "Object storage is unavailable: internal storage failure (private backend details withheld)"
-details: none
--- named object: same as direct
--- object status: same as direct
--- named object status: same as direct
--- anonymous caller: same as direct
-
 == ObjectError::Unavailable(private cause)
 -- direct
 code: Unavailable (14)
@@ -1100,6 +1090,20 @@ details: none
 -- via ServiceError
 code: InvalidArgument (3)
 message: "Invalid request.  There were 10 byte(s) (or more) in the request body.  There should have been 4 byte(s) according to the Content-Range header."
+details: none
+-- anonymous caller, via ServiceError: same as via ServiceError
+
+== ResumableError::CompletedElsewhere(SessionUri)
+-- via ServiceError
+code: FailedPrecondition (9)
+message: "Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead"
+details: none
+-- anonymous caller, via ServiceError: same as via ServiceError
+
+== ResumableError::CompletedElsewhere(Grpc)
+-- via ServiceError
+code: FailedPrecondition (9)
+message: "Upload was completed over gRPC, and this session URI cannot report that result; get the object instead"
 details: none
 -- anonymous caller, via ServiceError: same as via ServiceError
 

@@ -25,7 +25,6 @@ pub(crate) use catalog::xml_multipart;
 pub(crate) use catalog::CopyReplay;
 pub(crate) use catalog::DataDirState;
 pub(crate) use catalog::Page;
-pub(crate) use catalog::ResumableError;
 #[cfg(test)]
 pub(crate) use catalog::ResumableSession;
 pub(crate) use catalog::SessionId;
@@ -42,6 +41,7 @@ pub use catalog::{
 pub(crate) use catalog::{
     ChunkEnd, ChunkWait, Overrun, Progress, ResumableChunk, SessionLease, Written,
 };
+pub(crate) use catalog::{CompletedThrough, ResumableError};
 pub(crate) use catalog::{CopyReplaySource, ReplayInvocation, UploadCheck};
 pub(crate) use catalog::{DerivedDestination, DerivedRequestGuard, DerivedSource, DerivedTransfer};
 pub(crate) use catalog::{

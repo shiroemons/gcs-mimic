@@ -29,7 +29,7 @@ use crate::{
     },
     page_token::PageTokenError,
     percent::{MalformedEncoding, QueryError},
-    storage::{ListQueryError, Overrun, ResumableError},
+    storage::{CompletedThrough, ListQueryError, Overrun, ResumableError},
     time_format::TimeOutOfRange,
     url::UrlError,
 };
@@ -400,11 +400,6 @@ pub(crate) fn object_cases() -> Vec<Case<ObjectError>> {
             ObjectError::Unavailable(BackendFailure::CatalogClosed.into()),
         ),
         case(
-            "Unavailable(MissingCompletion)",
-            ObjectError::Unavailable(BackendFailure::MissingCompletion.into()),
-        )
-        .logging(UNCLASSIFIED),
-        case(
             "Unavailable(private cause)",
             ObjectError::Unavailable("database is locked: /secret token=private".into()),
         )
@@ -631,6 +626,14 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
                 }),
             ),
             case(
+                "CompletedElsewhere(SessionUri)",
+                ResumableError::CompletedElsewhere(CompletedThrough::SessionUri),
+            ),
+            case(
+                "CompletedElsewhere(Grpc)",
+                ResumableError::CompletedElsewhere(CompletedThrough::Grpc),
+            ),
+            case(
                 "Invalid",
                 ResumableError::Invalid("Upload offset 7 does not match the session".into()),
             ),
@@ -645,6 +648,7 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
             ResumableError::Cancelled => "Cancelled",
             ResumableError::InvalidContentRange => "InvalidContentRange",
             ResumableError::Overrun(_) => "Overrun",
+            ResumableError::CompletedElsewhere(_) => "CompletedElsewhere",
             ResumableError::Invalid(_) => "Invalid",
             ResumableError::Object(_) => "Object",
         },
@@ -654,6 +658,7 @@ pub(crate) fn resumable_cases() -> Vec<Case<ResumableError>> {
             "Cancelled",
             "InvalidContentRange",
             "Overrun",
+            "CompletedElsewhere",
             "Invalid",
             "Object",
         ],
@@ -942,10 +947,6 @@ pub(crate) fn guidance_failures() -> Vec<(ObjectError, &'static str)> {
         (
             SessionBusy,
             "Object storage is unavailable: upload session is busy; wait for the current request to finish before sending another request for this session, or increase catalog_wait_timeout_ms (for example, 60000)",
-        ),
-        (
-            MissingCompletion,
-            "Object storage is unavailable: internal storage failure (private backend details withheld)",
         ),
     ];
     let mut failures: Vec<_> = cases
