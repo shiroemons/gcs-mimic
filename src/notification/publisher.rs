@@ -154,10 +154,14 @@ impl Endpoint {
             return Err(PublishError::Status(status));
         }
         let response: serde_json::Value = serde_json::from_slice(&bytes)?;
-        if response.get("messageIds")
+        let acknowledged = response
+            .get("messageIds")
             .and_then(serde_json::Value::as_array)
-            .is_none_or(|ids| !matches!(ids.as_slice(), [id] if id.as_str().is_some_and(|id| !id.is_empty())))
-        {
+            .is_some_and(|ids| match ids.as_slice() {
+                [id] => id.as_str().is_some_and(|id| !id.is_empty()),
+                _ => false,
+            });
+        if !acknowledged {
             return Err(PublishError::Acknowledgement);
         }
         Ok(())

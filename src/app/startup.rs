@@ -337,15 +337,29 @@ impl ListenerSetting {
     }
 }
 
-async fn bind_primary(config: &Config) -> Result<PrimaryListener, Diagnostics> {
-    #[cfg(unix)]
+#[cfg(unix)]
+async fn bind_unix(path: &std::path::Path) -> Result<PrimaryListener, Diagnostics> {
     use crate::diagnostics::RuntimeFailure as _;
+    let listener = server::unix::Listener::bind(path).await.map_err(|error| {
+        Diagnostics::error(
+            DiagnosticSource::Listener,
+            "unix_socket",
+            format!(
+                "Cannot bind Unix socket ({:?}); use a new short pathname in an existing private 0700 directory owned by the server user; never reuse an existing entry.",
+                error.kind()
+            ),
+        )
+    })?;
+    Ok(PrimaryListener::Unix {
+        listener,
+        path: path.to_owned(),
+    })
+}
+
+async fn bind_primary(config: &Config) -> Result<PrimaryListener, Diagnostics> {
     if let Some(_path) = config.unix_socket() {
         #[cfg(unix)]
-        return server::unix::Listener::bind(_path).await.map(|listener| PrimaryListener::Unix { listener, path: _path.to_owned() }).map_err(|error| {
-            Diagnostics::error(DiagnosticSource::Listener, "unix_socket", format!(
-                "Cannot bind Unix socket ({:?}); use a new short pathname in an existing private 0700 directory owned by the server user; never reuse an existing entry.", error.kind()))
-        });
+        return bind_unix(_path).await;
         #[cfg(not(unix))]
         return Err(Diagnostics::error(
             DiagnosticSource::Listener,

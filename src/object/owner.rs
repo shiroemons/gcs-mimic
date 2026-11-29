@@ -32,7 +32,10 @@ impl ObjectOwner {
     pub(crate) fn is_principal(&self, identity: Option<&Identity>) -> bool {
         // The local creator only labels permissive-era objects; it is never a caller, even if a
         // registry somehow held its id.
-        matches!(self, Self::Principal { id, .. } if id != LOCAL_CREATOR_ID && identity.is_some_and(|identity| identity.id() == id))
+        let Self::Principal { id, .. } = self else {
+            return false;
+        };
+        id != LOCAL_CREATOR_ID && identity.is_some_and(|identity| identity.id() == id)
     }
 
     pub(crate) fn preserve_grant(&self, entries: &mut Vec<AclEntry>) {
