@@ -233,25 +233,25 @@ pub(crate) async fn stream_upload(
 }
 
 /// A SHA-256 the client declared for a body, checked against the bytes as they stream past.
-struct Sha256Check {
+pub(crate) struct Sha256Check {
     hasher: ring::digest::Context,
     expected: [u8; 32],
 }
 
 impl Sha256Check {
-    fn new(expected: [u8; 32]) -> Self {
+    pub(crate) fn new(expected: [u8; 32]) -> Self {
         Self {
             hasher: ring::digest::Context::new(&ring::digest::SHA256),
             expected,
         }
     }
 
-    fn update(&mut self, bytes: &[u8]) {
+    pub(crate) fn update(&mut self, bytes: &[u8]) {
         self.hasher.update(bytes);
     }
 
     /// `ChecksumMismatch` when the streamed bytes hash to another value.
-    fn verify(self) -> Result<(), ObjectError> {
+    pub(crate) fn verify(self) -> Result<(), ObjectError> {
         if self.hasher.finish().as_ref() == self.expected {
             Ok(())
         } else {

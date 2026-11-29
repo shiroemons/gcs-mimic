@@ -69,8 +69,57 @@ impl Fixture {
             .body(RequestBody::Buffered(Full::new(Bytes::from(body)))).unwrap()
     }
 
+    /// A header-signed chunked upload framed by HTTP alone that declares its decoded length and signs
+    /// `payload` as its `x-amz-content-sha256`.
+    fn plain_request(&self, bytes: &[u8], payload: &str) -> Request<RequestBody> {
+        let date = timestamp(self.state.clock.now()).unwrap();
+        let scope = format!("{}/auto/s3/aws4_request", &date[..8]);
+        let mut key = hmac::Key::new(hmac::HMAC_SHA256, format!("AWS4{}", self.secret).as_bytes());
+        for part in scope.split('/') {
+            key = hmac::Key::new(
+                hmac::HMAC_SHA256,
+                hmac::sign(&key, part.as_bytes()).as_ref(),
+            );
+        }
+        let signed = "host;x-amz-content-sha256;x-amz-date;x-amz-decoded-content-length";
+        let canonical = format!(
+            "PUT\n/bucket/object\n\nhost:localhost\nx-amz-content-sha256:{payload}\nx-amz-date:{date}\nx-amz-decoded-content-length:{}\n\n{signed}\n{payload}",
+            bytes.len()
+        );
+        let signature = sign(
+            &key,
+            &format!(
+                "AWS4-HMAC-SHA256\n{date}\n{scope}\n{}",
+                crate::hashing::encode_lower(
+                    digest::digest(&digest::SHA256, canonical.as_bytes()).as_ref()
+                )
+            ),
+        );
+        let authorization = format!(
+            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}",
+            self.access_id
+        );
+        Request::builder()
+            .method("PUT")
+            .uri("/bucket/object")
+            .header("host", "localhost")
+            .header("x-amz-content-sha256", payload)
+            .header("x-amz-date", &date)
+            .header("x-amz-decoded-content-length", bytes.len())
+            // A decoded length outside aws-chunked framing is accepted only on a chunked body.
+            .header("transfer-encoding", "chunked")
+            .header("authorization", authorization)
+            .body(RequestBody::Buffered(Full::new(Bytes::copy_from_slice(
+                bytes,
+            ))))
+            .unwrap()
+    }
+
     async fn upload(&self, bytes: &[u8]) -> Result<Response<ResponseBody>, Error> {
-        let request = self.request(bytes);
+        self.send(self.request(bytes)).await
+    }
+
+    async fn send(&self, request: Request<RequestBody>) -> Result<Response<ResponseBody>, Error> {
         let (activity, _) = tokio::sync::watch::channel(Default::default());
         let ctx = RequestCtx {
             uri: &crate::percent::EMPTY_REQUEST_URI,
@@ -191,6 +240,55 @@ async fn signed_chunk_upload_write_tail_flush_and_sync_failures_preserve_resourc
         before
     );
     reopened.close().await.unwrap();
+}
+
+/// A decoded-length upload framed by HTTP alone is checked against a declared digest only: a
+/// matching digest and an unsigned payload store the body, and another digest refuses it and
+/// keeps the stored object.
+#[tokio::test]
+async fn decoded_length_uploads_compare_only_a_declared_digest() {
+    let fixture = Fixture::new(None).await;
+    let digest_of = |bytes: &[u8]| {
+        crate::hashing::encode_lower(digest::digest(&digest::SHA256, bytes).as_ref())
+    };
+    for (body, payload) in [
+        (&b"declared body"[..], digest_of(b"declared body")),
+        (b"unsigned body", "UNSIGNED-PAYLOAD".to_owned()),
+    ] {
+        let response = fixture
+            .send(fixture.plain_request(body, &payload))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{payload}");
+        let (_, mut reader) = fixture
+            .state
+            .catalog
+            .open_object(live("bucket", "object"), Default::default(), PERMISSIVE)
+            .await
+            .unwrap();
+        assert_eq!(reader.next_chunk().await.unwrap().unwrap(), body);
+    }
+    let before = fixture
+        .state
+        .catalog
+        .get_object(live("bucket", "object"), Default::default(), PERMISSIVE)
+        .await
+        .unwrap();
+    let error = fixture
+        .send(fixture.plain_request(b"tampered body", &digest_of(b"declared body")))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(error.code, XmlCode::BadDigest);
+    assert_eq!(
+        fixture
+            .state
+            .catalog
+            .get_object(live("bucket", "object"), Default::default(), PERMISSIVE)
+            .await
+            .unwrap(),
+        before
+    );
 }
 
 #[tokio::test]
