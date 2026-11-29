@@ -158,14 +158,14 @@ mod tests {
     /// the error names the first unsupported one.
     #[test]
     fn the_first_unsupported_field_in_request_order_is_named() {
-        let source = crate::json::object_tests::record();
+        let source = crate::json::tests::object::record();
         let parsed = derived_metadata(br#"{"name":"o","id":"x","selfLink":"y"}"#, &source);
         assert_eq!(parsed.err(), Some(ApiError::unsupported_object("id")));
     }
 
     #[test]
     fn storage_class_callers_keep_error_contracts() {
-        let source = crate::json::object_tests::record();
+        let source = crate::json::tests::object::record();
         let mut snapshots = Vec::new();
         for class in ["RAPID", "standard", "UNKNOWN"] {
             let insert = serde_json::json!({"name":"bucket","storageClass":class}).to_string();
@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn metadata_too_large_to_inherit_fails_before_a_copy_starts() {
-        let mut source = crate::json::object_tests::record();
+        let mut source = crate::json::tests::object::record();
         source.content_disposition = Some("x".repeat(41 * 1024));
         assert!(derived_metadata(b"", &source).is_err());
         assert!(derived_metadata(b"{\"contentType\":\"text/plain\"}", &source).is_ok());
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn metadata_edits_cannot_add_up_past_what_a_copy_may_inherit() {
-        let mut record = crate::json::object_tests::record();
+        let mut record = crate::json::tests::object::record();
         let edit = |update: ObjectMetadataUpdate, record: &mut ObjectRecord| {
             update.apply_to_existing(record, std::time::SystemTime::UNIX_EPOCH)
         };
@@ -334,8 +334,8 @@ mod tests {
 
     #[test]
     fn empty_body_inherits_and_explicit_resource_replaces_metadata_without_source_holds() {
-        assert!(derived_metadata(b"\x0bnull", &crate::json::object_tests::record()).is_err());
-        let mut source = crate::json::object_tests::record();
+        assert!(derived_metadata(b"\x0bnull", &crate::json::tests::object::record()).is_err());
+        let mut source = crate::json::tests::object::record();
         source.metadata.insert("source".into(), "value".into());
         source.event_based_hold = crate::object::Hold::Held;
         let DerivedMetadata {
@@ -373,7 +373,7 @@ mod tests {
 
     #[test]
     fn blank_and_empty_metadata_resources_inherit_like_an_absent_body() {
-        let mut source = crate::json::object_tests::record();
+        let mut source = crate::json::tests::object::record();
         source.metadata.insert("k".into(), "v".into());
         source.content_language = Some("en".into());
         let inherited = derived_metadata(b"", &source).unwrap();
@@ -409,7 +409,7 @@ mod tests {
     /// would, which the rewrite route once serialized again and parsed.
     #[test]
     fn a_held_resource_reads_like_its_serialized_text() {
-        let source = crate::json::object_tests::record();
+        let source = crate::json::tests::object::record();
         for text in [
             r#"{"contentType":"a/b","metadata":{"a":0.1,"b":-0.0,"c":1E7,"d":1.0E-4,"e":18446744073709551615,"g":"é\u0001\"","h":[1],"i":{"x":1},"j":null}}"#,
             r#"{"md5Hash":"AAAAAAAAAAAAAAAAAAAAAA==","crc32c":"AAAAAA==","storageClass":"NEARLINE"}"#,
@@ -431,7 +431,7 @@ mod tests {
 
     #[test]
     fn output_only_size_is_ignored_and_a_generation_needs_a_name() {
-        let source = crate::json::object_tests::record();
+        let source = crate::json::tests::object::record();
         let sized = derived_metadata(br#"{"size":"999","contentType":"a/b"}"#, &source)
             .unwrap()
             .update;

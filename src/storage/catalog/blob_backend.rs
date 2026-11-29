@@ -15,7 +15,7 @@ use std::{
 };
 
 #[cfg(all(test, unix))]
-mod durability_tests;
+mod tests;
 
 #[derive(Clone, Copy)]
 pub(super) enum ReadAccess {

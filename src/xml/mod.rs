@@ -29,8 +29,6 @@ mod cors;
 mod document;
 pub(crate) mod envelope;
 mod error_mapping;
-#[cfg(test)]
-mod error_tests;
 pub(crate) mod extension_headers;
 mod header_kind;
 use header_kind::HeaderKind;
@@ -38,9 +36,9 @@ pub(crate) mod list;
 pub(crate) mod multipart;
 mod name_encoding;
 #[cfg(test)]
-mod render_tests;
-#[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tests;
 pub(crate) use cors::{cors, note_default_cors_fallback, warn_unconfigured_cors};
 pub(crate) mod post;
 pub(crate) mod put;

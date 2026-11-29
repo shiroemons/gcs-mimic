@@ -81,13 +81,13 @@ recorded in SPEC-EVENT-HOLD-WIRE.
 - Before implementation, both ordinary SDK retention configuration journeys
   failed with 400 badRequest for unsupported retentionPolicy.
 - `cargo check --all-targets --locked --offline`: PASS before tests.
-- `cargo test --locked --offline --lib storage::resumable_http_tests::retention`:
+- `cargo test --locked --offline --lib storage::tests::resumable_http::retention`:
   PASS, four wire tests covering configuration, range, lock, permissions,
   restart, all scoped mutation paths, XML PUT, injected-clock expiry and holds.
-- `cargo test --locked --offline --lib storage::catalog_tests::retention_schema_migration_preserves_existing_buckets`:
+- `cargo test --locked --offline --lib storage::tests::catalog::retention_schema_migration_preserves_existing_buckets`:
   PASS, additive schema 24-to-25 migration preserves bucket metadata.
 - Event-based hold release (2026-11-18):
-  `bash scripts/with-test-tmpdir.sh cargo test --locked --lib -- storage::resumable_http_tests::retention storage::catalog::object_hold storage::catalog::lifecycle::tests::releasing_an_event_based_hold grpc::v2::update_object::event_hold_release grpc::v1::tests::legacy_updates_releasing`:
+  `bash scripts/with-test-tmpdir.sh cargo test --locked --lib -- storage::tests::resumable_http::retention storage::catalog::object_hold storage::catalog::lifecycle::tests::releasing_an_event_based_hold grpc::v2::update_object::event_hold_release grpc::v1::tests::legacy_updates_releasing`:
   PASS, 13 tests. They cover the JSON PATCH and PUT releases, the omitted
   deadline while held, Storage v2 and legacy v1 updates, the schema 56-to-57
   migration and restart, and Lifecycle Delete waiting for the restarted

@@ -1,6 +1,8 @@
 use super::*;
 use std::io;
 
+pub(crate) mod golden;
+
 #[test]
 fn sqlite_failure_without_a_message_displays_its_ffi_source() {
     let error =

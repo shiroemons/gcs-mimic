@@ -507,18 +507,8 @@ impl Storage {
 }
 
 #[cfg(test)]
-mod list_tests;
-#[cfg(test)]
-mod mask_tests;
-#[cfg(test)]
-mod order_tests;
-#[cfg(test)]
 mod request_refusals;
-#[cfg(test)]
-mod soft_deleted_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod transcoding_tests;

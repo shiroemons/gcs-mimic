@@ -558,7 +558,7 @@ mod tests {
         bucket.versioning = crate::bucket::Versioning::Enabled;
         bucket.default_event_based_hold = true;
         bucket.metageneration = 2;
-        let mut object = json::object_tests::record();
+        let mut object = json::tests::object::record();
         object.content_encoding = Some("gzip".into());
         object.content_disposition = Some("attachment".into());
         object.content_language = Some("en".into());

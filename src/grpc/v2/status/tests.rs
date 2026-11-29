@@ -1,5 +1,8 @@
 use super::*;
 
+mod domain;
+mod golden;
+
 fn rpc_status(status: &Status) -> RpcStatus {
     RpcStatus::decode(status.details()).unwrap()
 }

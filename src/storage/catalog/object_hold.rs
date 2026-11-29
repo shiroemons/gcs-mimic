@@ -10,9 +10,6 @@ use super::sql;
 use crate::object::Hold;
 use rusqlite::{Row, types::Type};
 
-#[cfg(test)]
-mod release_tests;
-
 /// Schema 48. Rows written earlier read as unset (0) or held (1): a stored 0 cannot show
 /// whether the hold was ever set, and reporting a `false` that Cloud Storage might not have
 /// reported would be invented information.

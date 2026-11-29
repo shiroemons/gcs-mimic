@@ -108,8 +108,8 @@ assertions and do not complete the pending parent cases listed afterward.
 | All four variants, 201 XML and existing unchanged redirect Location | `every_policy_variant_preserves_created_xml_and_redirect_responses` |
 | All four variants, scoped IAM grant/revocation under PAP and UBLA | `every_policy_variant_rechecks_scoped_iam_under_pap_and_ubla` |
 | Mixed header/version denial, explicit anonymous and local no-policy Authorization paths | `policy_credentials_never_mix_with_headers_or_partial_versions_and_anonymous_extension_is_explicit` |
-| Four variants, initial/tail write, flush and sync faults; old record/bytes/count, staging cleanup and restart | `xml::post::failure_tests::policy_variants_keep_old_objects_after_write_flush_and_sync_failures` |
-| Both HMAC variants, closed catalog typed cause and 503 without fallback | `xml::post::failure_tests::hmac_policy_backend_failure_retains_cause_and_never_returns_anonymous` |
+| Four variants, initial/tail write, flush and sync faults; old record/bytes/count, staging cleanup and restart | `xml::post::tests::failure::policy_variants_keep_old_objects_after_write_flush_and_sync_failures` |
+| Both HMAC variants, closed catalog typed cause and 503 without fallback | `xml::post::tests::failure::hmac_policy_backend_failure_retains_cause_and_never_returns_anonymous` |
 | Independent published SHA1 digest, with negative V4 derivation comparison | `auth::signature::verify::tests::legacy_policy_hmac_sha1_matches_rfc2202_without_v4_derivation` |
 
 ## Verification

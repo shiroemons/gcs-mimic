@@ -3,7 +3,7 @@ use crate::storage::catalog::resumable::encode_options;
 use crate::storage::test_fixtures::{PERMISSIVE, body, live, read_all, version};
 use crate::test_support::{TestDir, eventually_async};
 
-mod owner_tests;
+mod owner;
 
 #[tokio::test]
 async fn deletion_serializes_with_appendable_finalization_on_disk_and_ram() {

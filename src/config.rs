@@ -31,8 +31,6 @@ mod setting;
 mod storage;
 #[cfg(test)]
 mod test_support;
-#[cfg(test)]
-mod unix_tests;
 use crate::auth::AuthProfile;
 #[cfg(test)]
 use crate::auth::Verification;

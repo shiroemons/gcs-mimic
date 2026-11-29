@@ -15,6 +15,8 @@ use pb::bidi_write_object_response::WriteStatus;
 use pb::query_write_status_response::WriteStatus as QueriedStatus;
 use std::sync::Arc;
 
+mod message;
+
 const FIRST: [u8; 32] = [1; 32];
 const SECOND: [u8; 32] = [2; 32];
 

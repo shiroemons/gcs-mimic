@@ -42,7 +42,7 @@ mod tests {
 
     #[test]
     fn a_composite_keeps_its_count_only_in_the_same_location_and_class() {
-        let mut source = crate::json::object_tests::record();
+        let mut source = crate::json::tests::object::record();
         assert_eq!(
             derived_component_count(&source, source.storage_class, DestinationLocation::Same),
             None

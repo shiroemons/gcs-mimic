@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::UNIX_EPOCH;
 
 mod authority;
+mod reclaim;
 
 /// Object rows are read by position, so each declared position must name the column the
 /// statement selects there: reordering, adding or removing a column fails here.
@@ -45,8 +46,8 @@ async fn object_columns_match_their_positions() {
 #[tokio::test]
 async fn bucket_settings_migrate_supported_catalogs() {
     use crate::storage::catalog::test_support as common;
-    use crate::storage::catalog_tests::bucket;
     use crate::storage::test_fixtures::{assert_current_schema, downgraded};
+    use crate::storage::tests::catalog::bucket;
     use crate::test_support::TestDir;
     for version in [4, 5, 6, 7] {
         let dir = TestDir::new();

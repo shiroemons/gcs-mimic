@@ -28,8 +28,6 @@ use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
 use super::fault::{self, Step};
 
 mod list_query;
-#[cfg(test)]
-mod reclaim_tests;
 pub(super) mod retention;
 pub(crate) use list_query::{FoldersAsPrefixes, ListQueryError};
 

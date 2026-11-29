@@ -21,6 +21,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+pub(crate) mod object;
+
 #[track_caller]
 fn request(method: Method, path: &str) -> Result<BucketRequest, ApiError> {
     route(

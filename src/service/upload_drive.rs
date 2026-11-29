@@ -15,8 +15,6 @@ use std::{future::Future, io};
 use tokio::sync::{mpsc, watch};
 
 #[cfg(test)]
-mod session_wait_tests;
-#[cfg(test)]
 mod tests;
 
 pub(crate) type UploadSender = mpsc::Sender<Result<UploadChunk, io::Error>>;

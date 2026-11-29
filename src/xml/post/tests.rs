@@ -4,6 +4,8 @@ use std::assert_matches;
 
 use crate::base64::encode as base64;
 
+mod failure;
+
 fn encode(value: &serde_json::Value) -> String {
     base64(value.to_string().as_bytes())
 }

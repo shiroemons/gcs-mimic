@@ -1,8 +1,5 @@
 //! Cached, static SQL shared by catalog operations.
 
-#[cfg(test)]
-mod write_tx_tests;
-
 use crate::bucket::name::BucketKey;
 use rusqlite::{
     Connection, OptionalExtension, Params, Row,

@@ -41,8 +41,6 @@ use std::{
 mod policy;
 use super::put::length_range::LengthRange;
 use policy::{Credentials, PolicyForm};
-#[cfg(test)]
-mod failure_tests;
 
 /// All non-file fields together, which bounds the policy document as well. They stay in memory
 /// until the file part starts, so a field's name and map entry count too: nothing else would stop

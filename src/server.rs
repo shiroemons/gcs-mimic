@@ -42,8 +42,4 @@ struct Shared {
 }
 
 #[cfg(test)]
-mod catalog_wait_tests;
-#[cfg(test)]
-mod protocol_tests;
-#[cfg(test)]
-mod xml_read_tests;
+mod tests;

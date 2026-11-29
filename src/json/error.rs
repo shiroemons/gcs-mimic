@@ -555,8 +555,6 @@ impl ApiError {
 }
 
 mod domain;
-#[cfg(test)]
-mod domain_tests;
 
 impl From<InputError> for ApiError {
     fn from(input: InputError) -> Self {
@@ -897,9 +895,6 @@ impl JsonErrorResponse for ApiError {
         response
     }
 }
-
-#[cfg(test)]
-mod golden_tests;
 
 #[cfg(test)]
 mod tests;

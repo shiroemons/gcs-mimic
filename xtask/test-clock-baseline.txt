@@ -8,8 +8,8 @@ src/storage/catalog/admin/publication/reseed/tests.rs	3
 src/storage/catalog/admin/reset/tests.rs	1
 src/storage/catalog/admin/tests.rs	4
 src/storage/catalog/derived/tests.rs	1
-src/storage/resumable_http_tests.rs	4
-src/storage/resumable_lifecycle_tests.rs	1
+src/storage/tests/resumable_http.rs	4
+src/storage/tests/resumable_lifecycle.rs	1
 tests/common/mod.rs	3
 tests/it_admin/admin_http.rs	1
 tests/it_import_seed/seed.rs	2

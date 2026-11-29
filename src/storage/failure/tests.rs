@@ -2,6 +2,8 @@ use super::test_support::guidance_failures;
 use super::*;
 use std::assert_matches;
 
+pub(crate) mod public_source;
+
 #[test]
 fn object_error_keeps_authorization_from_catalog() {
     let denied = || {

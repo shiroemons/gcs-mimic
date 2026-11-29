@@ -402,4 +402,4 @@ impl From<QueryError> for Error {
 }
 
 #[cfg(test)]
-mod golden_tests;
+mod tests;
