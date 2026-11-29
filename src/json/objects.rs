@@ -939,24 +939,27 @@ pub(super) fn object_resource_fields(
     );
     // Fields follow the order of recorded Cloud Storage responses. Fields those responses did
     // not contain follow them, in an order that has not been verified.
+    // `concat` sizes each string once from its parts.
+    let generation = object.generation.to_string();
+    let id = [&object.bucket, "/", &object.name, "/", &generation].concat();
+    let self_link = [base, "/", &path].concat();
+    let media_link = [
+        base,
+        "/download/",
+        &path,
+        "?generation=",
+        &generation,
+        "&alt=media",
+    ]
+    .concat();
     let mut value = Map::from_iter([
         ("kind".into(), "storage#object".into()),
-        (
-            "id".into(),
-            format!("{}/{}/{}", object.bucket, object.name, object.generation).into(),
-        ),
-        ("selfLink".into(), format!("{base}/{path}").into()),
-        (
-            "mediaLink".into(),
-            format!(
-                "{base}/download/{path}?generation={}&alt=media",
-                object.generation
-            )
-            .into(),
-        ),
+        ("id".into(), id.into()),
+        ("selfLink".into(), self_link.into()),
+        ("mediaLink".into(), media_link.into()),
         ("name".into(), object.name.as_str().into()),
         ("bucket".into(), object.bucket.as_str().into()),
-        ("generation".into(), object.generation.to_string().into()),
+        ("generation".into(), generation.into()),
         (
             "metageneration".into(),
             object.metageneration.to_string().into(),
