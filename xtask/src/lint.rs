@@ -13,6 +13,7 @@ use crate::Verdict;
 use serde_json::Value;
 
 mod error_format;
+mod fmt_overflow;
 mod layers;
 mod ratchet;
 mod test_clock;
@@ -358,7 +359,12 @@ fn gate(root: &Path) -> Result<Verdict> {
     let test_clock_problems = test_clock_gate(root)?;
     let layer_problems = layers::check(root)?;
     let layout_problems = test_layout::check(root)?;
-    for problem in layer_problems.iter().chain(&layout_problems) {
+    let overflow_problems = fmt_overflow::check(root)?;
+    for problem in layer_problems
+        .iter()
+        .chain(&layout_problems)
+        .chain(&overflow_problems)
+    {
         eprintln!("error: {problem}");
     }
     findings.extend(scan.findings);
@@ -391,7 +397,8 @@ fn gate(root: &Path) -> Result<Verdict> {
         && ratchet_problems.is_empty()
         && test_clock_problems.is_empty()
         && layer_problems.is_empty()
-        && layout_problems.is_empty();
+        && layout_problems.is_empty()
+        && overflow_problems.is_empty();
     if passed {
         println!(
             "lint: 0 new production violations; {ratcheted_count} ratcheted findings; {suppressions}; test wall-clock calls within {}",
@@ -399,12 +406,13 @@ fn gate(root: &Path) -> Result<Verdict> {
         );
     } else {
         eprintln!(
-            "lint failed: {} production violations, {} suppression problems, {} test wall-clock problems, {} module layer table problems, {} test layout problems; {suppressions}",
+            "lint failed: {} production violations, {} suppression problems, {} test wall-clock problems, {} module layer table problems, {} test layout problems, {} unformatted statements; {suppressions}",
             violations.len() + usize::from(missing_helper.is_some()) + ratchet_problems.len(),
             scan.problems.len(),
             test_clock_problems.len(),
             layer_problems.len(),
-            layout_problems.len()
+            layout_problems.len(),
+            overflow_problems.len()
         );
         eprintln!(
             "Fix each finding, or justify it with `#[expect(<lint>, reason = \"...\")]` or `{SUPPRESSION_SYNTAX}`."
@@ -2556,7 +2564,7 @@ let s = \"// xtask-lint: allow(text::nope)\";
             .into_iter()
             .chain(RATCHETED_CLIPPY_LINTS)
             .chain(TEXT_RULES)
-            .chain([test_layout::RULE])
+            .chain([test_layout::RULE, fmt_overflow::RULE])
             .chain(DOCUMENTED_WORKSPACE_LINTS)
             .collect();
         for rule in &rules {
