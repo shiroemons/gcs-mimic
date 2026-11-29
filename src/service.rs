@@ -80,7 +80,7 @@ impl From<resource::Error> for ServiceError {
             resource::Error::Input(error) => Self::Input(error),
             resource::Error::Project(error) => Self::Project(error),
             resource::Error::Time(error) => Self::Time(error),
-            resource::Error::Catalog(error) => Self::Catalog(error),
+            resource::Error::Metadata(error) => Self::Catalog(error.into()),
         }
     }
 }

@@ -209,6 +209,13 @@ impl From<ObjectError> for Status {
     }
 }
 
+/// A bucket setting refusal answers as the catalog error of the same wording.
+impl From<crate::bucket::InvalidMetadata> for Status {
+    fn from(error: crate::bucket::InvalidMetadata) -> Self {
+        CatalogError::from(error).into()
+    }
+}
+
 /// Every bucket catalog failure picks its gRPC code here; the text it shares with the JSON API
 /// comes from [`wording`].
 impl From<CatalogError> for Status {

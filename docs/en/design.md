@@ -64,7 +64,10 @@ decoding (`hashing::decode_hash`), bucket creation from resource members
 (`bucket::resource`), media and upload headers (`object::media_headers`,
 `object::upload_headers`) and the streaming multipart parser (`multipart`). Bucket creation
 returns `service::ServiceError`. Each adapter maps rejected input, project, catalog and time
-errors directly. Admin and filesystem import build native defaults with `BucketRecord::default_for`,
+errors directly. Bucket setting parsers that read no catalog state (the `bucket::resource`
+members, lifecycle, Autoclass, CORS, storage class, location, public access prevention and
+retention conversions) return `bucket::InvalidMetadata`, which converts to the
+`CatalogError` variant of the same wording, so either answers alike on every protocol. Admin and filesystem import build native defaults with `BucketRecord::default_for`,
 which exposes only the project and timestamp failures those callers can encounter.
 Upload headers, stored media headers, bounded request bodies and multipart framing also
 preserve their typed errors through the protocol mappings. A resumable writer keeps its

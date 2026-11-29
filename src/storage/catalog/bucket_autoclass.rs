@@ -80,11 +80,11 @@ pub(super) fn update(
         }
         record.autoclass = config;
     }
-    autoclass::validate_bucket(
+    Ok(autoclass::validate_bucket(
         record.autoclass.as_ref(),
         update.storage_class.unwrap_or(record.storage_class),
         lifecycle,
-    )
+    )?)
 }
 
 /// The storage class a new object generation receives in `bucket`.
@@ -130,7 +130,7 @@ mod tests {
         let invalid = vec![json!({"action":{"type":"Delete"},"condition":{"age":-1}})];
         // Requested rules are validated where they are parsed.
         let error = LifecycleRules::from_values(&invalid).unwrap_err();
-        assert!(matches!(error, CatalogError::Metadata(_)));
+        assert!(matches!(error, crate::bucket::InvalidMetadata::Metadata(_)));
         // A library caller passing back unreadable stored rules gets the same input error.
         let mut record = bucket("lifecycle-bucket", "project");
         record.lifecycle = BucketLifecycle::from_stored(invalid.clone());

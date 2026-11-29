@@ -78,6 +78,7 @@ leaf_sources!(
     crate::task::JobPanicked,
     crate::fsutil::FsError,
     crate::acl::AclError,
+    crate::bucket::InvalidMetadata,
     crate::auth::InvalidUploadSnapshot,
     crate::auth::PolicyDecodeError,
     crate::auth::signature::VerificationError,

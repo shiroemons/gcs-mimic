@@ -26,7 +26,7 @@ pub(crate) use location::{Location, LocationKind};
 crate::choice::string_enum! {
     table
     /// A storage class with a canonical API name. `from_name` keeps the reason a name was
-    /// refused, and `FromStr` returns the `CatalogError` bucket requests use.
+    /// refused, and `FromStr` returns the [`InvalidMetadata`] bucket requests use.
     #[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
     #[serde(try_from = "String")]
     pub enum StorageClass as pub as_str {
@@ -91,11 +91,17 @@ impl ClassLocationConflict {
     }
 }
 
-impl From<ClassLocationConflict> for CatalogError {
+impl From<ClassLocationConflict> for InvalidMetadata {
     fn from(conflict: ClassLocationConflict) -> Self {
         Self::Metadata(crate::metadata_error::MetadataError::ClassLocation(
             conflict,
         ))
+    }
+}
+
+impl From<ClassLocationConflict> for CatalogError {
+    fn from(conflict: ClassLocationConflict) -> Self {
+        InvalidMetadata::from(conflict).into()
     }
 }
 
@@ -114,21 +120,21 @@ pub(crate) enum InvalidStorageClass {
     Unknown,
 }
 
-impl From<InvalidStorageClass> for CatalogError {
+impl From<InvalidStorageClass> for InvalidMetadata {
     fn from(error: InvalidStorageClass) -> Self {
         match error {
             InvalidStorageClass::RequiresZone => {
                 Self::Metadata(crate::metadata_error::MetadataError::StorageClassRequiresZone)
             }
             InvalidStorageClass::Unknown => {
-                Self::InvalidMetadata("The storage class you specified is not valid.".into())
+                Self::Invalid("The storage class you specified is not valid.".into())
             }
         }
     }
 }
 
 impl FromStr for StorageClass {
-    type Err = CatalogError;
+    type Err = InvalidMetadata;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         Ok(Self::from_name(value)?)
@@ -491,14 +497,14 @@ pub(crate) struct CorsRule {
     pub(crate) max_age_seconds: Option<i32>,
 }
 
-pub(crate) fn cors_from_value(value: &serde_json::Value) -> Result<Vec<CorsRule>, CatalogError> {
-    let invalid = || CatalogError::InvalidMetadata("Invalid bucket CORS configuration".into());
+pub(crate) fn cors_from_value(value: &serde_json::Value) -> Result<Vec<CorsRule>, InvalidMetadata> {
+    let invalid = || InvalidMetadata::Invalid("Invalid bucket CORS configuration".into());
     let values = value.as_array().ok_or_else(invalid)?;
     let rules = values
         .iter()
         .map(|value| {
             let value = value.as_object().ok_or_else(invalid)?;
-            let strings = |field| -> Result<Vec<String>, CatalogError> {
+            let strings = |field| -> Result<Vec<String>, InvalidMetadata> {
                 match value.get(field) {
                     None => Ok(Vec::new()),
                     Some(value) => value
@@ -524,7 +530,7 @@ pub(crate) fn cors_from_value(value: &serde_json::Value) -> Result<Vec<CorsRule>
                     .transpose()?,
             })
         })
-        .collect::<Result<Vec<_>, CatalogError>>()?;
+        .collect::<Result<Vec<_>, InvalidMetadata>>()?;
     validate_cors(&rules)?;
     Ok(rules)
 }
@@ -555,7 +561,7 @@ pub(crate) fn cors_value(rules: &[CorsRule]) -> serde_json::Value {
 
 /// Cloud Storage documents no limit on CORS rules, so only the input's own bound (a request body
 /// or a gRPC message) limits how many arrive.
-pub(crate) fn validate_cors(rules: &[CorsRule]) -> Result<(), CatalogError> {
+pub(crate) fn validate_cors(rules: &[CorsRule]) -> Result<(), InvalidMetadata> {
     for rule in rules {
         if !rule.origin.iter().all(|origin| valid_cors_origin(origin))
             || !rule.method.iter().all(|method| valid_cors_method(method))
@@ -565,7 +571,7 @@ pub(crate) fn validate_cors(rules: &[CorsRule]) -> Result<(), CatalogError> {
                 .all(|name| valid_cors_response_header(name))
             || rule.max_age_seconds.is_some_and(|seconds| seconds < 0)
         {
-            return Err(CatalogError::InvalidMetadata(
+            return Err(InvalidMetadata::Invalid(
                 "Invalid bucket CORS configuration".into(),
             ));
         }
@@ -614,13 +620,13 @@ pub(crate) fn valid_label(value: &str, part: LabelPart) -> bool {
         })
 }
 
-pub(crate) fn validate_storage_class(storage_class: &str) -> Result<StorageClass, CatalogError> {
+pub(crate) fn validate_storage_class(storage_class: &str) -> Result<StorageClass, InvalidMetadata> {
     storage_class.parse()
 }
 
-pub(crate) fn validate_update_storage_class(class: &str) -> Result<StorageClass, CatalogError> {
+pub(crate) fn validate_update_storage_class(class: &str) -> Result<StorageClass, InvalidMetadata> {
     StorageClass::from_name(class).map_err(|error| match error {
-        InvalidStorageClass::Unknown => CatalogError::Metadata(
+        InvalidStorageClass::Unknown => InvalidMetadata::Metadata(
             crate::metadata_error::MetadataError::InvalidUpdateStorageClass(class.into()),
         ),
         InvalidStorageClass::RequiresZone => error.into(),
@@ -657,14 +663,14 @@ impl SoftDeleteRetention {
 }
 
 impl TryFrom<i64> for SoftDeleteRetention {
-    type Error = CatalogError;
+    type Error = InvalidMetadata;
 
-    fn try_from(seconds: i64) -> Result<Self, CatalogError> {
+    fn try_from(seconds: i64) -> Result<Self, InvalidMetadata> {
         u64::try_from(seconds)
             .ok()
             .filter(|seconds| *seconds <= MAX_SOFT_DELETE_RETENTION_SECONDS)
             .map(Self)
-            .ok_or_else(|| CatalogError::InvalidMetadata(SOFT_DELETE_RANGE_MESSAGE.into()))
+            .ok_or_else(|| InvalidMetadata::Invalid(SOFT_DELETE_RANGE_MESSAGE.into()))
     }
 }
 
@@ -683,15 +689,15 @@ impl RetentionPeriod {
 }
 
 impl TryFrom<i64> for RetentionPeriod {
-    type Error = CatalogError;
+    type Error = InvalidMetadata;
 
-    fn try_from(seconds: i64) -> Result<Self, CatalogError> {
+    fn try_from(seconds: i64) -> Result<Self, InvalidMetadata> {
         u64::try_from(seconds)
             .ok()
             .filter(|seconds| *seconds < Self::LIMIT_SECONDS)
             .and_then(std::num::NonZeroU64::new)
             .map(Self)
-            .ok_or_else(|| CatalogError::InvalidMetadata(RETENTION_RANGE_MESSAGE.into()))
+            .ok_or_else(|| InvalidMetadata::Invalid(RETENTION_RANGE_MESSAGE.into()))
     }
 }
 
@@ -705,9 +711,39 @@ crate::choice::string_enum! {
         Inherited => "inherited",
         Enforced => "enforced",
     };
-    from_str(CatalogError, value => Err(CatalogError::InvalidMetadata(format!(
+    from_str(InvalidMetadata, value => Err(InvalidMetadata::Invalid(format!(
         "Invalid value for: {value} is not a valid value"
     ))))
+}
+
+/// Why a parser that reads no catalog state refuses a bucket setting: request validation, kept
+/// apart from the storage failures [`CatalogError`] also carries. `From` gives the
+/// [`CatalogError`] variant of the same wording, so an adapter answers either alike.
+///
+/// `pub` because it is the `FromStr` error of [`StorageClass`], which integration tests read
+/// through [`crate::object::ObjectRecord`]; the module itself stays private.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum InvalidMetadata {
+    /// A value Cloud Storage refuses, in its words: [`CatalogError::InvalidMetadata`].
+    #[error("{0}")]
+    Invalid(String),
+    /// A setting Cloud Storage accepts that the emulator does not model:
+    /// [`CatalogError::UnsupportedMetadata`].
+    #[error("{0}")]
+    Unsupported(String),
+    /// A refusal each adapter words in its own field vocabulary: [`CatalogError::Metadata`].
+    #[error(transparent)]
+    Metadata(crate::metadata_error::MetadataError),
+}
+
+impl From<InvalidMetadata> for CatalogError {
+    fn from(error: InvalidMetadata) -> Self {
+        match error {
+            InvalidMetadata::Invalid(message) => Self::InvalidMetadata(message),
+            InvalidMetadata::Unsupported(message) => Self::UnsupportedMetadata(message),
+            InvalidMetadata::Metadata(error) => Self::Metadata(error),
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -880,9 +916,7 @@ mod tests {
         for seconds in [i64::MIN, -1, 0, limit, i64::MAX] {
             assert_eq!(
                 RetentionPeriod::try_from(seconds),
-                Err(CatalogError::InvalidMetadata(
-                    RETENTION_RANGE_MESSAGE.into()
-                )),
+                Err(InvalidMetadata::Invalid(RETENTION_RANGE_MESSAGE.into())),
                 "{seconds}"
             );
         }
@@ -981,7 +1015,7 @@ mod tests {
         }
         assert_eq!(
             validate_storage_class("RAPID"),
-            Err(CatalogError::Metadata(
+            Err(InvalidMetadata::Metadata(
                 crate::metadata_error::MetadataError::StorageClassRequiresZone
             ))
         );
@@ -1023,7 +1057,7 @@ mod tests {
         for class in ["standard", "", "UNKNOWN", " STANDARD"] {
             assert_eq!(
                 validate_storage_class(class),
-                Err(CatalogError::InvalidMetadata(
+                Err(InvalidMetadata::Invalid(
                     "The storage class you specified is not valid.".into()
                 )),
                 "{class}"

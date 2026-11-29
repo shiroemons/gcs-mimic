@@ -30,12 +30,12 @@ impl Serialize for LifecycleSize {
 
 #[cfg(test)]
 mod tests {
-    use crate::bucket::{CatalogError, lifecycle::LifecycleRules};
+    use crate::bucket::{InvalidMetadata, lifecycle::LifecycleRules};
     use serde_json::{Value, json};
     use std::assert_matches;
 
     /// The values a bucket stores for the JSON `lifecycle` member `value`.
-    fn parse(value: &Value) -> Result<Vec<Value>, CatalogError> {
+    fn parse(value: &Value) -> Result<Vec<Value>, InvalidMetadata> {
         LifecycleRules::from_json(value).map(|rules| rules.to_values())
     }
 
@@ -137,7 +137,7 @@ mod tests {
             parse(
                 &json!({"rule":[{"action":{"type":"Delete"},"condition":{"matchesPattern":".*"}}]})
             ),
-            Err(crate::bucket::CatalogError::UnsupportedMetadata(_))
+            Err(InvalidMetadata::Unsupported(_))
         );
     }
 }

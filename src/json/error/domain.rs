@@ -128,6 +128,13 @@ impl From<crate::csek::CsekError> for ApiError {
     }
 }
 
+/// A bucket setting refusal answers as the catalog error of the same wording.
+impl From<crate::bucket::InvalidMetadata> for ApiError {
+    fn from(error: crate::bucket::InvalidMetadata) -> Self {
+        CatalogError::from(error).into()
+    }
+}
+
 impl From<CatalogError> for ApiError {
     fn from(error: CatalogError) -> Self {
         match error {

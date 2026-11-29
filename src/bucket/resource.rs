@@ -28,7 +28,7 @@ pub(crate) enum Error {
     #[error(transparent)]
     Time(#[from] crate::time_format::TimeOutOfRange),
     #[error(transparent)]
-    Catalog(#[from] super::CatalogError),
+    Metadata(#[from] super::InvalidMetadata),
 }
 
 /// The location the fake-gcs-server profile reports for every bucket.
@@ -297,7 +297,7 @@ pub(crate) fn parse_insert(
 pub(crate) fn parse_lifecycle(
     value: Option<&Value>,
     profile: CompatProfile,
-) -> Result<Option<LifecycleRules>, super::CatalogError> {
+) -> Result<Option<LifecycleRules>, super::InvalidMetadata> {
     match value {
         Some(Value::Array(_)) if profile == CompatProfile::Native => Ok(None),
         Some(value) => LifecycleRules::from_json(value).map(Some),
@@ -447,7 +447,7 @@ pub(crate) fn parse_public_access_prevention(
 
 pub(crate) fn parse_cors(
     value: Option<&Value>,
-) -> Result<Option<Vec<CorsRule>>, super::CatalogError> {
+) -> Result<Option<Vec<CorsRule>>, super::InvalidMetadata> {
     value
         .map(|value| {
             let rules = if value.is_null() {

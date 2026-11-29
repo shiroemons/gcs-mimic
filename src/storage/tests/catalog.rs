@@ -814,11 +814,11 @@ async fn bucket_put_uses_clock_and_rolls_back_invalid_replacement() {
     }
     std::assert_matches!(
         "UNKNOWN".parse::<crate::bucket::StorageClass>(),
-        Err(CatalogError::InvalidMetadata(_))
+        Err(crate::bucket::InvalidMetadata::Invalid(_))
     );
     std::assert_matches!(
         "RAPID".parse::<crate::bucket::StorageClass>(),
-        Err(CatalogError::Metadata(
+        Err(crate::bucket::InvalidMetadata::Metadata(
             crate::metadata_error::MetadataError::StorageClassRequiresZone
         ))
     );
@@ -938,7 +938,7 @@ async fn bucket_patch_uses_clock_and_rolls_back_invalid_merge() {
     );
     std::assert_matches!(
         "UNKNOWN".parse::<crate::bucket::StorageClass>(),
-        Err(CatalogError::InvalidMetadata(_))
+        Err(crate::bucket::InvalidMetadata::Invalid(_))
     );
     assert_eq!(
         catalog.get_bucket("patch-clock", PERMISSIVE).await.unwrap(),
