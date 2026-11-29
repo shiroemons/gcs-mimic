@@ -1,7 +1,7 @@
 //! Supported bucket locations, pinned to the official locations page checked in
 //! sdk-regional-locations.md.
 
-use super::CatalogError;
+use super::InvalidMetadata;
 use std::str::FromStr;
 
 const REGIONS: &[&str] = &[
@@ -117,11 +117,11 @@ impl Location {
 }
 
 impl FromStr for Location {
-    type Err = CatalogError;
+    type Err = InvalidMetadata;
 
-    fn from_str(value: &str) -> Result<Self, CatalogError> {
+    fn from_str(value: &str) -> Result<Self, InvalidMetadata> {
         Self::find(|name| name.eq_ignore_ascii_case(value)).ok_or_else(|| {
-            CatalogError::InvalidMetadata("The specified location constraint is not valid.".into())
+            InvalidMetadata::Invalid("The specified location constraint is not valid.".into())
         })
     }
 }
@@ -149,7 +149,7 @@ mod tests {
         for invalid in ["MARS-CENTRAL1", "US-CENTRAL1-A", "AU", "", " US"] {
             assert_eq!(
                 invalid.parse::<Location>(),
-                Err(CatalogError::InvalidMetadata(
+                Err(InvalidMetadata::Invalid(
                     "The specified location constraint is not valid.".into()
                 ))
             );

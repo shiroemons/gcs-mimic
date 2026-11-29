@@ -1,7 +1,8 @@
 //! Validated lifecycle metadata; execution belongs to the maintenance scheduler.
 
 use super::{
-    CatalogError, ClassLocationConflict, InvalidStorageClass, Location, LocationKind, StorageClass,
+    CatalogError, ClassLocationConflict, InvalidMetadata, InvalidStorageClass, Location,
+    LocationKind, StorageClass,
 };
 use crate::cause::BackendCause;
 use crate::metadata_error::{LifecycleExample, MetadataError};
@@ -184,7 +185,7 @@ impl LifecycleRules {
     /// Parses a JSON `lifecycle` member; null or a missing `rule` is no rules. Ruby's nulls and
     /// empty lists are dropped and unknown condition members are dropped, while
     /// `matchesPattern` stays for validation to refuse.
-    pub(crate) fn from_json(value: &Value) -> Result<Self, CatalogError> {
+    pub(crate) fn from_json(value: &Value) -> Result<Self, InvalidMetadata> {
         if value.is_null() {
             return Ok(Self::default());
         }
@@ -226,7 +227,7 @@ impl LifecycleRules {
     }
 
     /// Validates a JSON rule list as input.
-    pub(crate) fn from_values(values: &[Value]) -> Result<Self, CatalogError> {
+    pub(crate) fn from_values(values: &[Value]) -> Result<Self, InvalidMetadata> {
         validate(values)?;
         deserialize_rules(values)
             .map(Self)
@@ -343,23 +344,23 @@ fn deserialize_rules(values: &[Value]) -> Result<Vec<LifecycleRule>, serde_json:
     values.iter().map(LifecycleRule::deserialize).collect()
 }
 
-fn invalid_rule(error: &serde_json::Error) -> CatalogError {
-    CatalogError::InvalidMetadata(format!("Invalid lifecycle rule: {error}"))
+fn invalid_rule(error: &serde_json::Error) -> InvalidMetadata {
+    InvalidMetadata::Invalid(format!("Invalid lifecycle rule: {error}"))
 }
 
-fn invalid(field: &str, example: impl Into<LifecycleExample>) -> CatalogError {
-    CatalogError::Metadata(MetadataError::Lifecycle {
+fn invalid(field: &str, example: impl Into<LifecycleExample>) -> InvalidMetadata {
+    InvalidMetadata::Metadata(MetadataError::Lifecycle {
         field: field.into(),
         example: example.into(),
     })
 }
 
-fn validate_class(value: &str, field: &str) -> Result<(), CatalogError> {
+fn validate_class(value: &str, field: &str) -> Result<(), InvalidMetadata> {
     StorageClass::from_name(value)
         .map(|_| ())
         .map_err(|error| match error {
             InvalidStorageClass::RequiresZone => {
-                CatalogError::Metadata(MetadataError::LifecycleClass {
+                InvalidMetadata::Metadata(MetadataError::LifecycleClass {
                     field: field.into(),
                     value: value.into(),
                 })
@@ -386,7 +387,7 @@ const CONDITIONS: &[&str] = &[
     "sizeBelowBytes",
 ];
 
-pub(crate) fn validate(rules: &[Value]) -> Result<(), CatalogError> {
+pub(crate) fn validate(rules: &[Value]) -> Result<(), InvalidMetadata> {
     // `MAX_LIFECYCLE_RULES_PER_BUCKET` in the pinned `storage.proto`.
     if rules.len() > 100 {
         return Err(invalid("rule count (maximum 100)", "100 or fewer rules"));
@@ -407,9 +408,9 @@ pub(crate) fn validate(rules: &[Value]) -> Result<(), CatalogError> {
             kind,
             "Delete" | "SetStorageClass" | "AbortIncompleteMultipartUpload"
         ) {
-            return Err(CatalogError::Metadata(MetadataError::LifecycleActionType(
-                kind.into(),
-            )));
+            return Err(InvalidMetadata::Metadata(
+                MetadataError::LifecycleActionType(kind.into()),
+            ));
         }
         if kind == "SetStorageClass" {
             let class = action
@@ -435,7 +436,7 @@ pub(crate) fn validate(rules: &[Value]) -> Result<(), CatalogError> {
         let mut count = 0;
         for (field, value) in condition {
             if field == "matchesPattern" {
-                return Err(CatalogError::UnsupportedMetadata(format!(
+                return Err(InvalidMetadata::Unsupported(format!(
                     "lifecycle.condition.{field}"
                 )));
             }
@@ -446,14 +447,14 @@ pub(crate) fn validate(rules: &[Value]) -> Result<(), CatalogError> {
             if kind == "AbortIncompleteMultipartUpload"
                 && !matches!(field.as_str(), "age" | "matchesPrefix" | "matchesSuffix")
             {
-                return Err(CatalogError::Metadata(
+                return Err(InvalidMetadata::Metadata(
                     MetadataError::LifecycleAbortCondition,
                 ));
             }
             prefixes_suffixes += validate_condition(field, value, rule_index)?;
         }
         if count == 0 {
-            return Err(CatalogError::Metadata(
+            return Err(InvalidMetadata::Metadata(
                 MetadataError::LifecycleEmptyCondition,
             ));
         }
@@ -472,7 +473,7 @@ fn validate_condition(
     field: &str,
     value: &Value,
     rule_index: usize,
-) -> Result<usize, CatalogError> {
+) -> Result<usize, InvalidMetadata> {
     match field {
         "age" | "daysSinceCustomTime" | "daysSinceNoncurrentTime" | "numNewerVersions" => {
             if !value
@@ -570,7 +571,7 @@ pub(crate) fn validate_location(
     rules: &LifecycleRules,
     location: Location,
     project: &str,
-) -> Result<(), CatalogError> {
+) -> Result<(), InvalidMetadata> {
     rules
         .into_iter()
         .flat_map(LifecycleRule::storage_classes)
@@ -585,7 +586,7 @@ mod tests {
     use std::assert_matches;
 
     /// The values a bucket stores for the JSON `lifecycle` member `value`.
-    fn parse(value: &Value) -> Result<Vec<Value>, CatalogError> {
+    fn parse(value: &Value) -> Result<Vec<Value>, InvalidMetadata> {
         LifecycleRules::from_json(value).map(|rules| rules.to_values())
     }
 
@@ -701,11 +702,11 @@ mod tests {
         let invalid = [json!({"action":{"type":"unknown"},"condition":{"age":1}})];
         assert_matches!(
             LifecycleRules::from_values(&invalid),
-            Err(CatalogError::Metadata(_))
+            Err(InvalidMetadata::Metadata(_))
         );
         assert_matches!(
             parse(&json!({"rule":invalid})),
-            Err(CatalogError::Metadata(_))
+            Err(InvalidMetadata::Metadata(_))
         );
         assert_matches!(
             LifecycleRules::from_stored(&invalid),
@@ -748,7 +749,7 @@ mod tests {
         assert_matches!(
             parse(&json!({"rule":[{"action":{"type":"Delete"},
                 "condition":{"matchesPattern":"*.txt"}}]})),
-            Err(CatalogError::UnsupportedMetadata(_))
+            Err(InvalidMetadata::Unsupported(_))
         );
     }
 

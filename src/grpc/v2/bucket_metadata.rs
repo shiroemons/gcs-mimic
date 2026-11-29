@@ -156,8 +156,8 @@ pub(super) fn from_proto(
     clippy::wildcard_enum_match_arm,
     reason = "every other catalog error keeps the shared gRPC mapping"
 )]
-pub(super) fn input_error(error: CatalogError) -> Status {
-    match error {
+pub(super) fn input_error(error: impl Into<CatalogError>) -> Status {
+    match error.into() {
         // Names no field, so it keeps the shared mapping and its BadRequest.
         error @ CatalogError::Metadata(MetadataError::ClassLocation(_)) => error.into(),
         CatalogError::Metadata(reason) => {

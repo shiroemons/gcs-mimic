@@ -374,6 +374,12 @@ impl From<super::ConnectionUnavailable> for AdminError {
     }
 }
 
+impl From<crate::bucket::InvalidMetadata> for AdminError {
+    fn from(error: crate::bucket::InvalidMetadata) -> Self {
+        CatalogError::from(error).into()
+    }
+}
+
 impl From<CatalogError> for AdminError {
     fn from(error: CatalogError) -> Self {
         match error {

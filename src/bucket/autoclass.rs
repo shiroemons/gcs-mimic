@@ -5,7 +5,7 @@
 //! object in an enabled bucket stays in STANDARD storage.
 
 use super::{
-    CatalogError, StorageClass,
+    InvalidMetadata, StorageClass,
     lifecycle::{LifecycleAction, LifecycleRules},
 };
 use crate::metadata_error::MetadataError;
@@ -27,7 +27,7 @@ crate::choice::string_enum! {
         Nearline => "NEARLINE",
         Archive => "ARCHIVE",
     };
-    from_str(CatalogError, _ => Err(CatalogError::Metadata(MetadataError::AutoclassTerminal)));
+    from_str(InvalidMetadata, _ => Err(InvalidMetadata::Metadata(MetadataError::AutoclassTerminal)));
     serde(try_from_string)
 }
 
@@ -151,13 +151,13 @@ pub(crate) struct AutoclassUpdate {
     pub(crate) terminal_storage_class: Option<TerminalStorageClass>,
 }
 
-fn invalid(reason: &str) -> CatalogError {
-    CatalogError::InvalidMetadata(reason.into())
+fn invalid(reason: &str) -> InvalidMetadata {
+    InvalidMetadata::Invalid(reason.into())
 }
 
 /// Parse the JSON `autoclass` object. Output-only timestamps are ignored like other
 /// server-managed bucket fields, so SDKs can send back a resource they previously read.
-pub(crate) fn parse_json(value: &Value) -> Result<AutoclassUpdate, CatalogError> {
+pub(crate) fn parse_json(value: &Value) -> Result<AutoclassUpdate, InvalidMetadata> {
     if value.is_null() {
         // Clearing the configuration disables Autoclass.
         return Ok(AutoclassUpdate {
@@ -224,12 +224,12 @@ pub(crate) fn apply(
     current: Option<&Autoclass>,
     update: AutoclassUpdate,
     now: SystemTime,
-) -> Result<Option<Autoclass>, CatalogError> {
+) -> Result<Option<Autoclass>, InvalidMetadata> {
     let now = floor_micros(now);
     let currently_enabled = current.is_some_and(Autoclass::is_enabled);
     if !update.enabled.unwrap_or(currently_enabled) {
         if update.terminal_storage_class.is_some() {
-            return Err(CatalogError::Metadata(MetadataError::AutoclassDisabled));
+            return Err(InvalidMetadata::Metadata(MetadataError::AutoclassDisabled));
         }
         return Ok(if currently_enabled {
             Some(Autoclass {
@@ -284,18 +284,20 @@ pub(crate) fn validate_bucket(
     autoclass: Option<&Autoclass>,
     storage_class: StorageClass,
     lifecycle: &LifecycleRules,
-) -> Result<(), CatalogError> {
+) -> Result<(), InvalidMetadata> {
     if !autoclass.is_some_and(Autoclass::is_enabled) {
         return Ok(());
     }
     if storage_class != AUTOCLASS_STORAGE_CLASS {
-        return Err(CatalogError::Metadata(MetadataError::AutoclassStorageClass));
+        return Err(InvalidMetadata::Metadata(
+            MetadataError::AutoclassStorageClass,
+        ));
     }
     if lifecycle.into_iter().any(|rule| {
         matches!(rule.action, LifecycleAction::SetStorageClass(_))
             || !rule.condition.matches_storage_class.is_empty()
     }) {
-        return Err(CatalogError::Metadata(MetadataError::AutoclassLifecycle));
+        return Err(InvalidMetadata::Metadata(MetadataError::AutoclassLifecycle));
     }
     Ok(())
 }
@@ -388,10 +390,10 @@ mod tests {
             if bad["terminalStorageClass"].is_string() {
                 assert_eq!(
                     error,
-                    CatalogError::Metadata(MetadataError::AutoclassTerminal)
+                    InvalidMetadata::Metadata(MetadataError::AutoclassTerminal)
                 );
             } else {
-                assert_matches!(error, CatalogError::InvalidMetadata(_), "{bad}");
+                assert_matches!(error, InvalidMetadata::Invalid(_), "{bad}");
             }
         }
     }
@@ -455,7 +457,7 @@ mod tests {
         let just_before = at(10 + 86_399);
         assert_matches!(
             apply(Some(&disabled), enable(None), just_before),
-            Err(CatalogError::InvalidMetadata(_))
+            Err(InvalidMetadata::Invalid(_))
         );
         let reenabled = apply(Some(&disabled), enable(None), at(10 + 86_400))
             .unwrap()
@@ -475,7 +477,7 @@ mod tests {
                 },
                 at(20)
             ),
-            Err(CatalogError::Metadata(MetadataError::AutoclassDisabled))
+            Err(InvalidMetadata::Metadata(MetadataError::AutoclassDisabled))
         );
     }
 
