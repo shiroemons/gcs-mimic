@@ -1,13 +1,18 @@
 name: Foundation checks
 on:
   # Documentation-only changes run the documentation workflow instead; it runs
-  # the same scripts/check-docs.sh that check.sh runs here. Release workflows
-  # call this workflow directly, which these filters do not affect.
+  # the same scripts/check-docs.sh that check.sh runs here. The feature ledger
+  # counts as documentation: the server never reads it, and check-docs.sh runs
+  # every check of it, including cargo xtask compatibility check, which also
+  # matches its test IDs against the code. The rest of compatibility/ still runs
+  # these checks, because code reads it, such as the upstream JSON the server
+  # embeds. Release workflows call this workflow directly, which these filters
+  # do not affect.
   push:
     branches: [main]
-    paths-ignore: ['**/*.md', 'docs/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'compatibility/features.json']
   pull_request:
-    paths-ignore: ['**/*.md', 'docs/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'compatibility/features.json']
   workflow_dispatch:
   workflow_call:
     inputs:
