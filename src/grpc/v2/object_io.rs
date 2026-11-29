@@ -108,6 +108,13 @@ fn unknown_upload() -> Status {
 /// [`unknown_upload`]. That includes a session that expired: the catalog answers an expired
 /// session as a missing one and its maintenance deletes the expired row, so it cannot tell an ID
 /// that once named a session from one that never did.
+///
+/// A session that a JSON or XML session URI completed ([`ResumableError::CompletedElsewhere`])
+/// stores no Storage v2 object to answer with, so it answers FAILED_PRECONDITION, as the owner
+/// decided on 2026-11-29. Go, Java and C++ do not retry that code, the completed upload is a
+/// state of the system no retry changes, and CancelResumableWrite answers a completed session
+/// with it too (recorded 2026-11-18). No recording covers the case, so the status carries no
+/// ErrorInfo reason.
 pub(super) fn session_status(error: ResumableError) -> Status {
     match error {
         ResumableError::NotFound => unknown_upload(),
@@ -117,6 +124,7 @@ pub(super) fn session_status(error: ResumableError) -> Status {
             "Upload has already been terminated.",
             "GRPC_UPLOAD_ALREADY_TERMINATED",
         ),
+        ResumableError::CompletedElsewhere(_) => Status::failed_precondition(error.to_string()),
         ResumableError::Invalid(message) => Status::invalid_argument(message),
         ResumableError::InvalidContentRange | ResumableError::Overrun(_) => {
             Status::invalid_argument(error.to_string())
@@ -139,6 +147,7 @@ fn ended_session_status(error: ResumableError) -> Status {
         ),
         error @ (ResumableError::NotFound
         | ResumableError::Gone
+        | ResumableError::CompletedElsewhere(_)
         | ResumableError::Invalid(_)
         | ResumableError::InvalidContentRange
         | ResumableError::Overrun(_)

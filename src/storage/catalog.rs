@@ -34,9 +34,9 @@ pub(crate) mod fault;
 pub(crate) mod resumable;
 mod resumable_transfer;
 mod upload_replay;
-pub(crate) use resumable::ResumableError;
 #[cfg(test)]
 pub(crate) use resumable::ResumableSession;
+pub(crate) use resumable::{CompletedThrough, ResumableError};
 pub(crate) use resumable::{
     Overrun, Progress, ResumableOptions, SessionId, SessionLease, SessionState, StoredCompletion,
 };

@@ -193,10 +193,8 @@ pub(crate) fn corrupt_object(cause: &BackendCause) -> BackendNotice {
 /// backend text can contain paths or secrets, so only fixed diagnostics cross the protocol
 /// boundary.
 fn guidance(backend: &BackendCause) -> Option<(BackendFailure, &'static str)> {
-    if let Some(failure) = backend.failure()
-        && let Some(remedy) = failure.remedy()
-    {
-        return Some((failure, remedy));
+    if let Some(failure) = backend.failure() {
+        return Some((failure, failure.remedy()));
     }
     crate::diagnostics::emit(
         crate::diagnostics::LogLevel::Error,

@@ -285,7 +285,7 @@ impl Storage {
             let written = self.write_piece(lease, options, &mut call, piece).await?;
             let answer = match written {
                 Written::Complete(value) => finished(
-                    self.completed_resource(stored::from_completion(Some(&value))?, caller, bucket)
+                    self.completed_resource(stored::from_completion(&value)?, caller, bucket)
                         .await?,
                 ),
                 Written::Open(progress) => {

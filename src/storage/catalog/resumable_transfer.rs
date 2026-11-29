@@ -10,7 +10,6 @@ use super::{
     objects::{self, check_publication},
     system_time_micros, unix_micros,
 };
-use crate::cause::BackendFailure;
 use crate::hashing::{Hasher, Hashes};
 use crate::object::{Generation, ObjectError, ObjectRecord, ObjectTarget, UploadChunk};
 use crate::storage::catalog::{bucket_incarnation, sql};
@@ -324,9 +323,8 @@ impl Catalog {
                 .backend
                 .finish_draft(&lease.session.blob_id)
                 .map_err(object_unavailable)?;
-            return completion
-                .into_value()
-                .ok_or_else(|| object_unavailable(BackendFailure::MissingCompletion).into());
+            // This write rendered the stored form, so it belongs to the writing adapter.
+            return Ok(completion.into_value());
         }
         if matches!(&error, ResumableError::Object(error) if error.is_backend_failure()) {
             if self.0.storage.backend.is_memory() {

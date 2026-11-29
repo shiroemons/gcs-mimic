@@ -16,7 +16,6 @@ pub(crate) enum BackendFailure {
     FinalizationTimeout,
     CopyDeadline,
     SessionBusy,
-    MissingCompletion,
 }
 
 impl BackendFailure {
@@ -29,14 +28,13 @@ impl BackendFailure {
             Self::FinalizationTimeout => "upload finalization timed out",
             Self::CopyDeadline => "copy request deadline exceeded",
             Self::SessionBusy => "upload session is busy",
-            Self::MissingCompletion => "Completed upload session has no stored response",
         }
     }
 
-    /// What an operator can do about the failure, or `None` when there is nothing to advise.
-    /// Each adapter puts its own subject ("Object storage is unavailable: ") in front.
-    pub(crate) fn remedy(self) -> Option<&'static str> {
-        Some(match self {
+    /// What an operator can do about the failure. Each adapter puts its own subject
+    /// ("Object storage is unavailable: ") in front.
+    pub(crate) fn remedy(self) -> &'static str {
+        match self {
             Self::CatalogClosed => {
                 "catalog is closed; wait for the server to restart before retrying"
             }
@@ -58,8 +56,7 @@ impl BackendFailure {
             Self::SessionBusy => {
                 "upload session is busy; wait for the current request to finish before sending another request for this session, or increase catalog_wait_timeout_ms (for example, 60000)"
             }
-            Self::MissingCompletion => return None,
-        })
+        }
     }
 }
 

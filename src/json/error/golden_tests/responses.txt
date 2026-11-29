@@ -1358,30 +1358,6 @@ body: 370 bytes, no final newline
 -- media download: same as response
 -- anonymous caller: same as response
 
-== ObjectError::Unavailable(MissingCompletion)
--- response
-503 Service Unavailable
-content-type: application/json; charset=UTF-8
-cache-control: no-cache, no-store, max-age=0, must-revalidate
-pragma: no-cache
-body: 358 bytes, no final newline
-{
-  "error": {
-    "code": 503,
-    "message": "Object storage is unavailable: internal storage failure (private backend details withheld)",
-    "errors": [
-      {
-        "message": "Object storage is unavailable: internal storage failure (private backend details withheld)",
-        "domain": "global",
-        "reason": "backendError"
-      }
-    ]
-  }
-}
--- named object: same as response
--- media download: same as response
--- anonymous caller: same as response
-
 == ObjectError::Unavailable(private cause)
 -- response
 503 Service Unavailable
@@ -2607,6 +2583,20 @@ Failed to parse Content-Range header.
 content-type: text/plain; charset=utf-8
 body: 143 bytes, no final newline
 Invalid request.  There were 10 byte(s) (or more) in the request body.  There should have been 4 byte(s) according to the Content-Range header.
+
+== ResumableError::CompletedElsewhere(SessionUri)
+-- response
+400 Bad Request
+content-type: text/plain; charset=utf-8
+body: 114 bytes, no final newline
+Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead
+
+== ResumableError::CompletedElsewhere(Grpc)
+-- response
+400 Bad Request
+content-type: text/plain; charset=utf-8
+body: 102 bytes, no final newline
+Upload was completed over gRPC, and this session URI cannot report that result; get the object instead
 
 == ResumableError::Invalid
 -- response

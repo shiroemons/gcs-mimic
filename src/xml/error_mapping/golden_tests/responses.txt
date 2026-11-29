@@ -754,20 +754,6 @@ body: 199 bytes, no final newline
 -- anonymous caller, via ServiceError: same as direct
 -- named object, via ServiceError: same as direct
 
-== ObjectError::Unavailable(MissingCompletion)
--- direct
-503 Service Unavailable
-content-type: application/xml; charset=UTF-8
-content-length: 193
-cache-control: private, max-age=0
-body: 193 bytes, no final newline
-<?xml version='1.0' encoding='UTF-8'?><Error><Code>ServiceUnavailable</Code><Message>Object storage is unavailable: internal storage failure (private backend details withheld)</Message></Error>
--- anonymous caller: same as direct
--- named object: same as direct
--- via ServiceError: same as direct
--- anonymous caller, via ServiceError: same as direct
--- named object, via ServiceError: same as direct
-
 == ObjectError::Unavailable(private cause)
 -- direct
 503 Service Unavailable
@@ -1452,6 +1438,28 @@ content-length: 243
 cache-control: private, max-age=0
 body: 243 bytes, no final newline
 <?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Invalid request.  There were 10 byte(s) (or more) in the request body.  There should have been 4 byte(s) according to the Content-Range header.</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::CompletedElsewhere(SessionUri)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 214
+cache-control: private, max-age=0
+body: 214 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload was completed through a JSON or XML session URI, and gRPC cannot report that result; call GetObject instead</Message></Error>
+-- anonymous caller: same as direct
+-- named object: same as direct
+
+== ResumableError::CompletedElsewhere(Grpc)
+-- direct
+400 Bad Request
+content-type: application/xml; charset=UTF-8
+content-length: 202
+cache-control: private, max-age=0
+body: 202 bytes, no final newline
+<?xml version='1.0' encoding='UTF-8'?><Error><Code>InvalidArgument</Code><Message>Upload was completed over gRPC, and this session URI cannot report that result; get the object instead</Message></Error>
 -- anonymous caller: same as direct
 -- named object: same as direct
 

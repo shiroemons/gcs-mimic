@@ -402,13 +402,6 @@ fn object_cases() -> Vec<Case<ObjectError>> {
                 ),
             ),
             (
-                "Unavailable(MissingCompletion)",
-                plain(
-                    Code::Unavailable,
-                    "Object storage is unavailable: internal storage failure (private backend details withheld)",
-                ),
-            ),
-            (
                 "Unavailable(private cause)",
                 plain(
                     Code::Unavailable,
