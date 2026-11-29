@@ -178,20 +178,28 @@ fn validate_list_query(request: &pb::ListObjectsRequest, max_results: usize) -> 
             })
             .sum::<usize>()
     };
-    let query_len = format!("prefix=&delimiter=&pageToken=&maxResults={max_results}&versions={}&includeTrailingDelimiter={}", request.versions, request.include_trailing_delimiter).len()
-        + encoded_len(&request.prefix) + encoded_len(&request.delimiter) + encoded_len(&request.page_token);
+    let fixed_len = format!(
+        "prefix=&delimiter=&pageToken=&maxResults={max_results}&versions={}&includeTrailingDelimiter={}",
+        request.versions, request.include_trailing_delimiter
+    )
+    .len();
+    let query_len = fixed_len
+        + encoded_len(&request.prefix)
+        + encoded_len(&request.delimiter)
+        + encoded_len(&request.page_token);
     let uri_len = "/storage/v1/b//o?".len() + encoded_len(&request.bucket) + query_len;
     // The pinned http URI parser checks this limit before the JSON query parser runs.
     if uri_len > usize::from(u16::MAX) - 1 {
         return Err(Status::invalid_argument("Invalid list request"));
     }
     if query_len > crate::percent::MAX_QUERY_BYTES {
-        return Err(Status::invalid_argument(
-            "Invalid object listing or page token; use the token with its original query",
-        ));
+        return Err(Status::invalid_argument(INVALID_LIST_TOKEN));
     }
     Ok(())
 }
+
+const INVALID_LIST_TOKEN: &str =
+    "Invalid object listing or page token; use the token with its original query";
 
 /// Which projects a legacy ListBuckets covers. The reference lists every bucket when the
 /// request names no project; strict callers then see only projects where they may list, so
@@ -715,11 +723,9 @@ impl Storage {
             ..Default::default()
         };
         if !r.page_token.is_empty() {
-            query.cursor = Some(page_token::decode_object_page_token(
-                &r.page_token, &query,
-            ).map_err(|_| Status::invalid_argument(
-                "Invalid object listing or page token; use the token with its original query",
-            ))?);
+            let cursor = page_token::decode_object_page_token(&r.page_token, &query)
+                .map_err(|_| Status::invalid_argument(INVALID_LIST_TOKEN))?;
+            query.cursor = Some(cursor);
         }
         let page = self
             .state

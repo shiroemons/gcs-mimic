@@ -167,7 +167,10 @@ pub(super) fn auth_error(error: AuthError) -> Status {
 
 // Keep dispatch and forwarding in sync; a misspelled wire name rejects that RPC as unsupported.
 macro_rules! storage_methods {
-    ($($wire:ident => $method:ident($request:ty $(,)?) -> $response:ty, route |$r:ident| $routes:expr;)*) => {
+    ($(
+        $wire:ident => $method:ident($request:ty $(,)?) -> $response:ty,
+        route |$r:ident| $routes:expr;
+    )*) => {
         pub(crate) fn known_method(path: &str) -> bool {
             path.strip_prefix("/google.storage.v2.Storage/")
                 .is_some_and(|method| matches!(method, $(stringify!($wire))|*))
@@ -199,43 +202,77 @@ macro_rules! storage_methods {
     };
 }
 
+// rustfmt leaves macro input as written, so each entry wraps its route onto a line of its own.
 storage_methods! {
-    DeleteBucket => delete_bucket(pb::DeleteBucketRequest) -> (), route |r| Routes::Request(&[Route::Bucket(Some(r.name.as_str()))]);
-    GetBucket => get_bucket(pb::GetBucketRequest) -> pb::Bucket, route |r| Routes::Request(&[Route::Bucket(Some(r.name.as_str()))]);
-    CreateBucket => create_bucket(pb::CreateBucketRequest) -> pb::Bucket, route |r| Routes::Request(&[Route::Project(r.bucket.as_ref().map_or(r.parent.as_str(), |b| b.project.as_str()))]);
-    ListBuckets => list_buckets(pb::ListBucketsRequest) -> pb::ListBucketsResponse, route |r| Routes::Request(&[Route::Project(&r.parent)]);
+    DeleteBucket => delete_bucket(pb::DeleteBucketRequest) -> (),
+        route |r| Routes::Request(&[Route::Bucket(Some(r.name.as_str()))]);
+    GetBucket => get_bucket(pb::GetBucketRequest) -> pb::Bucket,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.name.as_str()))]);
+    CreateBucket => create_bucket(pb::CreateBucketRequest) -> pb::Bucket,
+        route |r| Routes::Request(&[Route::Project(
+            r.bucket.as_ref().map_or(r.parent.as_str(), |b| b.project.as_str()),
+        )]);
+    ListBuckets => list_buckets(pb::ListBucketsRequest) -> pb::ListBucketsResponse,
+        route |r| Routes::Request(&[Route::Project(&r.parent)]);
     LockBucketRetentionPolicy => lock_bucket_retention_policy(
         pb::LockBucketRetentionPolicyRequest,
-    ) -> pb::Bucket, route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
-    GetIamPolicy => get_iam_policy(iam::GetIamPolicyRequest) -> iam::Policy, route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
-    SetIamPolicy => set_iam_policy(iam::SetIamPolicyRequest) -> iam::Policy, route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
+    ) -> pb::Bucket,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    GetIamPolicy => get_iam_policy(iam::GetIamPolicyRequest) -> iam::Policy,
+        route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
+    SetIamPolicy => set_iam_policy(iam::SetIamPolicyRequest) -> iam::Policy,
+        route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
     TestIamPermissions => test_iam_permissions(
         iam::TestIamPermissionsRequest,
-    ) -> iam::TestIamPermissionsResponse, route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
-    UpdateBucket => update_bucket(pb::UpdateBucketRequest) -> pb::Bucket, route |r| Routes::Request(&[Route::Bucket(r.bucket.as_ref().map(|b| b.name.as_str()))]);
-    ComposeObject => compose_object(pb::ComposeObjectRequest) -> pb::Object, route |r| Routes::Request(&[Route::Bucket(r.destination.as_ref().map(|o| o.bucket.as_str()))]);
-    DeleteObject => delete_object(pb::DeleteObjectRequest) -> (), route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
-    RestoreObject => restore_object(pb::RestoreObjectRequest) -> pb::Object, route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    ) -> iam::TestIamPermissionsResponse,
+        route |r| Routes::Request(&[Route::Bucket(Some(routing::iam_bucket(&r.resource)))]);
+    UpdateBucket => update_bucket(pb::UpdateBucketRequest) -> pb::Bucket,
+        route |r| Routes::Request(&[Route::Bucket(r.bucket.as_ref().map(|b| b.name.as_str()))]);
+    ComposeObject => compose_object(pb::ComposeObjectRequest) -> pb::Object,
+        route |r| Routes::Request(&[Route::Bucket(
+            r.destination.as_ref().map(|o| o.bucket.as_str()),
+        )]);
+    DeleteObject => delete_object(pb::DeleteObjectRequest) -> (),
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    RestoreObject => restore_object(pb::RestoreObjectRequest) -> pb::Object,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
     CancelResumableWrite => cancel_resumable_write(
         pb::CancelResumableWriteRequest,
-    ) -> pb::CancelResumableWriteResponse, route |_r| Routes::Upload;
-    GetObject => get_object(pb::GetObjectRequest) -> pb::Object, route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
-    ReadObject => read_object(pb::ReadObjectRequest) -> Self::ReadObjectStream, route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    ) -> pb::CancelResumableWriteResponse,
+        route |_r| Routes::Upload;
+    GetObject => get_object(pb::GetObjectRequest) -> pb::Object,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    ReadObject => read_object(pb::ReadObjectRequest) -> Self::ReadObjectStream,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
     BidiReadObject => bidi_read_object(
         Streaming<pb::BidiReadObjectRequest>,
-    ) -> Self::BidiReadObjectStream, route |_r| Routes::Deferred;
-    UpdateObject => update_object(pb::UpdateObjectRequest) -> pb::Object, route |r| Routes::Request(&[Route::Bucket(r.object.as_ref().map(|o| o.bucket.as_str()))]);
-    WriteObject => write_object(Streaming<pb::WriteObjectRequest>) -> pb::WriteObjectResponse, route |_r| Routes::Deferred;
+    ) -> Self::BidiReadObjectStream,
+        route |_r| Routes::Deferred;
+    UpdateObject => update_object(pb::UpdateObjectRequest) -> pb::Object,
+        route |r| Routes::Request(&[Route::Bucket(r.object.as_ref().map(|o| o.bucket.as_str()))]);
+    WriteObject => write_object(Streaming<pb::WriteObjectRequest>) -> pb::WriteObjectResponse,
+        route |_r| Routes::Deferred;
     BidiWriteObject => bidi_write_object(
         Streaming<pb::BidiWriteObjectRequest>,
-    ) -> Self::BidiWriteObjectStream, route |_r| Routes::Deferred;
-    ListObjects => list_objects(pb::ListObjectsRequest) -> pb::ListObjectsResponse, route |r| Routes::Request(&[Route::Bucket(Some(r.parent.as_str()))]);
-    RewriteObject => rewrite_object(pb::RewriteObjectRequest) -> pb::RewriteResponse, route |_r| Routes::Deferred;
+    ) -> Self::BidiWriteObjectStream,
+        route |_r| Routes::Deferred;
+    ListObjects => list_objects(pb::ListObjectsRequest) -> pb::ListObjectsResponse,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.parent.as_str()))]);
+    RewriteObject => rewrite_object(pb::RewriteObjectRequest) -> pb::RewriteResponse,
+        route |_r| Routes::Deferred;
     StartResumableWrite => start_resumable_write(
         pb::StartResumableWriteRequest,
-    ) -> pb::StartResumableWriteResponse, route |r| Routes::Request(&[Route::Bucket(r.write_object_spec.as_ref().and_then(|s| s.resource.as_ref()).map(|o| o.bucket.as_str()))]);
+    ) -> pb::StartResumableWriteResponse,
+        route |r| Routes::Request(&[Route::Bucket(
+            r.write_object_spec
+                .as_ref()
+                .and_then(|s| s.resource.as_ref())
+                .map(|o| o.bucket.as_str()),
+        )]);
     QueryWriteStatus => query_write_status(
         pb::QueryWriteStatusRequest,
-    ) -> pb::QueryWriteStatusResponse, route |_r| Routes::Upload;
-    MoveObject => move_object(pb::MoveObjectRequest) -> pb::Object, route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
+    ) -> pb::QueryWriteStatusResponse,
+        route |_r| Routes::Upload;
+    MoveObject => move_object(pb::MoveObjectRequest) -> pb::Object,
+        route |r| Routes::Request(&[Route::Bucket(Some(r.bucket.as_str()))]);
 }

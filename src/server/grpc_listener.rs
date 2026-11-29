@@ -168,6 +168,12 @@ impl ConnectionPhase {
         }
     }
 
+    /// Whether GOAWAY went out after a deadline or for shutdown, so that stream activity no
+    /// longer changes the phase or its deadline.
+    fn is_draining(&self) -> bool {
+        matches!(self, Self::Draining | Self::Stopping)
+    }
+
     /// Moves to the phase that `streams`, the open stream count after some stream activity, puts
     /// the connection in.
     fn after_stream_activity(&mut self, streams: usize, slots: &Arc<SlotReclaim>) {
@@ -324,24 +330,24 @@ async fn serve_with_service<S, F>(
     let idle = tokio::time::sleep_until(header_read.deadline_from(since));
     tokio::pin!(idle);
     let mut phase = ConnectionPhase::Handshake;
+    // rustfmt leaves `select!` input as written, so the arms keep their lines short by hand and
+    // leave their diagnostics to the functions below.
     loop {
         tokio::select! {
             biased;
             result = &mut connection => {
                 if let Err(error) = result {
-                    let (event, message) = if error.is_timeout() {
-                        (Event::GrpcKeepaliveTimeout, "gRPC peer did not acknowledge an HTTP/2 keepalive ping; check the client connection or raise header_read_timeout_ms, for example 60000".to_owned())
-                    } else {
-                        (Event::GrpcConnectionFailed, format!("gRPC connection failed; {}", client_advice(scheme)))
-                    };
-                    crate::diagnostics::emit(crate::diagnostics::LogLevel::Warn, event, serde_json::json!({"message":message,"cause":error.to_string()}));
+                    log_connection_failure(&error, scheme);
                 }
                 break;
             }
             Ok(()) = stopping.changed() => {
-                let deadline = Instant::now() + shutdown_grace(peer_wait, config.shutdown_timeout());
+                let grace = shutdown_grace(peer_wait, config.shutdown_timeout());
+                let deadline = Instant::now() + grace;
                 let deadline = match phase {
-                    ConnectionPhase::ClosingIdle | ConnectionPhase::Draining => idle.deadline().min(deadline),
+                    ConnectionPhase::ClosingIdle | ConnectionPhase::Draining => {
+                        idle.deadline().min(deadline)
+                    }
                     ConnectionPhase::Handshake
                     | ConnectionPhase::AwaitingFirstStream { .. }
                     | ConnectionPhase::Idle { .. }
@@ -356,7 +362,7 @@ async fn serve_with_service<S, F>(
             }
             // Runs before the idle turn, so a stream the connection just accepted always leaves
             // the idle line first and never closes for a waiting client.
-            Ok(()) = progress.changed(), if !matches!(phase, ConnectionPhase::Draining | ConnectionPhase::Stopping) => {
+            Ok(()) = progress.changed(), if !phase.is_draining() => {
                 let activity = *progress.borrow_and_update();
                 phase.after_stream_activity(activity.streams, slots);
                 let deadline = match (&phase, activity.streams) {
@@ -370,12 +376,13 @@ async fn serve_with_service<S, F>(
                 if reads.total() >= HTTP2_PREFACE_BYTES {
                     let since = Instant::now();
                     phase = ConnectionPhase::AwaitingFirstStream { since };
-                    idle.as_mut().reset(config.keep_alive_timeout().deadline_from(since).min(since + idle_grace));
+                    let deadline = config.keep_alive_timeout().deadline_from(since);
+                    idle.as_mut().reset(deadline.min(since + idle_grace));
                 }
             }
             () = phase.idle_turn() => {
                 if slots.take_request() {
-                    crate::diagnostics::emit_lazy(crate::diagnostics::LogLevel::Debug, Event::GrpcIdleReclaimed, || serde_json::json!({"message":"gRPC connection was the longest idle while a client waited for a slot; sending GOAWAY; the client reconnects for its next call, or raise max_connections, for example 4096"}));
+                    log_idle_reclaimed();
                     connection.as_mut().graceful_shutdown();
                     phase = ConnectionPhase::ClosingIdle;
                     idle.as_mut().reset(Instant::now() + idle_grace);
@@ -392,20 +399,26 @@ async fn serve_with_service<S, F>(
                         phase = ConnectionPhase::Idle { turn: slots.join_line() };
                         continue;
                     }
-                    (ConnectionPhase::Draining | ConnectionPhase::Stopping, _) | (ConnectionPhase::ClosingIdle, 0) => {
-                        crate::diagnostics::emit(crate::diagnostics::LogLevel::Warn, Event::GrpcDrainTimeout, serde_json::json!({"message":"gRPC GOAWAY grace expired with an incomplete handshake or unfinished stream; finish client streams or raise header_read_timeout_ms, for example 60000; for SIGTERM also raise shutdown_timeout_ms, for example 20000","shutdown":matches!(phase, ConnectionPhase::Stopping)}));
+                    (ConnectionPhase::Draining | ConnectionPhase::Stopping, _)
+                    | (ConnectionPhase::ClosingIdle, 0) => {
+                        log_drain_timeout(&phase);
                         break;
                     }
                     (ConnectionPhase::Handshake, _) => {
-                        crate::diagnostics::emit(crate::diagnostics::LogLevel::Info, Event::GrpcHandshakeTimeout, serde_json::json!({"message":format!("gRPC client sent no HTTP/2 preface before header_read_timeout_ms; sending GOAWAY; {}, or raise header_read_timeout_ms, for example 60000", client_advice(scheme))}));
+                        log_handshake_timeout(scheme);
                         (ConnectionPhase::Draining, peer_wait)
                     }
                     (ConnectionPhase::Idle { .. } | ConnectionPhase::Streaming, 0) => {
-                        crate::diagnostics::emit_lazy(crate::diagnostics::LogLevel::Debug, Event::GrpcIdleTimeout, || serde_json::json!({"message":"gRPC connection idle deadline exceeded; sending GOAWAY; reconnect or raise keep_alive_timeout_ms, for example 300000"}));
+                        log_idle_timeout();
                         (ConnectionPhase::ClosingIdle, idle_grace)
                     }
-                    (ConnectionPhase::Idle { .. } | ConnectionPhase::Streaming | ConnectionPhase::ClosingIdle, _) => {
-                        crate::diagnostics::emit(crate::diagnostics::LogLevel::Info, Event::GrpcStreamInactivityTimeout, serde_json::json!({"message":"gRPC stream remained open without request or response frames for body_inactivity_timeout_ms; sending GOAWAY; send periodically, close and reopen the stream, or raise the setting (0 disables it)"}));
+                    (
+                        ConnectionPhase::Idle { .. }
+                        | ConnectionPhase::Streaming
+                        | ConnectionPhase::ClosingIdle,
+                        _,
+                    ) => {
+                        log_stream_inactivity_timeout();
                         (ConnectionPhase::Draining, peer_wait)
                     }
                 };
@@ -415,6 +428,66 @@ async fn serve_with_service<S, F>(
             }
         }
     }
+}
+
+fn log_connection_failure(error: &hyper::Error, scheme: GrpcScheme) {
+    let (event, message) = if error.is_timeout() {
+        (
+            Event::GrpcKeepaliveTimeout,
+            "gRPC peer did not acknowledge an HTTP/2 keepalive ping; check the client connection or raise header_read_timeout_ms, for example 60000".to_owned(),
+        )
+    } else {
+        (
+            Event::GrpcConnectionFailed,
+            format!("gRPC connection failed; {}", client_advice(scheme)),
+        )
+    };
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Warn,
+        event,
+        serde_json::json!({"message":message,"cause":error.to_string()}),
+    );
+}
+
+fn log_idle_reclaimed() {
+    crate::diagnostics::emit_lazy(
+        crate::diagnostics::LogLevel::Debug,
+        Event::GrpcIdleReclaimed,
+        || serde_json::json!({"message":"gRPC connection was the longest idle while a client waited for a slot; sending GOAWAY; the client reconnects for its next call, or raise max_connections, for example 4096"}),
+    );
+}
+
+/// `phase` says whether the grace was the one a stopping server gives.
+fn log_drain_timeout(phase: &ConnectionPhase) {
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Warn,
+        Event::GrpcDrainTimeout,
+        serde_json::json!({"message":"gRPC GOAWAY grace expired with an incomplete handshake or unfinished stream; finish client streams or raise header_read_timeout_ms, for example 60000; for SIGTERM also raise shutdown_timeout_ms, for example 20000","shutdown":matches!(phase, ConnectionPhase::Stopping)}),
+    );
+}
+
+fn log_handshake_timeout(scheme: GrpcScheme) {
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Info,
+        Event::GrpcHandshakeTimeout,
+        serde_json::json!({"message":format!("gRPC client sent no HTTP/2 preface before header_read_timeout_ms; sending GOAWAY; {}, or raise header_read_timeout_ms, for example 60000", client_advice(scheme))}),
+    );
+}
+
+fn log_idle_timeout() {
+    crate::diagnostics::emit_lazy(
+        crate::diagnostics::LogLevel::Debug,
+        Event::GrpcIdleTimeout,
+        || serde_json::json!({"message":"gRPC connection idle deadline exceeded; sending GOAWAY; reconnect or raise keep_alive_timeout_ms, for example 300000"}),
+    );
+}
+
+fn log_stream_inactivity_timeout() {
+    crate::diagnostics::emit(
+        crate::diagnostics::LogLevel::Info,
+        Event::GrpcStreamInactivityTimeout,
+        serde_json::json!({"message":"gRPC stream remained open without request or response frames for body_inactivity_timeout_ms; sending GOAWAY; send periodically, close and reopen the stream, or raise the setting (0 disables it)"}),
+    );
 }
 
 #[cfg(test)]
