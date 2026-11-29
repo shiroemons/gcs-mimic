@@ -23,12 +23,7 @@ mod update_copy;
 mod update_object;
 
 use crate::grpc::generated::google::{iam::v1 as iam, storage::v2 as pb};
-use crate::{
-    auth::{AuthError, Caller, ListenerRole},
-    bucket::name::BucketKey,
-    object::ObjectKey,
-    service::state::State,
-};
+use crate::{auth::Caller, bucket::name::BucketKey, object::ObjectKey, service::state::State};
 use routing::{Route, Routes};
 use std::sync::Arc;
 use task_responses::TaskResponses;
@@ -130,38 +125,13 @@ impl Storage {
         request: &Request<T>,
     ) -> impl Future<Output = Result<Option<Caller<'_>>, Status>> + Send {
         let headers = request.metadata().clone().into_headers();
-        async move {
-            // gRPC has no trusted listener, so a call without credentials is always anonymous.
-            let caller = self
-                .state
-                .auth
-                .authenticate_request(
-                    &headers,
-                    None,
-                    self.state.clock.as_ref(),
-                    ListenerRole::Public,
-                )
-                .await
-                .map_err(auth_error)?;
-            Ok(caller)
-        }
+        async move { super::authentication::authenticate(&self.state, &headers).await }
     }
 }
 
 /// Anonymous denials ask for credentials, matching the shared JSON authorization rules.
 fn access_status(error: impl Into<Status>, caller: Option<Caller<'_>>) -> Status {
     status::anonymous(error.into(), caller)
-}
-
-pub(super) fn auth_error(error: AuthError) -> Status {
-    if let AuthError::Unavailable(cause) = error {
-        let mut status = Status::unavailable("The credential verifier is unavailable");
-        status.set_source(Arc::new(cause));
-        return status;
-    }
-    Status::unauthenticated(
-        "gcs-mimic strict authentication requires a registered local Bearer token; supply authorization: Bearer local-admin-token with a matching identity_file",
-    )
 }
 
 // Keep dispatch and forwarding in sync; a misspelled wire name rejects that RPC as unsupported.

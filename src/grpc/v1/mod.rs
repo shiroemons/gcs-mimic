@@ -7,10 +7,11 @@ mod upload;
 pub(crate) use super::generated::storage_v1 as pb;
 
 use crate::{
-    auth::{BUCKETS_LIST, Caller, ListenerRole},
+    auth::{BUCKETS_LIST, Caller},
     bucket::{BucketAccess, BucketConditions, CatalogError, name::BucketKey},
     grpc::{
-        v2::status::unsupported,
+        authentication,
+        status::{anonymous, unsupported},
         validate::{self, NegativeGeneration},
     },
     object::{
@@ -47,7 +48,7 @@ pub(crate) fn service(
 pub(crate) const SERVICE_PREFIX: &str = "/google.storage.v1.Storage/";
 
 fn access_status(error: CatalogError, caller: Option<Caller<'_>>) -> Status {
-    crate::grpc::v2::status::anonymous(error.into(), caller)
+    anonymous(error.into(), caller)
 }
 
 // Dispatch and forwarding come from one list: a method listed here has a handler, and the
@@ -92,7 +93,7 @@ legacy_methods! {
 /// The catalog can deny after `access` (deferred object ACLs, overwrite, holds, compose sources);
 /// anonymous callers then still get JSON's credentials-required mapping.
 fn object_access_error(error: ObjectError, caller: Option<Caller<'_>>) -> Status {
-    crate::grpc::v2::status::anonymous(error.into(), caller)
+    anonymous(error.into(), caller)
 }
 
 fn common(
@@ -312,17 +313,7 @@ impl Storage {
             // `x-goog-user-project` and `CommonRequestParams.user_project` name the Requester
             // Pays billing project, which a gcs-mimic bucket cannot enable, so both are ignored
             // as in the JSON API.
-            // gRPC has no trusted listener, so a call without credentials is always anonymous.
-            self.state
-                .auth
-                .authenticate_request(
-                    &metadata.into_headers(),
-                    None,
-                    self.state.clock.as_ref(),
-                    ListenerRole::Public,
-                )
-                .await
-                .map_err(super::v2::auth_error)
+            authentication::authenticate(&self.state, &metadata.into_headers()).await
         }
     }
 
@@ -826,6 +817,6 @@ impl Storage {
         self.upload(request.into_inner(), caller)
             .await
             .map(Response::new)
-            .map_err(|status| crate::grpc::v2::status::anonymous(status, caller))
+            .map_err(|status| anonymous(status, caller))
     }
 }

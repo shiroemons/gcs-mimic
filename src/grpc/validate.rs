@@ -89,7 +89,7 @@ pub(super) fn common<T: Default + PartialEq>(
     message: &str,
 ) -> Result<(), Status> {
     if params.is_some_and(|p| p != &T::default()) {
-        return Err(super::v2::status::unsupported(message));
+        return Err(super::status::unsupported(message));
     }
     Ok(())
 }

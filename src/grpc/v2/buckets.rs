@@ -11,7 +11,7 @@ use tonic::{Request, Response, Status};
 
 fn require_caller(caller: Option<Caller<'_>>) -> Result<(), Status> {
     if matches!(caller, Some(Caller::Anonymous)) {
-        return Err(super::auth_error(
+        return Err(crate::grpc::authentication::auth_error(
             crate::auth::AuthFailure::LoginRequired.into(),
         ));
     }

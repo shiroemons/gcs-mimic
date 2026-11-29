@@ -1,7 +1,9 @@
 //! Storage transports share domain state, never JSON wire representations.
 
+mod authentication;
 mod conditions;
 mod convert;
+mod status;
 #[cfg(test)]
 pub(crate) mod test_support;
 mod upload;
@@ -49,10 +51,10 @@ impl StorageRouter {
     ) -> Result<hyper::Response<tonic::body::Body>, Infallible> {
         if request.uri().path().starts_with(v1::SERVICE_PREFIX) {
             if !v1::known_method(request.uri().path()) {
-                return Ok(v2::status::unsupported(
-                    "legacy v1 method outside the reference inventory",
-                )
-                .into_http());
+                return Ok(
+                    status::unsupported("legacy v1 method outside the reference inventory")
+                        .into_http(),
+                );
             }
             return self.legacy.call(request).await;
         }

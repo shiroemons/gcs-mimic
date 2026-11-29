@@ -3,6 +3,7 @@
 //! the shared cases in [`crate::storage::failure::test_support`].
 
 use super::super::*;
+use crate::grpc::generated::google::rpc::Status as RpcStatus;
 use crate::{
     bucket::CatalogError,
     object::ObjectError,
