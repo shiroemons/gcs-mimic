@@ -72,8 +72,14 @@ fn conditional_read(
     headers: &mut HeaderMap,
 ) -> Result<Option<Response<ResponseBody>>, xml::Error> {
     use crate::http_conditions::{ReadCondition, Validators, evaluate_read};
+    // The media headers already carry the XML tag.
+    let stored = headers.get(hyper::header::ETAG).cloned();
+    let etag = match stored.as_ref().and_then(|value| value.to_str().ok()) {
+        Some(etag) => std::borrow::Cow::Borrowed(etag),
+        None => std::borrow::Cow::Owned(xml::object_etag(record)),
+    };
     let validators = Validators {
-        etag: &xml::object_etag(record),
+        etag: &etag,
         last_modified: record.updated,
     };
     match evaluate_read(request, &validators) {

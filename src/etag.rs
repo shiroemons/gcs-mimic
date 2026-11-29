@@ -21,26 +21,51 @@ pub(crate) fn bucket_etag(bucket: &BucketRecord) -> String {
 /// responses carry the same value in the `ETag` header and the resource `etag` field. ACL
 /// entries, buckets, objects and gRPC messages all share this encoding.
 pub(crate) fn revision_etag(generation: Option<i64>, metageneration: i64) -> String {
-    fn varint(bytes: &mut Vec<u8>, mut value: u64) {
-        while value >= 0x80 {
+    /// Two tags and two varints of at most ten bytes each.
+    const MAX_LEN: usize = 22;
+
+    /// A message under construction in a stack array, so a tag costs no intermediate heap.
+    struct Message {
+        bytes: [u8; MAX_LEN],
+        len: usize,
+    }
+
+    impl Message {
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "the two tags and two varints never exceed MAX_LEN"
+        )]
+        fn push(&mut self, byte: u8) {
+            self.bytes[self.len] = byte;
+            self.len += 1;
+        }
+
+        fn varint(&mut self, mut value: u64) {
+            while value >= 0x80 {
+                let [byte, ..] = value.to_le_bytes();
+                self.push(byte | 0x80);
+                value >>= 7;
+            }
             let [byte, ..] = value.to_le_bytes();
-            bytes.push(byte | 0x80);
-            value >>= 7;
+            self.push(byte);
         }
-        let [byte, ..] = value.to_le_bytes();
-        bytes.push(byte);
-    }
-    let mut bytes = Vec::new();
-    match generation {
-        Some(generation) => {
-            bytes.push(0x08);
-            varint(&mut bytes, generation.cast_unsigned());
-            bytes.push(0x10);
+
+        fn as_slice(&self) -> &[u8] {
+            self.bytes.get(..self.len).unwrap_or_default()
         }
-        None => bytes.push(0x08),
     }
-    varint(&mut bytes, metageneration.cast_unsigned());
-    crate::base64::encode(&bytes)
+
+    let mut message = Message {
+        bytes: [0; MAX_LEN],
+        len: 0,
+    };
+    message.push(0x08);
+    if let Some(generation) = generation {
+        message.varint(generation.cast_unsigned());
+        message.push(0x10);
+    }
+    message.varint(metageneration.cast_unsigned());
+    crate::base64::encode(message.as_slice())
 }
 
 /// The tag of an IAM policy: the base64 of its big-endian update sequence.
