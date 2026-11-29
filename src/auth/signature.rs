@@ -945,7 +945,8 @@ pub fn sign_url(request: SignUrlRequest<'_>) -> Result<String, SigningError> {
         .keys()
         .map(hyper::header::HeaderName::as_str)
         .collect();
-    names.sort();
+    // A header map yields each name once, so no two entries tie.
+    names.sort_unstable();
     let signed = names.join(";");
     for (k, v) in [
         ("X-Goog-Algorithm", ALGORITHM.to_owned()),
