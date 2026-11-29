@@ -469,13 +469,6 @@ pub(crate) fn invalid_with_reason(message: impl Into<String>, reason: &str) -> S
     with_reason(Code::InvalidArgument, message, reason)
 }
 
-/// The answer Cloud Storage gives where its own implementation fails, such as an upload ID it
-/// cannot read (recorded 2026-11-18). The recorded message ends in an opaque
-/// `Internal details:` value that differs for every request and is not reproduced.
-pub(super) fn internal_error() -> Status {
-    Status::internal("We encountered an internal error. Please try again.")
-}
-
 /// An `INVALID_ARGUMENT` status that carries a `google.rpc.BadRequest` with one field violation
 /// whose description repeats the message, as Cloud Storage does for an empty object name.
 pub(crate) fn invalid_field(message: impl Into<String>) -> Status {

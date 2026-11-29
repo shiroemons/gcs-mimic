@@ -41,10 +41,10 @@ const RECEIVED_OFFSET: &str =
 const RESUME_OFFSET: &str = "write_offset does not match persisted data; call QueryWriteStatus and resume at persisted_size";
 const TOO_LARGE: &str =
     "Upload exceeds max_object_bytes; increase --max-object-bytes or write a smaller object";
-/// Recorded 2026-11-18 for an upload ID Cloud Storage could not read, and for an issued upload
-/// ID with one character changed, which names no session (case grpc-probe-inferred-upload-ids),
-/// without the opaque `Internal details:` tail.
-const INTERNAL: &str = "We encountered an internal error. Please try again.";
+/// The NOT_FOUND answer to an upload ID that cannot be read or names no session. Cloud Storage
+/// answered both with INTERNAL (recorded 2026-11-18 and in case grpc-probe-inferred-upload-ids);
+/// the owner chose NOT_FOUND on 2026-11-29.
+const NO_SESSION: &str = crate::grpc::v2::object_io::tests::NO_SESSION;
 /// Recorded 2026-11-18.
 const TERMINATED: &str = "Upload has already been terminated.";
 
@@ -1089,7 +1089,7 @@ fn unknown(_: &str) -> String {
 
 #[tokio::test]
 async fn grpc_resumable_write_message_errors() {
-    use Code::{Internal, InvalidArgument, OutOfRange, ResourceExhausted};
+    use Code::{InvalidArgument, NotFound, OutOfRange, ResourceExhausted};
     let (_dir, storage) = setup(false).await;
     let cases = vec![
         on(
@@ -1498,24 +1498,24 @@ async fn grpc_resumable_write_message_errors() {
                 || ok(vec![Reply::Resource(3)], Left::Finalized),
             ),
         ),
-        // Recorded (case grpc-probe-inferred-upload-ids): an upload ID that names no session
-        // fails as INTERNAL.
+        // An upload ID that names no session fails as NOT_FOUND, where Cloud Storage answered
+        // INTERNAL (case grpc-probe-inferred-upload-ids).
         on(
             PLAIN,
             both(
                 "unknown-session",
                 |u| vec![resume(&unknown(u), 0, b"abc").finish()],
-                || failed(Internal, INTERNAL, Left::Persisted(0)),
+                || failed(NotFound, NO_SESSION, Left::Persisted(0)),
             ),
         ),
-        // Recorded 2026-11-18: an upload ID Cloud Storage cannot read fails as INTERNAL, and
-        // text that is no upload ID is INVALID_ARGUMENT.
+        // An upload ID that cannot be read fails as NOT_FOUND, where Cloud Storage answered
+        // INTERNAL, and text that is no upload ID is INVALID_ARGUMENT (both recorded 2026-11-18).
         on(
             PLAIN,
             both(
                 "unreadable-upload-id",
                 |_| vec![resume("grpc-io/not-hex", 0, b"abc").finish()],
-                || failed(Internal, INTERNAL, Left::Persisted(0)),
+                || failed(NotFound, NO_SESSION, Left::Persisted(0)),
             ),
         ),
         on(
@@ -1561,7 +1561,7 @@ async fn grpc_resumable_write_message_errors() {
 /// When one resumable message breaks several rules, the first rule checked decides the answer.
 #[tokio::test]
 async fn grpc_resumable_write_error_precedence() {
-    use Code::{FailedPrecondition, Internal, InvalidArgument, OutOfRange, ResourceExhausted};
+    use Code::{FailedPrecondition, InvalidArgument, NotFound, OutOfRange, ResourceExhausted};
     let (_dir, storage) = setup(false).await;
     let cases = vec![
         // A later upload_id is read like any other message, so the checksum beside it counts.
@@ -1592,7 +1592,7 @@ async fn grpc_resumable_write_error_precedence() {
             both(
                 "session-over-checksums",
                 |u| vec![resume(&unknown(u), 0, b"abc").md5(3)],
-                || failed(Internal, INTERNAL, Left::Persisted(0)),
+                || failed(NotFound, NO_SESSION, Left::Persisted(0)),
             ),
         ),
         on(
@@ -1600,7 +1600,7 @@ async fn grpc_resumable_write_error_precedence() {
             both(
                 "session-over-crc",
                 |u| vec![resume(&unknown(u), 0, b"abc").finish().bad_crc()],
-                || failed(Internal, INTERNAL, Left::Persisted(0)),
+                || failed(NotFound, NO_SESSION, Left::Persisted(0)),
             ),
         ),
         on(
@@ -1882,7 +1882,7 @@ struct EarlyRefusal {
 /// that need the session).
 #[tokio::test]
 async fn grpc_io_write_object_refuses_before_the_session_lookup_at_once() {
-    use Code::{Internal, InvalidArgument, OutOfRange, PermissionDenied};
+    use Code::{InvalidArgument, NotFound, OutOfRange, PermissionDenied};
     let (_dir, storage) = setup(true).await;
     let cases = [
         EarlyRefusal {
@@ -1890,8 +1890,8 @@ async fn grpc_io_write_object_refuses_before_the_session_lookup_at_once() {
             token: "admin",
             routing: Some("bucket=projects%2F_%2Fbuckets%2Fgrpc-io"),
             messages: |_| vec![resume("grpc-io/not-hex", 0, b"abc").finish()],
-            code: Internal,
-            message: INTERNAL,
+            code: NotFound,
+            message: NO_SESSION,
         },
         EarlyRefusal {
             label: "malformed-upload-id",

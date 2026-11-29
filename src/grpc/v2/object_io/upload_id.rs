@@ -1,6 +1,5 @@
 //! Storage v2 resumable upload IDs.
 
-use crate::grpc::v2::status::internal_error;
 use crate::storage::SessionId;
 use tonic::Status;
 
@@ -11,8 +10,7 @@ use tonic::Status;
 /// Only the session's shape is checked here (64 hexadecimal digits of either case). The catalog
 /// parses it into a [`SessionId`] after the RPC's permission check, so an ID that names no
 /// session, upper-case digits included, is denied to a caller without access and otherwise
-/// answered INTERNAL, as Cloud Storage answered an issued ID with one character changed (case
-/// grpc-probe-inferred-upload-ids) and the IDs it could not read
+/// answered NOT_FOUND ([`super::unknown_upload`]), as the IDs that cannot be read are
 /// ([`UnknownUploadId::Unreadable`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::grpc::v2) struct UploadId {
@@ -20,17 +18,19 @@ pub(in crate::grpc::v2) struct UploadId {
     session: String,
 }
 
-/// An upload ID StartResumableWrite cannot have issued, with the two answers Cloud Storage gave
-/// such IDs (recorded 2026-11-18).
+/// An upload ID StartResumableWrite cannot have issued.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub(in crate::grpc::v2) enum UnknownUploadId {
     /// The text is no upload ID at all: Cloud Storage answered INVALID_ARGUMENT to
-    /// `not-an-upload-id` and to an empty ID. Here that is an ID without a bucket part.
+    /// `not-an-upload-id` and to an empty ID (recorded 2026-11-18). Here that is an ID without a
+    /// bucket part.
     #[error("Invalid upload ID '{0}'.")]
     Malformed(String),
-    /// The ID cannot be read: Cloud Storage failed with INTERNAL on an issued ID with a
-    /// character appended and on an unissued ID under a bucket's resource name. Here that is a
-    /// bucket part followed by anything but a session.
+    /// The ID cannot be read: a bucket part followed by anything but a session. It names no
+    /// session, so it answers as an ID of the issued shape that names none does. Cloud Storage
+    /// answered INTERNAL to an issued ID with a character appended and to an unissued ID under
+    /// a bucket's resource name (recorded 2026-11-18); see [`super::unknown_upload`] for why the
+    /// emulator does not.
     #[error("unreadable upload ID")]
     Unreadable,
 }
@@ -39,7 +39,7 @@ impl From<UnknownUploadId> for Status {
     fn from(error: UnknownUploadId) -> Self {
         match error {
             UnknownUploadId::Malformed(_) => Status::invalid_argument(error.to_string()),
-            UnknownUploadId::Unreadable => internal_error(),
+            UnknownUploadId::Unreadable => super::unknown_upload(),
         }
     }
 }
@@ -119,8 +119,9 @@ mod tests {
                 "{rejected}"
             );
         }
-        // Recorded 2026-11-18: an ID the service cannot read is INTERNAL, as an issued ID with
-        // a character appended and an unissued ID under a bucket's resource name were.
+        // An ID the service cannot read names no session, so it is NOT_FOUND, where Cloud Storage
+        // answered INTERNAL to an issued ID with a character appended and to an unissued ID under
+        // a bucket's resource name (recorded 2026-11-18).
         for rejected in [
             "b/".into(),
             "b/not-hex".into(),
@@ -134,10 +135,10 @@ mod tests {
             let error = rejected.parse::<UploadId>().unwrap_err();
             assert_eq!(error, UnknownUploadId::Unreadable, "{rejected}");
             let status = Status::from(error);
-            assert_eq!(status.code(), tonic::Code::Internal, "{rejected}");
+            assert_eq!(status.code(), tonic::Code::NotFound, "{rejected}");
             assert_eq!(
                 status.message(),
-                "We encountered an internal error. Please try again.",
+                super::super::tests::NO_SESSION,
                 "{rejected}"
             );
         }

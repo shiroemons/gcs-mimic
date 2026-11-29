@@ -1,6 +1,6 @@
 use super::{
     ResponseStream, Storage, access_status, convert, pb,
-    status::{internal_error, read_failure, unsupported_for, with_reason},
+    status::{read_failure, unsupported_for, with_reason},
 };
 use crate::{
     auth::{Caller, OBJECTS_CREATE, OBJECTS_DELETE, OBJECTS_GET, OBJECTS_LIST},
@@ -79,6 +79,21 @@ pub(super) fn named_object_status<'a>(
 
 const UPLOAD_CANCELLED: &str = "Upload has already been cancelled.";
 
+/// The answer to every call that names an upload ID no session answers to: one the emulator
+/// never issued, one it cannot read, one under another bucket, and one whose session expired.
+///
+/// Cloud Storage answered INTERNAL to an issued ID with one character changed, in the middle or
+/// at the end (case grpc-probe-inferred-upload-ids), to one with a character appended and to an
+/// unissued ID under a bucket's resource name (recorded 2026-11-18). The owner decided on
+/// 2026-11-29 to answer NOT_FOUND instead: Go, Java and C++ retry INTERNAL until their deadline,
+/// and a retry cannot find a session that is not there. The pinned proto documents NOT_FOUND
+/// from QueryWriteStatus when the object being written does not exist.
+fn unknown_upload() -> Status {
+    Status::not_found(
+        "No resumable write has this upload_id, or it has expired; call StartResumableWrite to start the upload again",
+    )
+}
+
 /// The answer to a call that names a session it cannot continue.
 ///
 /// Recorded 2026-11-18: a write to a cancelled session is INVALID_ARGUMENT "Upload has already
@@ -89,16 +104,13 @@ const UPLOAD_CANCELLED: &str = "Upload has already been cancelled.";
 /// answers: a session the emulator ended for another reason ([`ResumableError::Gone`]) answers
 /// the same.
 ///
-/// Recorded (case grpc-probe-inferred-upload-ids): an issued upload ID with one character
-/// changed, in the middle or at the end, answers INTERNAL on QueryWriteStatus, WriteObject and
-/// CancelResumableWrite, as an ID with a character appended did (recorded 2026-11-18). So an ID
-/// that names no session the catalog knows ([`ResumableError::NotFound`]) answers INTERNAL. That
-/// includes a session that expired: the catalog answers an expired session as a missing one and
-/// its maintenance deletes the expired row, so it cannot tell an ID that once named a session
-/// from one that never did.
+/// An ID that names no session the catalog knows ([`ResumableError::NotFound`]) answers
+/// [`unknown_upload`]. That includes a session that expired: the catalog answers an expired
+/// session as a missing one and its maintenance deletes the expired row, so it cannot tell an ID
+/// that once named a session from one that never did.
 pub(super) fn session_status(error: ResumableError) -> Status {
     match error {
-        ResumableError::NotFound => internal_error(),
+        ResumableError::NotFound => unknown_upload(),
         ResumableError::Cancelled => Status::invalid_argument(UPLOAD_CANCELLED),
         ResumableError::Gone => with_reason(
             Code::FailedPrecondition,
