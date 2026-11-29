@@ -1,7 +1,7 @@
 mod append;
 mod bidi_read;
 mod bucket_iam;
-mod bucket_update;
+mod bucket_metadata;
 mod buckets;
 pub(crate) mod convert;
 mod customer_key;
@@ -9,7 +9,7 @@ mod mask;
 mod move_restore;
 pub(crate) mod names;
 mod object_io;
-mod object_update;
+mod object_metadata;
 mod routing;
 pub(crate) mod status;
 mod stored;

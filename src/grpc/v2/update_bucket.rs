@@ -53,7 +53,7 @@ impl Storage {
             .ok_or_else(|| Status::from(CatalogError::NotFound))?;
         conditions
             .check(record.metageneration)
-            .map_err(super::bucket_update::input_error)?;
+            .map_err(super::bucket_metadata::input_error)?;
         convert::lifecycle(&record.lifecycle)?;
         Ok(record.metageneration)
     }
@@ -87,7 +87,7 @@ impl Storage {
                 .await
             {
                 Err(CatalogError::PreconditionFailed) if implicit_match => {}
-                result => return result.map_err(super::bucket_update::input_error),
+                result => return result.map_err(super::bucket_metadata::input_error),
             }
         }
         Err(Status::aborted(
@@ -114,7 +114,7 @@ impl Storage {
         // both may come together. It ignores the ETag in `bucket` (recorded 2026-11-18).
         let conditions = BucketConditions::from(&r);
         let paths = mask(r.update_mask.as_ref())?;
-        let update = super::bucket_update::from_proto(&b, paths)?;
+        let update = super::bucket_metadata::from_proto(&b, paths)?;
         let access = self.access(caller, bucket, auth::BUCKETS_UPDATE).await?;
         let record = self
             .patch_bucket_with_lifecycle_response(bucket, &update, conditions, &access)
@@ -127,8 +127,8 @@ impl Storage {
 
 #[cfg(test)]
 mod tests {
-    use super::super::bucket_update::from_proto as bucket_patch;
-    use super::super::object_update::from_proto as object_patch;
+    use super::super::bucket_metadata::from_proto as bucket_patch;
+    use super::super::object_metadata::from_proto as object_patch;
     use super::super::test_support::{RESOURCE, setup, upload};
     use super::*;
     use crate::grpc::test_support::{self as fixtures, assert_code, assert_unsupported};

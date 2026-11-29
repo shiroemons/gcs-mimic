@@ -119,7 +119,7 @@ fn create_rejects_output_fields_and_fractional_durations_in_order() {
     };
     let created = create_body(fractional.clone(), "test-bucket").unwrap_err();
     let updated =
-        super::super::bucket_update::from_proto(&fractional, &["soft_delete_policy".into()])
+        super::super::bucket_metadata::from_proto(&fractional, &["soft_delete_policy".into()])
             .unwrap_err();
     assert_eq!(created.code(), updated.code());
     assert_eq!(created.message(), updated.message());

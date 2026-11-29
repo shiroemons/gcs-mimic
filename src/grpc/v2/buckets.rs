@@ -48,7 +48,7 @@ fn retention_body(policy: &pb::bucket::RetentionPolicy) -> Result<Option<Value>,
     let Some(duration) = &policy.retention_duration else {
         return Ok(None);
     };
-    let seconds = super::bucket_update::retention_seconds(duration);
+    let seconds = super::bucket_metadata::retention_seconds(duration);
     crate::bucket::RetentionPeriod::try_from(seconds)?;
     Ok(Some(json!({"retentionPeriod": seconds.to_string()})))
 }
@@ -63,7 +63,7 @@ fn soft_delete_body(policy: &pb::bucket::SoftDeletePolicy) -> Result<Option<Valu
     let Some(duration) = &policy.retention_duration else {
         return Ok(None);
     };
-    let seconds = super::bucket_update::soft_delete_seconds(duration)?;
+    let seconds = super::bucket_metadata::soft_delete_seconds(duration)?;
     crate::bucket::SoftDeleteRetention::try_from(seconds)?;
     Ok(Some(
         json!({"retentionDurationSeconds": seconds.to_string()}),
@@ -178,7 +178,7 @@ pub(super) fn create_body(bucket: pb::Bucket, name: &str) -> Result<Map<String, 
     );
     body.insert(
         "cors".into(),
-        crate::bucket::cors_value(&super::bucket_update::cors_rules(&cors)?),
+        crate::bucket::cors_value(&super::bucket_metadata::cors_rules(&cors)?),
     );
     if let Some(versioning) = versioning {
         body.insert("versioning".into(), json!({"enabled": versioning.enabled}));

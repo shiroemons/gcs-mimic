@@ -1,7 +1,7 @@
 //! Object metadata updates: UpdateObject.
 
 use super::{
-    Storage, access_status, mask::mask, object_update::canned_acl, pb, status::unsupported,
+    Storage, access_status, mask::mask, object_metadata::canned_acl, pb, status::unsupported,
 };
 use crate::{
     auth::{self, Caller},
@@ -46,7 +46,7 @@ impl Storage {
         // the etag matches that of the live object": Cloud Storage applied an update that
         // carried a superseded etag (recorded 2026-11-18).
         let paths = mask(r.update_mask.as_ref())?;
-        let mut update = super::object_update::from_proto(&o, paths)?;
+        let mut update = super::object_metadata::from_proto(&o, paths)?;
         update.acl = std::mem::take(&mut update.acl)
             .with_predefined(predefined_acl)
             .map_err(|_| unsupported("UpdateObject acl together with predefined_acl; omit one"))?;
