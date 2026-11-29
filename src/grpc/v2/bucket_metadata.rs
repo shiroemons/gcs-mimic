@@ -360,9 +360,10 @@ fn apply_autoclass(
 }
 
 pub(super) fn cors_rules(cors: &[pb::bucket::Cors]) -> Result<Vec<CorsRule>, Status> {
-    let rules = cors.iter().map(CorsRule::from).collect::<Vec<_>>();
-    bucket::validate_cors(&rules).map_err(input_error)?;
-    Ok(rules)
+    cors.iter()
+        .map(CorsRule::try_from)
+        .collect::<Result<_, _>>()
+        .map_err(input_error)
 }
 
 /// Sets public access prevention from `config`; an absent or empty value means `inherited`.

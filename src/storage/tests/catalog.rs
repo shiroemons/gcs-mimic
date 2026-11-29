@@ -617,12 +617,13 @@ async fn bucket_cors_migrates_version_eleven_and_rejects_invalid_library_updates
             .unwrap(),
         Some(original.clone())
     );
-    let rule = CorsRule {
-        origin: vec!["https://app.example".into()],
-        method: vec!["GET".into()],
-        response_header: vec!["ETag".into()],
-        max_age_seconds: Some(0),
-    };
+    let rule = CorsRule::new(
+        vec!["https://app.example".into()],
+        vec!["GET".into()],
+        vec!["ETag".into()],
+        Some(0),
+    )
+    .unwrap();
     let stored = catalog
         .patch_bucket(
             "cors-migration",
@@ -638,8 +639,12 @@ async fn bucket_cors_migrates_version_eleven_and_rejects_invalid_library_updates
         )
         .await
         .unwrap();
-    let mut invalid = rule.clone();
-    invalid.response_header = vec!["invalid header".into()];
+    let invalid = CorsRule::unchecked(
+        rule.origin().to_vec(),
+        rule.method().to_vec(),
+        vec!["invalid header".into()],
+        rule.max_age_seconds(),
+    );
     let result = catalog
         .replace_bucket(
             "cors-migration",
@@ -675,16 +680,11 @@ async fn bucket_cors_migrates_version_eleven_and_rejects_invalid_library_updates
     // No size is documented for CORS: the catalog stores what the former 64 KiB limit refused,
     // and the request body limit is what bounds it now.
     let mut large = Vec::new();
+    let origin = |origin| CorsRule::new(vec![origin], Vec::new(), Vec::new(), None).unwrap();
     for (index, rules) in [
-        vec![CorsRule {
-            origin: vec!["a".repeat(65_536)],
-            ..Default::default()
-        }],
+        vec![origin("a".repeat(65_536))],
         vec![CorsRule::default(); 32_768],
-        vec![CorsRule {
-            origin: vec!["\\".repeat(40_000)],
-            ..Default::default()
-        }],
+        vec![origin("\\".repeat(40_000))],
     ]
     .into_iter()
     .enumerate()

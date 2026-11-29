@@ -91,11 +91,11 @@ pub(crate) fn cors(
     let parsed = SerializedOrigin::parse(origin);
     // The first origin/method match determines the policy, even if its headers deny preflight.
     let Some(rule) = rules.iter().find(|rule| {
-        rule.origin
+        rule.origin()
             .iter()
             .any(|allowed| origin_matches(allowed, origin, parsed.as_ref()))
             && rule
-                .method
+                .method()
                 .iter()
                 .any(|allowed| allowed == "*" || allowed == requested_method)
     }) else {
@@ -111,7 +111,7 @@ pub(crate) fn cors(
                 if names.iter().any(|name| {
                     HeaderName::from_bytes(name.as_bytes()).is_err()
                         || !rule
-                            .response_header
+                            .response_header()
                             .iter()
                             .any(|allowed| allowed == "*" || allowed.eq_ignore_ascii_case(name))
                 }) {
@@ -121,10 +121,10 @@ pub(crate) fn cors(
             } else {
                 Vec::new()
             };
-            // `validate_cors` admits only method tokens, `*` and header names, and every stored rule
-            // passes it on update and on catalog load, so these joined lists are valid header values.
+            // CORS validation admits only method tokens, `*` and header names, and every rule passes
+            // it where it is built, so these joined lists are valid header values.
             // Omitting a header is still safer than panicking if that invariant is ever broken.
-            if let Ok(methods) = HeaderValue::from_str(&rule.method.join(", ")) {
+            if let Ok(methods) = HeaderValue::from_str(&rule.method().join(", ")) {
                 result.insert("access-control-allow-methods", methods);
             }
             // Each requested name already parsed as a `HeaderName`.
@@ -135,7 +135,7 @@ pub(crate) fn cors(
             }
             result.insert(
                 "access-control-max-age",
-                HeaderValue::from(rule.max_age_seconds.unwrap_or(3600)),
+                HeaderValue::from(rule.max_age_seconds().unwrap_or(3600)),
             );
             result.insert(
                 "vary",
@@ -145,8 +145,8 @@ pub(crate) fn cors(
             );
         }
         CorsRequest::Actual => {
-            if !rule.response_header.is_empty()
-                && let Ok(names) = HeaderValue::from_str(&rule.response_header.join(", "))
+            if !rule.response_header().is_empty()
+                && let Ok(names) = HeaderValue::from_str(&rule.response_header().join(", "))
             {
                 result.insert("access-control-expose-headers", names);
             }
@@ -297,12 +297,17 @@ mod tests {
     }
 
     fn rule() -> CorsRule {
-        CorsRule {
-            origin: vec!["https://app.example".into()],
-            method: vec!["GET".into(), "HEAD".into()],
-            response_header: vec!["X-Example".into(), "ETag".into()],
-            max_age_seconds: None,
-        }
+        rule_with_headers(vec!["X-Example".into(), "ETag".into()])
+    }
+
+    fn rule_with_headers(response_header: Vec<String>) -> CorsRule {
+        CorsRule::new(
+            vec!["https://app.example".into()],
+            vec!["GET".into(), "HEAD".into()],
+            response_header,
+            None,
+        )
+        .unwrap()
     }
 
     /// Bucket-rule cases run without a fallback, as in the default configuration.
@@ -369,8 +374,7 @@ mod tests {
         assert_eq!(headers["access-control-max-age"], "3600");
         assert_eq!(headers["access-control-allow-headers"], "x-example, etag");
         assert_eq!(headers["access-control-allow-methods"], "GET, HEAD");
-        let mut second = rule.clone();
-        second.response_header = vec!["*".into()];
+        let second = rule_with_headers(vec!["*".into()]);
         assert!(
             cors(
                 &request("https://app.example", Some("GET"), Some("forbidden")),
@@ -393,12 +397,13 @@ mod tests {
         ] {
             assert!(cors(&headers, &Method::OPTIONS, &[rule()], true).is_empty());
         }
-        let wildcard = CorsRule {
-            origin: vec!["*".into()],
-            method: vec!["*".into()],
-            response_header: vec!["*".into()],
-            max_age_seconds: Some(0),
-        };
+        let wildcard = CorsRule::new(
+            vec!["*".into()],
+            vec!["*".into()],
+            vec!["*".into()],
+            Some(0),
+        )
+        .unwrap();
         for origin in [
             "https://test,evil.example",
             "https://test?.example",

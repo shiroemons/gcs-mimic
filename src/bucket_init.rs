@@ -1459,7 +1459,7 @@ mod tests {
         assert_eq!(records[0].location.as_str(), "EU");
         assert_eq!(records[0].storage_class.as_str(), "NEARLINE");
         assert_eq!(records[0].labels["env"], "dev");
-        assert_eq!(records[0].cors[0].max_age_seconds, Some(3600));
+        assert_eq!(records[0].cors[0].max_age_seconds(), Some(3600));
         assert!(records[0].versioning.is_enabled());
         assert!(records[0].default_event_based_hold);
         assert_eq!(

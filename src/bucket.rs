@@ -489,50 +489,122 @@ impl SoftDeletePolicy {
     }
 }
 
+/// A CORS rule the CORS contract accepted. Outside tests it is built only by
+/// [`cors_from_value`] (JSON input and catalog rows) and [`CorsRule::new`] (another protocol's
+/// own message), which both validate it, in the way [`lifecycle::LifecycleRules`] is built.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CorsRule {
-    pub(crate) origin: Vec<String>,
-    pub(crate) method: Vec<String>,
-    pub(crate) response_header: Vec<String>,
-    pub(crate) max_age_seconds: Option<i32>,
+    origin: Vec<String>,
+    method: Vec<String>,
+    response_header: Vec<String>,
+    max_age_seconds: Option<i32>,
+}
+
+impl CorsRule {
+    /// Validates a rule from its members, in the order the protocols declare them.
+    pub(crate) fn new(
+        origin: Vec<String>,
+        method: Vec<String>,
+        response_header: Vec<String>,
+        max_age_seconds: Option<i32>,
+    ) -> Result<Self, InvalidMetadata> {
+        let rule = Self {
+            origin,
+            method,
+            response_header,
+            max_age_seconds,
+        };
+        rule.validate()?;
+        Ok(rule)
+    }
+
+    pub(crate) fn origin(&self) -> &[String] {
+        &self.origin
+    }
+
+    pub(crate) fn method(&self) -> &[String] {
+        &self.method
+    }
+
+    pub(crate) fn response_header(&self) -> &[String] {
+        &self.response_header
+    }
+
+    pub(crate) fn max_age_seconds(&self) -> Option<i32> {
+        self.max_age_seconds
+    }
+
+    fn validate(&self) -> Result<(), InvalidMetadata> {
+        if !self.origin.iter().all(|origin| valid_cors_origin(origin))
+            || !self.method.iter().all(|method| valid_cors_method(method))
+            || !self
+                .response_header
+                .iter()
+                .all(|name| valid_cors_response_header(name))
+            || self.max_age_seconds.is_some_and(|seconds| seconds < 0)
+        {
+            return Err(invalid_cors());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl CorsRule {
+    /// A rule with these members and no validation, so a test can hand the catalog a rule that
+    /// the contract refuses.
+    pub(crate) fn unchecked(
+        origin: Vec<String>,
+        method: Vec<String>,
+        response_header: Vec<String>,
+        max_age_seconds: Option<i32>,
+    ) -> Self {
+        Self {
+            origin,
+            method,
+            response_header,
+            max_age_seconds,
+        }
+    }
+}
+
+fn invalid_cors() -> InvalidMetadata {
+    InvalidMetadata::Invalid("Invalid bucket CORS configuration".into())
 }
 
 pub(crate) fn cors_from_value(value: &serde_json::Value) -> Result<Vec<CorsRule>, InvalidMetadata> {
-    let invalid = || InvalidMetadata::Invalid("Invalid bucket CORS configuration".into());
-    let values = value.as_array().ok_or_else(invalid)?;
-    let rules = values
+    let values = value.as_array().ok_or_else(invalid_cors)?;
+    values
         .iter()
         .map(|value| {
-            let value = value.as_object().ok_or_else(invalid)?;
+            let value = value.as_object().ok_or_else(invalid_cors)?;
             let strings = |field| -> Result<Vec<String>, InvalidMetadata> {
                 match value.get(field) {
                     None => Ok(Vec::new()),
                     Some(value) => value
                         .as_array()
-                        .ok_or_else(invalid)?
+                        .ok_or_else(invalid_cors)?
                         .iter()
-                        .map(|value| value.as_str().map(str::to_owned).ok_or_else(invalid))
+                        .map(|value| value.as_str().map(str::to_owned).ok_or_else(invalid_cors))
                         .collect(),
                 }
             };
-            Ok(CorsRule {
-                origin: strings("origin")?,
-                method: strings("method")?,
-                response_header: strings("responseHeader")?,
-                max_age_seconds: value
+            CorsRule::new(
+                strings("origin")?,
+                strings("method")?,
+                strings("responseHeader")?,
+                value
                     .get("maxAgeSeconds")
                     .map(|value| {
                         value
                             .as_i64()
                             .and_then(|value| i32::try_from(value).ok())
-                            .ok_or_else(invalid)
+                            .ok_or_else(invalid_cors)
                     })
                     .transpose()?,
-            })
+            )
         })
-        .collect::<Result<Vec<_>, InvalidMetadata>>()?;
-    validate_cors(&rules)?;
-    Ok(rules)
+        .collect()
 }
 
 pub(crate) fn cors_value(rules: &[CorsRule]) -> serde_json::Value {
@@ -559,24 +631,13 @@ pub(crate) fn cors_value(rules: &[CorsRule]) -> serde_json::Value {
     )
 }
 
+/// Rechecks rules a library caller hands the catalog. A rule is validated where it is built,
+/// so this refuses only one a test built unchecked.
+///
 /// Cloud Storage documents no limit on CORS rules, so only the input's own bound (a request body
 /// or a gRPC message) limits how many arrive.
 pub(crate) fn validate_cors(rules: &[CorsRule]) -> Result<(), InvalidMetadata> {
-    for rule in rules {
-        if !rule.origin.iter().all(|origin| valid_cors_origin(origin))
-            || !rule.method.iter().all(|method| valid_cors_method(method))
-            || !rule
-                .response_header
-                .iter()
-                .all(|name| valid_cors_response_header(name))
-            || rule.max_age_seconds.is_some_and(|seconds| seconds < 0)
-        {
-            return Err(InvalidMetadata::Invalid(
-                "Invalid bucket CORS configuration".into(),
-            ));
-        }
-    }
-    Ok(())
+    rules.iter().try_for_each(CorsRule::validate)
 }
 
 /// An origin a CORS rule may list: visible ASCII that a response header value can carry.
@@ -980,23 +1041,20 @@ mod tests {
 
     #[test]
     fn cors_accepts_rule_counts_and_sizes_above_the_former_64_kib_limit() {
-        let long_values = CorsRule {
-            origin: vec!["x".repeat(128 * 1024)],
-            method: vec!["GET".into(); 33 * 1024],
-            response_header: vec!["x-test".into(); 33 * 1024],
-            ..Default::default()
-        };
-        assert!(validate_cors(&[long_values]).is_ok());
-        let small = CorsRule {
-            origin: vec!["*".into()],
-            ..Default::default()
-        };
+        let long_values = CorsRule::new(
+            vec!["x".repeat(128 * 1024)],
+            vec!["GET".into(); 33 * 1024],
+            vec!["x-test".into(); 33 * 1024],
+            None,
+        );
+        assert!(long_values.is_ok());
+        let small = CorsRule::new(vec!["*".into()], Vec::new(), Vec::new(), None).unwrap();
         assert!(validate_cors(&vec![small; 64 * 1024]).is_ok());
-        // Removing the size checks leaves each value's own rules in force.
-        let invalid = CorsRule {
-            origin: vec!["bad origin".into()],
-            ..Default::default()
-        };
+        // Removing the size checks leaves each value's own rules in force, where a rule is built
+        // and where the catalog checks one again.
+        let origin = || vec!["bad origin".into()];
+        assert!(CorsRule::new(origin(), Vec::new(), Vec::new(), None).is_err());
+        let invalid = CorsRule::unchecked(origin(), Vec::new(), Vec::new(), None);
         assert!(validate_cors(&[invalid]).is_err());
     }
 
