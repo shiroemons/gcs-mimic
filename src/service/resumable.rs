@@ -607,7 +607,8 @@ pub(crate) async fn transfer(
 ) -> Result<Transfer, ServiceError> {
     let ObjectCtx { state, config, .. } = ctx;
     let SessionTarget { bucket, id, uri } = target;
-    let headers = request.headers().clone();
+    let (parts, request_body) = request.into_parts();
+    let headers = parts.headers;
     let (range, length) = session_framing(&headers, &target, ctx).await?;
     let mut lease = ctx
         .await_session_writer(
@@ -671,7 +672,7 @@ pub(crate) async fn transfer(
         return answer(view.as_ref(), ctx, completion, Links::Stored).await;
     }
     if status_only {
-        crate::bounded_body::read_body(request.into_body(), 0).await?;
+        crate::bounded_body::read_body(request_body, 0).await?;
         let progress = session.progress()?;
         state.catalog.prepare_resumable_status(&lease).await?;
         if plan.total != session.total {
@@ -701,7 +702,7 @@ pub(crate) async fn transfer(
     let upload = state
         .catalog
         .write_resumable_session(lease, chunk, body, permit, render);
-    match stream_chunk(request.into_body(), ctx, upload, sender, progress).await? {
+    match stream_chunk(request_body, ctx, upload, sender, progress).await? {
         Written::Complete(resource) => {
             answer(view.as_ref(), ctx, resource, Links::ThisRequest).await
         }
