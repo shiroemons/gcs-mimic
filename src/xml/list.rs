@@ -276,8 +276,7 @@ pub(crate) async fn respond(
         request.uri().query().unwrap_or_default(),
         request.headers(),
     )?;
-    let mut headers = request.headers().clone();
-    if crate::http_header::sole(&headers, "x-goog-interop-list-objects-format")
+    if crate::http_header::sole(request.headers(), "x-goog-interop-list-objects-format")
         .value()
         .is_err()
     {
@@ -285,7 +284,8 @@ pub(crate) async fn respond(
             "Require one x-goog-interop-list-objects-format header",
         ));
     }
-    headers.remove("x-goog-interop-list-objects-format");
+    let headers =
+        super::without_headers(request.headers(), &["x-goog-interop-list-objects-format"]);
     let conditions = super::headers(&headers, super::HeaderPolicy::Strict)?;
     if conditions != crate::object::ObjectConditions::default()
         || headers
