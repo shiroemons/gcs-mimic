@@ -3,21 +3,12 @@
 //! process-wide allocator and paging policy before calling [`main`].
 
 use crate::{
-    clock::{Clock, SystemClock},
     config::{Config, help},
-    config_input::{Fix as UrlFix, MAX_CLI_ARGS, UrlStyle, option_pairs},
-    diagnostics::{Diagnostic, DiagnosticSource, Diagnostics},
+    config_input::MAX_CLI_ARGS,
+    diagnostics::{DiagnosticSource, Diagnostics},
     tls,
 };
-use local_server::{InvalidOrigin, Origin, Untrusted};
-use std::{
-    collections::{BTreeMap, btree_map},
-    io,
-    path::Path,
-    process::ExitCode,
-    time::Duration,
-};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use std::{io, process::ExitCode};
 mod buckets_cli;
 mod healthcheck;
 mod local_server;
@@ -25,8 +16,8 @@ mod seed_cli;
 mod startup;
 mod url_cli;
 
-use healthcheck::*;
-use url_cli::*;
+use healthcheck::healthcheck;
+use url_cli::{URL_PUBLIC_HELP, URL_SIGN_HELP, url_command, url_public, url_sign};
 
 const REMOVED_SYNC: &str = "gcs-mimic sync was removed with directory synchronization. seed_dir reads a folder without writing to it; start the server with --seed-dir DIRECTORY instead.";
 
@@ -357,6 +348,9 @@ fn signal_unavailable(signal: &str) -> Diagnostics {
 
 #[cfg(test)]
 mod tests {
+    use super::healthcheck::{
+        HEALTHCHECK_USAGE, HealthcheckArgs, HealthcheckUsage, InvalidProbeUrl,
+    };
     use super::*;
 
     /// Options that cannot run are reported as usage before anything is probed or PID 1 is read,
@@ -555,7 +549,7 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn error_text_and_sources() {
-    let error = HealthcheckUsage::Duplicate("option".into());
+    let error = healthcheck::HealthcheckUsage::Duplicate("option".into());
     assert_eq!(error.to_string(), "option is given more than once");
     assert!(std::error::Error::source(&error).is_none());
     let diagnostics = || Diagnostics::error(DiagnosticSource::Cli, "seed", "select an endpoint");

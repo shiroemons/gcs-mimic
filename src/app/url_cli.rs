@@ -1,7 +1,16 @@
 //! `gcs-mimic url public|sign`: object URLs built offline from explicit options, without a
 //! server, the environment or the network.
 
-use super::*;
+use super::CliError;
+use crate::clock::{Clock, SystemClock};
+use crate::{
+    config_input::{Fix as UrlFix, UrlStyle, option_pairs},
+    diagnostics::{DiagnosticSource, Diagnostics},
+};
+use std::{
+    collections::{BTreeMap, btree_map},
+    path::Path,
+};
 
 pub(super) const URL_PUBLIC_HELP: &str =
     "Usage: gcs-mimic url public --base-url URL --bucket NAME --object NAME [--style path|virtual-hosted]

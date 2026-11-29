@@ -11,7 +11,7 @@ use crate::{
         DocumentKind, DocumentSource, Form, Setting,
         buckets_document::{ENTRY_LIMIT, ParsedDocument, json_value, parse_document, read_file},
     },
-    diagnostics::{Diagnostic, DiagnosticSource, Diagnostics},
+    diagnostics::{DiagnosticSource, Diagnostics},
     profile::CompatProfile,
     storage::{
         Catalog,
@@ -21,27 +21,21 @@ use crate::{
         },
     },
 };
-use serde::{
-    Deserialize, Serialize,
-    de::{self, DeserializeOwned, Visitor},
-};
-use serde_json::{Value, json, value::RawValue};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    num::NonZeroUsize,
-    sync::Arc,
-    time::SystemTime,
-};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, value::RawValue};
+use std::{collections::BTreeMap, num::NonZeroUsize, sync::Arc, time::SystemTime};
 
 mod check;
 mod collected;
+use check::{
+    array, check_shape, check_values, closed, duplicates, error, members, path, project, value,
+};
+use collected::{Collected, Reason, inspected_entries};
 pub(crate) mod generate;
 mod plan;
 mod policy;
 mod written;
 
-use check::*;
-use collected::*;
 use written::{Member, Written};
 
 #[derive(Debug, thiserror::Error)]
@@ -690,14 +684,25 @@ fn records(
 #[cfg(test)]
 mod tests {
 
+    use super::check::distance;
+    use super::check::schema_fields;
+    use super::collected::{
+        ARRAY_DIAGNOSTIC_LIMIT, DIAGNOSTIC_BYTES_LIMIT, DIAGNOSTIC_LIMIT, FULLY_LISTED_BUCKETS,
+        Priority, RECORD_BYTES_LIMIT, Retained, RetentionLimit, RootKey, diagnostic_bytes,
+        group_digest, retain,
+    };
     use super::*;
     use crate::clock::ManualClock;
     use crate::config::buckets_document::{
         FILE_BYTES_PER_BUCKET, FILE_LIMIT, UNLIMITED_FILE_LIMIT, file_limit, file_limit_fix,
     };
+    use crate::diagnostics::Diagnostic;
     use crate::diagnostics::test_support::has;
     use crate::json::parse_insert_with_profile;
     use proptest::prelude::*;
+    use serde::de::DeserializeOwned;
+    use serde_json::json;
+    use std::collections::BTreeSet;
     use std::{
         fs,
         path::Path,

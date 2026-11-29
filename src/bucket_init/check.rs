@@ -1,7 +1,23 @@
 //! Shape and value validation of a bucket initialization document: unknown and unsupported
 //! fields, duplicate members, and the native bucket checks, all reported through [`Collected`].
 
-use super::*;
+use super::{
+    Cors, Entry, IamConfiguration, SoftDeletePolicy, Versioning,
+    collected::{Collected, Reason, inspected_entries},
+    policy,
+};
+use crate::{
+    auth::valid_project_id,
+    bucket::resource::parse_insert,
+    diagnostics::{DiagnosticSource, Diagnostics},
+    profile::CompatProfile,
+};
+use serde::{
+    Deserialize,
+    de::{self, DeserializeOwned, Visitor},
+};
+use serde_json::{Value, json, value::RawValue};
+use std::{collections::BTreeMap, num::NonZeroUsize, time::SystemTime};
 
 // Serde's derived deserializer supplies the same field names for collection and conversion.
 pub(super) fn schema_fields<T: DeserializeOwned>() -> &'static [&'static str] {

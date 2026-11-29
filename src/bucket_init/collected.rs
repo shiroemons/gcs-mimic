@@ -1,7 +1,11 @@
 //! The bounded diagnostics budget of a bucket initialization document: how many findings and
 //! bytes each entry and group may keep, and the summary that stands for what was dropped.
 
-use super::*;
+use crate::diagnostics::{Diagnostic, DiagnosticSource, Diagnostics};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+};
 
 pub(crate) const DIAGNOSTIC_LIMIT: usize = 256;
 pub(crate) const DIAGNOSTIC_BYTES_LIMIT: usize = 64 * 1024;

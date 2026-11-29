@@ -1,6 +1,10 @@
 //! The advice a failed seed pass or seed import reports at startup.
 
-use super::*;
+use crate::{
+    seed::SeedError,
+    storage::{MemoryBudget, admin::AdminError},
+};
+use std::{borrow::Cow, io};
 
 /// The reason a seed failure has when nothing more specific explains it.
 pub(super) const UNREADABLE_FIXTURE: &str = "unreadable or invalid fixture input";
