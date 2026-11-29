@@ -327,10 +327,14 @@ mod tests {
             let name = format!("{prefix}{suffix}");
             let buckets = encode_page_token(project, &prefix, &name).unwrap();
             let all = encode_all_projects_page_token(&prefix, &name).unwrap();
-            let deleted = encode_soft_deleted_page_token(project, &prefix, &name, generation).unwrap();
+            let deleted =
+                encode_soft_deleted_page_token(project, &prefix, &name, generation).unwrap();
             prop_assert_eq!(&decode_page_token(&buckets, project, &prefix).unwrap(), &name);
             prop_assert_eq!(&decode_all_projects_page_token(&all, &prefix).unwrap(), &name);
-            prop_assert_eq!(decode_soft_deleted_page_token(&deleted, project, &prefix).unwrap(), (name, generation));
+            prop_assert_eq!(
+                decode_soft_deleted_page_token(&deleted, project, &prefix).unwrap(),
+                (name, generation)
+            );
             prop_assert!(decode_page_token(&buckets, project, "").is_err());
             prop_assert!(decode_all_projects_page_token(&buckets, &prefix).is_err());
             prop_assert!(decode_page_token(&all, project, &prefix).is_err());
