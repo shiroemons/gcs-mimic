@@ -655,20 +655,29 @@ fn obj_query_002_duplicates_invalid_scalars_and_method_parameters() {
 
 #[test]
 fn obj_signed_int64_and_download_endpoint_regressions() {
+    let get = |query: String| request(Method::GET, &format!("/storage/v1/b/abc/o/file?{query}"));
+    for value in [i64::MIN, -1, 0, i64::MAX] {
+        assert!(get(format!("generation={value}")).is_ok());
+    }
+    // A precondition takes any int64 that the JSON policy admits; a negative one is refused.
     for key in [
-        "generation",
         "ifGenerationMatch",
         "ifGenerationNotMatch",
         "ifMetagenerationMatch",
         "ifMetagenerationNotMatch",
     ] {
-        for value in [i64::MIN, -1, 0, i64::MAX] {
-            assert!(
-                request(
-                    Method::GET,
-                    &format!("/storage/v1/b/abc/o/file?{key}={value}")
-                )
-                .is_ok()
+        for value in [0, i64::MAX] {
+            assert!(get(format!("{key}={value}")).is_ok(), "{key}={value}");
+        }
+        for value in [i64::MIN, -1] {
+            let error = get(format!("{key}={value}")).unwrap_err();
+            assert_eq!(
+                (error.status(), error.reason(), error.message()),
+                (
+                    StatusCode::BAD_REQUEST,
+                    "invalidParameter",
+                    format!("Invalid {key}").as_str()
+                ),
             );
         }
     }
@@ -690,6 +699,220 @@ fn obj_signed_int64_and_download_endpoint_regressions() {
     assert_eq!(
         ApiError::from(upload_content_type(&headers).unwrap_err()).status(),
         StatusCode::BAD_REQUEST
+    );
+}
+
+const PLAIN_PRECONDITIONS: [&str; 4] = [
+    "ifGenerationMatch",
+    "ifGenerationNotMatch",
+    "ifMetagenerationMatch",
+    "ifMetagenerationNotMatch",
+];
+const SOURCE_PRECONDITIONS: [&str; 4] = [
+    "ifSourceGenerationMatch",
+    "ifSourceGenerationNotMatch",
+    "ifSourceMetagenerationMatch",
+    "ifSourceMetagenerationNotMatch",
+];
+
+/// Parses one object route, rewrite included, and returns only its refusal.
+#[track_caller]
+fn object_route_error(method: &Method, path: &str) -> Option<ApiError> {
+    let uri = path.parse().unwrap();
+    match super::rewrite::route(method, &uri, crate::profile::CompatProfile::Native) {
+        Some(rewrite) => rewrite.err(),
+        None => route_object(method, &uri).expect("object route").err(),
+    }
+}
+
+/// A JSON object route with the preconditions it reads, and the content type of its refusals:
+/// the upload front end labels its query problems `text/html`.
+struct PreconditionRoute {
+    method: Method,
+    path: &'static str,
+    keys: Vec<&'static str>,
+    content_type: &'static str,
+}
+
+fn precondition_routes() -> Vec<PreconditionRoute> {
+    let both = || PLAIN_PRECONDITIONS.into_iter().chain(SOURCE_PRECONDITIONS);
+    let route = |method, path, keys, content_type| PreconditionRoute {
+        method,
+        path,
+        keys,
+        content_type,
+    };
+    let html = "text/html; charset=UTF-8";
+    let json = "application/json; charset=UTF-8";
+    let plain = || PLAIN_PRECONDITIONS.to_vec();
+    vec![
+        route(
+            Method::POST,
+            "/upload/storage/v1/b/abc/o?name=file&uploadType=media",
+            plain(),
+            html,
+        ),
+        route(
+            Method::POST,
+            "/upload/storage/v1/b/abc/o?name=file&uploadType=multipart",
+            plain(),
+            html,
+        ),
+        route(
+            Method::POST,
+            "/upload/storage/v1/b/abc/o?name=file&uploadType=resumable",
+            plain(),
+            html,
+        ),
+        route(
+            Method::GET,
+            "/storage/v1/b/abc/o/file?alt=json",
+            plain(),
+            json,
+        ),
+        route(
+            Method::HEAD,
+            "/storage/v1/b/abc/o/file?alt=json",
+            plain(),
+            json,
+        ),
+        route(
+            Method::GET,
+            "/download/storage/v1/b/abc/o/file?alt=media",
+            plain(),
+            json,
+        ),
+        route(
+            Method::PATCH,
+            "/storage/v1/b/abc/o/file?alt=json",
+            plain(),
+            json,
+        ),
+        route(
+            Method::PUT,
+            "/storage/v1/b/abc/o/file?alt=json",
+            plain(),
+            json,
+        ),
+        route(
+            Method::DELETE,
+            "/storage/v1/b/abc/o/file?alt=json",
+            plain(),
+            json,
+        ),
+        route(
+            Method::POST,
+            "/storage/v1/b/abc/o/source/copyTo/b/abc/o/target?alt=json",
+            both().collect(),
+            json,
+        ),
+        route(
+            Method::POST,
+            "/storage/v1/b/abc/o/source/rewriteTo/b/abc/o/target?alt=json",
+            both().collect(),
+            json,
+        ),
+        route(
+            Method::POST,
+            "/storage/v1/b/abc/o/source/moveTo/o/target?alt=json",
+            both().collect(),
+            json,
+        ),
+        route(
+            Method::POST,
+            "/storage/v1/b/abc/o/file/restore?generation=1",
+            plain(),
+            json,
+        ),
+        route(
+            Method::POST,
+            "/storage/v1/b/abc/o/file/compose?alt=json",
+            vec!["ifGenerationMatch", "ifMetagenerationMatch"],
+            json,
+        ),
+    ]
+}
+
+/// As the owner decided on 2026-11-29, a negative precondition is refused on every JSON object
+/// route before any object is compared, in the words objects.compose used, instead of failing
+/// the comparison with 412.
+#[test]
+fn every_json_object_route_refuses_negative_preconditions_in_the_compose_wording() {
+    for route in precondition_routes() {
+        let PreconditionRoute { method, path, .. } = &route;
+        for key in &route.keys {
+            for value in [i64::MIN, -1] {
+                let error = object_route_error(method, &format!("{path}&{key}={value}"))
+                    .unwrap_or_else(|| panic!("{method} {path} {key}={value} was admitted"));
+                assert_eq!(
+                    (error.status(), error.reason(), error.message()),
+                    (
+                        StatusCode::BAD_REQUEST,
+                        "invalidParameter",
+                        format!("Invalid {key}").as_str()
+                    ),
+                    "{method} {path} {key}={value}"
+                );
+                assert_eq!(
+                    error.into_response().headers()["content-type"],
+                    route.content_type,
+                    "{method} {path}"
+                );
+            }
+        }
+    }
+}
+
+/// Zero keeps its meaning: a generation match of 0 requires that no live version exists, and a
+/// metageneration of 0 is compared like any other value no object has, except on a resumable
+/// initiation, which refuses it in the same words as a negative value.
+#[test]
+fn json_object_routes_keep_admitting_zero_preconditions() {
+    for PreconditionRoute {
+        method, path, keys, ..
+    } in precondition_routes()
+    {
+        for key in keys {
+            let error = object_route_error(&method, &format!("{path}&{key}=0"));
+            if path.ends_with("resumable") && key.contains("Metageneration") {
+                let error = error.expect("resumable metageneration 0 is refused");
+                assert_eq!(
+                    (error.status(), error.message()),
+                    (StatusCode::BAD_REQUEST, format!("Invalid {key}").as_str())
+                );
+            } else {
+                assert!(error.is_none(), "{method} {path} {key}=0: {error:?}");
+            }
+        }
+    }
+}
+
+/// A precondition error names the first invalid precondition in field order, whether its value
+/// is malformed or refused.
+#[test]
+fn json_precondition_errors_name_the_first_invalid_precondition() {
+    let get = |query: &str| {
+        object_route_error(&Method::GET, &format!("/storage/v1/b/abc/o/file?{query}"))
+            .map(|error| error.message().to_owned())
+    };
+    assert_eq!(
+        get("ifGenerationMatch=-1&ifMetagenerationMatch=x").as_deref(),
+        Some("Invalid ifGenerationMatch")
+    );
+    assert_eq!(
+        get("ifGenerationMatch=x&ifMetagenerationMatch=-1").as_deref(),
+        Some("Invalid long value: 'x'.")
+    );
+    // A copy reads its source preconditions before the destination's.
+    let copy = "/storage/v1/b/abc/o/source/copyTo/b/abc/o/target";
+    assert_eq!(
+        object_route_error(
+            &Method::POST,
+            &format!("{copy}?ifGenerationMatch=-1&ifSourceMetagenerationNotMatch=-1")
+        )
+        .map(|error| error.message().to_owned())
+        .as_deref(),
+        Some("Invalid ifSourceMetagenerationNotMatch")
     );
 }
 

@@ -444,6 +444,13 @@ impl ApiError {
         Self::invalid_parameter(format!("Invalid long value: '{value}'."))
     }
 
+    /// A precondition parameter whose value its route does not admit, such as a negative
+    /// generation (see `object::precondition::PreconditionPolicy`). Every object route words it
+    /// as objects.compose first did, without a location.
+    pub(crate) fn invalid_precondition(key: &str) -> Self {
+        Self::invalid_parameter(format!("Invalid {key}"))
+    }
+
     /// A numeric query parameter Cloud Storage could not parse as an unsigned integer.
     pub(crate) fn invalid_unsigned(value: &str) -> Self {
         Self::invalid_parameter(format!("Invalid unsigned integer value: '{value}'."))

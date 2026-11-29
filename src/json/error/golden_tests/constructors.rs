@@ -203,6 +203,10 @@ pub(crate) fn constructor_cases() -> Vec<Case<ApiError>> {
         ),
         case("invalid_stored_header()", ApiError::invalid_stored_header()),
         case("invalid_long()", ApiError::invalid_long("abc")),
+        case(
+            "invalid_precondition()",
+            ApiError::invalid_precondition("ifGenerationMatch"),
+        ),
         case("invalid_unsigned()", ApiError::invalid_unsigned("-1")),
         // Markup in the message shows the escaping of an envelope labelled as HTML.
         case(

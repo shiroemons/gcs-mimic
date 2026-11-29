@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     bucket::name::BucketKey,
-    object::ObjectTarget,
+    object::{ObjectTarget, precondition::PreconditionPolicy},
     percent::{Decoding, RequestUri, decode},
     profile::CompatProfile,
 };
@@ -76,7 +76,11 @@ fn parse(
     })?;
     // Unlike a move, Cloud Storage evaluates a Match and NotMatch pair on a restore instead of
     // refusing it (recorded 2026-11-15).
-    let conditions = take_conditions(&mut query, ConditionKeys::Plain)?;
+    let conditions = take_conditions(
+        &mut query,
+        ConditionKeys::Plain,
+        PreconditionPolicy::NonNegative,
+    )?;
     // Cloud Storage restored an object whose request carried an undeclared `gcsmimicUnknown=1`
     // (case obj-probe-undeclared-query-move-restore). fake-gcs-server has no restore route, so
     // its profile keeps rejecting one.

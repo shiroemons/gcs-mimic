@@ -162,3 +162,45 @@ fn compose_body_checks_final_custom_metadata_size_before_transfer() {
         .is_ok()
     );
 }
+
+/// The compose query refuses a malformed precondition and one the JSON policy does not admit in
+/// the same words, and reads `-0` as 0, as the other JSON object routes do.
+#[test]
+fn compose_query_preconditions_share_one_wording_and_the_json_policy() {
+    let route = |query: &str| {
+        let uri = format!("/storage/v1/b/bucket/o/destination/compose?{query}");
+        super::route(
+            &hyper::Method::POST,
+            &uri.parse().unwrap(),
+            crate::profile::CompatProfile::Native,
+        )
+        .expect("compose route")
+    };
+    for key in ["ifGenerationMatch", "ifMetagenerationMatch"] {
+        for value in [
+            "-1",
+            "-9223372036854775808",
+            "+1",
+            "x",
+            "9223372036854775808",
+        ] {
+            let error = route(&format!("{key}={value}")).unwrap_err();
+            assert_eq!(
+                (error.status(), error.reason(), error.message()),
+                (
+                    StatusCode::BAD_REQUEST,
+                    "invalidParameter",
+                    format!("Invalid {key}").as_str()
+                ),
+                "{key}={value}"
+            );
+        }
+    }
+    let Ok(crate::json::ObjectRequest::Compose(params)) =
+        route("ifGenerationMatch=-0&ifMetagenerationMatch=0")
+    else {
+        panic!("compose with zero preconditions was refused");
+    };
+    assert_eq!(params.conditions.if_generation_match, Some(0));
+    assert_eq!(params.conditions.if_metageneration_match, Some(0));
+}

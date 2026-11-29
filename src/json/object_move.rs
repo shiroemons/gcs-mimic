@@ -9,7 +9,7 @@ use super::{
 use crate::percent::{Decoding, RequestUri, decode};
 use crate::{
     bucket::name::BucketKey,
-    object::ObjectConditions,
+    object::{ObjectConditions, precondition::PreconditionPolicy},
     profile::CompatProfile,
     storage::{MoveConditions, MoveNames},
 };
@@ -108,7 +108,7 @@ fn exclusive_conditions(
     query: &mut BTreeMap<String, String>,
     keys: ConditionKeys,
 ) -> Result<ObjectConditions, ApiError> {
-    let conditions = take_conditions(query, keys)?;
+    let conditions = take_conditions(query, keys, PreconditionPolicy::NonNegative)?;
     if match_and_not_match(&conditions) {
         return Err(ApiError::conflicting_preconditions());
     }
@@ -147,5 +147,46 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.status(), StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(error.allow(), Some("POST"));
+    }
+
+    /// Each value is checked as it is read, so a negative value in a conflicting pair is refused
+    /// before the pair is, on either side; a pair of admitted values is still a conflict.
+    #[test]
+    fn a_negative_precondition_is_refused_before_a_conflicting_pair() {
+        let refusal = |query: &str| {
+            let uri = format!("/storage/v1/b/bucket/o/source/moveTo/o/target?{query}");
+            let error = route(&Method::POST, &uri.parse().unwrap(), CompatProfile::Native)
+                .unwrap()
+                .unwrap_err();
+            (error.status(), error.reason(), error.message().to_owned())
+        };
+        for (query, key) in [
+            (
+                "ifGenerationMatch=-1&ifGenerationNotMatch=5",
+                "ifGenerationMatch",
+            ),
+            (
+                "ifSourceGenerationMatch=1&ifSourceGenerationNotMatch=-1",
+                "ifSourceGenerationNotMatch",
+            ),
+        ] {
+            assert_eq!(
+                refusal(query),
+                (
+                    StatusCode::BAD_REQUEST,
+                    "invalidParameter",
+                    format!("Invalid {key}")
+                ),
+                "{query}"
+            );
+        }
+        assert_eq!(
+            refusal("ifGenerationMatch=0&ifGenerationNotMatch=5"),
+            (
+                StatusCode::CONFLICT,
+                "conflict",
+                ApiError::conflicting_preconditions().message().to_owned()
+            )
+        );
     }
 }
