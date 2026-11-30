@@ -1015,6 +1015,11 @@ rusqlite writes that bypass those helpers.
   measured run is one 1 GiB HTTP/1 upload and 1,000 uploads of 100 KiB at
   concurrency 8, comparing server CPU seconds and wall time.
 
+  That run, made on 2026-11-30, kept 64 KiB: with 256 KiB batches the
+  elapsed times stayed within the run variation and server CPU fell by at
+  most 8%, while each upload's staging buffers would grow fourfold
+  ([upload path profile](../evidence/upload-path-profile-2026-11-30.md)).
+
   Both alternating local macOS arm64 runs used 64 KiB batches. This
   comparison did not measure a 256 KiB pipeline. Each cell
   gives elapsed seconds / server CPU seconds for the two runs.
