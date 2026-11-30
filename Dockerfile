@@ -57,7 +57,10 @@ COPY --link --from=build /distribution-licenses/ /usr/share/licenses/gcs-mimic/
 USER 10001:10001
 EXPOSE 4443
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=2s --timeout=2s --start-period=2s --retries=15 CMD ["gcs-mimic", "healthcheck"]
+# Without a start interval, Docker Engine 25 to 29.7 and Kiri wait the default 5 s for the first
+# probe although the start period is 2 s, so `docker compose up --wait` returns 3 s later than the
+# server is ready. Engines older than 25 ignore the setting and probe at the 2 s interval.
+HEALTHCHECK --interval=2s --timeout=2s --start-period=2s --start-interval=1s --retries=15 CMD ["gcs-mimic", "healthcheck"]
 ENTRYPOINT ["gcs-mimic"]
 # Like fake-gcs-server's `-data /data`, a bucket/object tree mounted at /data seeds every start.
 # scratch defines no PATH, and the exec-form HEALTHCHECK resolves `gcs-mimic` through it.

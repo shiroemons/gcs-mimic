@@ -43,6 +43,7 @@ services:
       interval: 2s
       timeout: 2s
       start_period: 2s
+      start_interval: 1s
       retries: 15
 
   api:
