@@ -1,8 +1,8 @@
 # Behavior changes before 1.0
 
-These changes ship together in the last `0.x` minor release before the
-`1.0.0` release candidate, as the [release policy](../release-policy.md#the-100-gate)
-plans. Each changes an answer that a client or an operator can observe. The
+These changes ship together in [1.0.0](1.0.0.md), the release that freezes the
+public contract, as the [release policy](../release-policy.md#the-100-gate)
+decided on 2026-11-30. Each changes an answer that a client or an operator can observe. The
 [feature matrix](../feature-matrix.md) lists the exact supported subsets.
 
 ## JSON input errors
