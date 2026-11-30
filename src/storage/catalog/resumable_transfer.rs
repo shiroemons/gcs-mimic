@@ -307,8 +307,8 @@ impl Catalog {
             if !chunk.end.finalizes() {
                 return lease.session.progress().map(Written::Open);
             }
-            // Completion digests the staged file itself rather than trusting the running
-            // digest: the stored checksums must describe the bytes being published.
+            // Completion checks the staged file against the checkpointed digests before it
+            // stores them: the stored checksums must describe the bytes being published.
             let result = catalog
                 .finalize_resumable(&lease, chunk.options, file, chunk.catalog_wait, render)
                 .await;
@@ -495,7 +495,7 @@ impl Catalog {
         catalog_wait: watch::Sender<ChunkWait>,
         render: impl FnOnce(&ObjectRecord) -> Result<Value, ObjectError> + Send + 'static,
     ) -> Result<Value, ResumableError> {
-        let (hashes, length) = file.into_hashes().await?;
+        let (hashes, length) = file.into_hashes(lease.session.running_hash.clone()).await?;
         options
             .expected
             .verify(&hashes)
