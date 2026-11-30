@@ -23,6 +23,7 @@ For the investigation process and commands, see
 | Can kernel-assisted sending avoid copies? | A separate nginx sendfile on/off experiment, not a gcs-mimic implementation | At 10 MiB/c=128, median nginx server CPU/GiB fell 75.3%; c=1 p99 worsened in all three pairs, and 1 KiB controls worsened | Mechanism evidence only; no gcs-mimic improvement or safe integration is established |
 | Can gcs-mimic use sendfile directly? | Source review of the current Bytes body and Hyper 1.12.0 output interfaces, plus nginx source | Rust can invoke the syscall, but the current HTTP output API passes memory slices, not file ranges | Integration remains unimplemented and unmeasured; preserve HTTP framing, generation, cancellation, TLS and cold-I/O behavior before adoption |
 | Should the runtime become thread-per-core? | Design review only | No native Linux-host reproduction of the triggering single-download deficit | Deferred; changing Tokio worker count is a separate experiment, not thread-per-core |
+| Why does a gRPC `ReadObject` use about five times the server CPU of an HTTP download? | A macOS `sample` profile of one 1 GiB h2c read and one HTTP download, plus the h2 0.4.20 source; [upload path profile](upload-path-profile-2026-11-30.md) | `writev` took about three quarters of the read's non-idle samples: h2 writes and flushes each DATA frame on its own, and a grpc-go client accepts 16 KiB frames | No server-side change; larger messages keep the frame size. Revisit with frame coalescing in h2 |
 
 ## Measurement sets
 
