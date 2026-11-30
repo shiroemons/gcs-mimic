@@ -11,10 +11,10 @@ rejects.
 | Item | Value |
 | --- | --- |
 | Host | Apple M4 Pro, 14 cores, 64 GiB, macOS 27.2.1, internal SSD (APFS) |
-| Builds | `cargo build --release --locked --bin gcs-mimic` with Rust 1.100.0: `629b40b45` (the 1.0.0 source on main), then this change with 64 KiB and with 256 KiB write batches |
+| Builds | `cargo build --release --locked --bin gcs-mimic` with Rust 1.100.0: `cef73649b` (the 1.0.0 source on main, built before the merge as `629b40b45` with the same tree), then this change as merged in `d8afc53c7`, with 64 KiB and with 256 KiB write batches |
 | Server | `--backend disk --scheme http --log-level warn`, permissive authentication, default worker counts, a fresh data directory per run; the profile also served h2c gRPC |
 | Clients | macOS's curl 8.7.1 and grpcurl 1.9.4 on the same host |
-| Profile | `sample` against the server of the `629b40b45` build, one run per workload; its interval stretched to 1.4 to 2 ms, so the shares below are of the samples a thread spent running or inside a system call, not CPU seconds |
+| Profile | `sample` against the server of the `cef73649b` build, one run per workload; its interval stretched to 1.4 to 2 ms, so the shares below are of the samples a thread spent running or inside a system call, not CPU seconds |
 
 ## Profile of the 1.0.0 source
 
@@ -44,13 +44,13 @@ running digests of the persisted bytes.
 
 ## Measured run
 
-One session alternated the builds: `629b40b45`, this change with 64 KiB
+One session alternated the builds: `cef73649b`, this change with 64 KiB
 batches, the same with 256 KiB batches, then the same three in reverse. No
 build ran during it; one-minute load averages fell from 9.4 to 6.7 as earlier
 builds finished. Each cell averages two runs as elapsed seconds / server CPU
 seconds.
 
-| Workload | `629b40b45` | This change | With 256 KiB batches |
+| Workload | `cef73649b` | This change | With 256 KiB batches |
 | --- | --- | --- | --- |
 | 1 GiB resumable upload, 64 PUTs of 16 MiB | 3.864 / 3.48 | 2.611 / 2.23 | 2.679 / 2.05 |
 | Its final PUT | 1.430 | 0.126 | 0.127 |

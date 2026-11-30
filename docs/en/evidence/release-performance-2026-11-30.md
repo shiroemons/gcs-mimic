@@ -11,7 +11,7 @@ recorded as a fact; it is not a benchmark, a baseline or a gate. The
 | --- | --- |
 | Host | Apple M4 Pro, 14 cores, 64 GiB, macOS 27.2.1, internal SSD (APFS) |
 | Other load | Other projects kept running; before the second session, virtual machines used about 4 cores and a Node.js process about 1 core. One-minute load averages stayed between 5 and 11 |
-| Sources | `v0.28.0` (`e8a59dc26`), `v0.28.1` (`fc4b3647b`) and `629b40b45`, which reports `gcs-mimic 1.0.0` |
+| Sources | `v0.28.0` (`e8a59dc26`), `v0.28.1` (`fc4b3647b`) and `cef73649b`, which reports `gcs-mimic 1.0.0` (built before the merge as `629b40b45`, with the same tree) |
 | Build | `cargo build --release --locked --bin gcs-mimic` for each source with Rust 1.100.0, thin LTO and one codegen unit |
 | Server | `--backend disk --scheme http --grpc-listen 127.0.0.1:<port> --grpc-scheme h2c --log-level warn`, permissive authentication, default worker counts, a fresh data directory per run |
 | Clients | macOS's curl 8.7.1 and grpcurl 1.9.4 on the same host |
