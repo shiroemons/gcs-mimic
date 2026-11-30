@@ -495,7 +495,9 @@ impl Catalog {
         catalog_wait: watch::Sender<ChunkWait>,
         render: impl FnOnce(&ObjectRecord) -> Result<Value, ObjectError> + Send + 'static,
     ) -> Result<Value, ResumableError> {
-        let (hashes, length) = file.into_hashes(lease.session.running_hash.clone()).await?;
+        let (hashes, length) = file
+            .into_hashes(lease.session.running_hash.as_ref())
+            .await?;
         options
             .expected
             .verify(&hashes)
