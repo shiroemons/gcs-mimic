@@ -1421,7 +1421,29 @@ fn resumable_sigkill_after_final_rename_restores_staging_and_preserves_old_objec
     assert_resumable_precommit_recovery(true);
 }
 
+/// Whether one attempt of [`resumable_precommit_attempt`] caught the window it kills the server
+/// in.
+#[derive(PartialEq)]
+enum PrecommitWindow {
+    Caught,
+    Missed,
+}
+
+/// Completion reads the staged file back for its CRC32C alone before it renames the blob and
+/// publishes, a few milliseconds for a 64 MiB prefix. A test thread that a busy runner stalls
+/// for longer misses that window, so a miss retries with a fresh server instead of failing the
+/// test; every other unexpected state still fails it.
 fn assert_resumable_precommit_recovery(after_rename: bool) {
+    const ATTEMPTS: usize = 5;
+    for _ in 0..ATTEMPTS {
+        if resumable_precommit_attempt(after_rename) == PrecommitWindow::Caught {
+            return;
+        }
+    }
+    panic!("missed the final checkpoint-to-publication window {ATTEMPTS} times");
+}
+
+fn resumable_precommit_attempt(after_rename: bool) -> PrecommitWindow {
     let dir = TestDir::new();
     let prefix = 64 * 1024 * 1024;
     let total = prefix + 4;
@@ -1433,19 +1455,17 @@ fn assert_resumable_precommit_recovery(after_rename: bool) {
     let database = rusqlite::Connection::open(dir.0.join("catalog.sqlite3")).unwrap();
     let (stage, blob) = resumable_files(&dir, &database);
     let sending = send_resumable_chunk(&server, &path, prefix, 4, &total.to_string(), b'b');
-    // Completion reads the staged file back for its CRC32C alone before it renames the blob
-    // and publishes, a few milliseconds for this prefix: at the usual 10 ms poll the lock
-    // would arrive after the publication.
     common::input_fixtures::eventually_promptly(
         "final chunk must checkpoint before its read-back and publication",
         || resumable_progress(&database).0 == total,
     );
     database.execute_batch("BEGIN IMMEDIATE").unwrap();
-    assert_eq!(
-        resumable_progress(&database),
-        (total, "ACTIVE".into()),
-        "missed the final checkpoint-to-publication lock window"
-    );
+    let progress = resumable_progress(&database);
+    if progress == (total, "COMPLETE".into()) {
+        database.execute_batch("ROLLBACK").unwrap();
+        return PrecommitWindow::Missed;
+    }
+    assert_eq!(progress, (total, "ACTIVE".into()));
     if after_rename {
         common::eventually(
             "final blob rename must precede the blocked Object/COMPLETE commit",
@@ -1467,10 +1487,11 @@ fn assert_resumable_precommit_recovery(after_rename: bool) {
     server.child.kill().unwrap();
     assert!(!server.child.wait().unwrap().success());
     if !after_rename {
-        assert!(
-            stage.is_file() && !blob.exists(),
-            "missed the checkpoint-before-rename crash window"
-        );
+        if blob.is_file() && !stage.exists() {
+            database.execute_batch("ROLLBACK").unwrap();
+            return PrecommitWindow::Missed;
+        }
+        assert!(stage.is_file() && !blob.exists());
     }
     drop(sending);
     database.execute_batch("ROLLBACK").unwrap();
@@ -1507,6 +1528,7 @@ fn assert_resumable_precommit_recovery(after_rename: bool) {
     repeated.expect(200);
     assert_eq!(repeated.json(), resource);
     assert_resumable_complete(&server, &dir, &resource);
+    PrecommitWindow::Caught
 }
 
 #[test]
