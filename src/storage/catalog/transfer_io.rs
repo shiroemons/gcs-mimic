@@ -169,16 +169,22 @@ impl Output {
     /// release staged has no checkpoint digest, and its file is digested in full.
     pub(super) async fn into_hashes(
         self,
-        checkpoint: Option<HasherState>,
+        checkpoint: Option<&HasherState>,
     ) -> Result<(Hashes, u64), ObjectError> {
         let staged = match self {
             Self::Memory(draft) => return draft.hashes().map_err(object_unavailable),
             Self::Disk(staged) => staged,
         };
+        // Finished before the read-back, so the file is compared with the very CRC32C that
+        // publication stores.
+        let checkpointed = checkpoint
+            .map(|state| state.digest().map(|hashes| (state.bytes(), hashes)))
+            .transpose()
+            .map_err(object_unavailable)?;
         crate::task::run_blocking("resumable-rehash", move || {
             let file = staged.file()?;
             objects::with_copy_buffer(|buffer| {
-                let Some(checkpoint) = checkpoint else {
+                let Some((bytes, hashes)) = checkpointed else {
                     let mut hasher = Hasher::default();
                     let length = read_staged(file, buffer, |bytes| hasher.update(bytes))?;
                     return Ok((hasher.finish(), length));
@@ -187,12 +193,12 @@ impl Output {
                 let length = read_staged(file, buffer, |bytes| {
                     crc32c = crc32c::crc32c_append(crc32c, bytes);
                 })?;
-                if length != checkpoint.bytes() || crc32c != checkpoint.crc32c() {
+                if length != bytes || crc32c != hashes.crc32c {
                     return Err(object_unavailable(
                         "resumable staged bytes differ from their checkpoint",
                     ));
                 }
-                Ok((checkpoint.digest().map_err(object_unavailable)?, length))
+                Ok((hashes, length))
             })
         })
         .await?

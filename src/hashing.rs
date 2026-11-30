@@ -52,10 +52,6 @@ impl HasherState {
         self.bytes
     }
 
-    pub(crate) const fn crc32c(&self) -> u32 {
-        self.crc32c
-    }
-
     pub(crate) fn to_bytes(&self) -> [u8; HASHER_STATE_BYTES] {
         let fields = [STATE_FORMAT]
             .into_iter()
