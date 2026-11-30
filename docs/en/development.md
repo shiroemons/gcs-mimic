@@ -43,7 +43,10 @@ A failed stage prevents the next stage from starting. The container stage waits
 for both workers and their cleanup, then fails if either worker failed. Output
 lines carry `[linux/amd64]` or `[linux/arm64]`, including build errors. The existing
 harness isolates image tags, Compose projects, volumes and dynamically assigned
-host ports for each worker.
+host ports for each worker. Each worker also runs the curl peer by its own
+platform's manifest digest, read from the pinned index: an engine that keeps one
+platform per image reference, such as Kiri, would otherwise let one worker's pull
+replace the other's copy of the shared reference.
 
 `just pre-push` prints `[pre-push N/3 P%]` lines when each stage starts and
 finishes, and every 30 seconds while a stage runs, with the elapsed time and an

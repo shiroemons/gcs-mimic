@@ -21,7 +21,10 @@ done
 cd "$(dirname "$0")/.."
 source scripts/published-ports.sh
 export COMPOSE_FILE=compose.yaml:compose.http.yaml
-peer_image=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+# Each platform runs the peer by its own manifest digest from this index. Kiri keeps one platform
+# per image reference, so the amd64 and arm64 workers of `just check-containers` would otherwise
+# replace each other's copy of the shared index reference while the other still uses it.
+peer_index=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
 
 container=
 project=
@@ -93,9 +96,20 @@ free_port() {
   return 1
 }
 
+# REPOSITORY@DIGEST of one platform's manifest in a multi-platform index reference. The index
+# digest fixes the manifest list, so the derived reference is as pinned as the index.
+platform_reference() {
+  local repository=${1%%@*} digest
+  digest=$(docker buildx imagetools inspect --raw "$1" | jq -er --arg platform "$2" '
+    [.manifests[] | select("\(.platform.os)/\(.platform.architecture)" == $platform)]
+    | if length == 1 then .[0].digest else error("expected one \($platform) manifest") end') || return
+  echo "${repository%:*}@$digest"
+}
+
 for platform in "$@"; do
   arch=${platform#linux/}
   export DOCKER_DEFAULT_PLATFORM=$platform
+  peer_image=$(platform_reference "$peer_index" "$platform")
   export GCSM_IMAGE=${prebuilt_image:-"gcs-mimic:bucket-smoke-${arch}-$$"}
   export GCSM_PORT=0
   project="gcs-mimic-bucket-${arch}-$$"
