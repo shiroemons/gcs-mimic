@@ -715,8 +715,12 @@ exclusive data-directory lock, the required protocol is:
    commit the offset/total and the running digest in one statement. Before that
    commit, a crash may leave a tail to truncate, which the digest never covers;
    afterward, all acknowledged bytes and their digest must survive restart.
-3. Digest the staged file by bounded disk reads for the stored checksums, so
-   they describe the published bytes rather than the running digest. Sync
+3. Read the staged file back by bounded disk reads and compare its length and
+   CRC32C with the checkpointed running digest. Only a match stores the
+   checkpointed MD5 and CRC32C, so they describe the published bytes without
+   hashing them with MD5 twice; a mismatch fails the request as unavailable,
+   publishes nothing and keeps the session open. A session staged before
+   schema 56 has no running digest, and its file is digested in full. Sync
    and publish the file under its recorded immutable blob ID using the existing
    same-filesystem rename/directory-sync protocol, then commit Object state and
    the COMPLETE resource snapshot together with conditions and deletion journal.

@@ -2,7 +2,7 @@ use super::blob_backend::ReadAccess;
 use super::{Catalog, objects};
 use crate::storage::blob_id::BlobId;
 use crate::{
-    hashing::{Hasher, Hashes},
+    hashing::{Hasher, HasherState, Hashes},
     object::ObjectError,
     storage::failure::object_unavailable,
 };
@@ -161,7 +161,16 @@ impl Output {
         }
     }
 
-    pub(super) async fn into_hashes(self) -> Result<(Hashes, u64), ObjectError> {
+    /// The digests to store for the staged bytes and their length. A session's checkpoint
+    /// already holds the running digests of every persisted byte, so the file is read back for
+    /// its CRC32C alone, which is much cheaper than MD5: a match lets the checkpointed MD5
+    /// describe the bytes being published, and a mismatch fails the request as unavailable
+    /// rather than storing checksums of bytes the client never sent. A session an earlier
+    /// release staged has no checkpoint digest, and its file is digested in full.
+    pub(super) async fn into_hashes(
+        self,
+        checkpoint: Option<HasherState>,
+    ) -> Result<(Hashes, u64), ObjectError> {
         let staged = match self {
             Self::Memory(draft) => return draft.hashes().map_err(object_unavailable),
             Self::Disk(staged) => staged,
@@ -169,26 +178,49 @@ impl Output {
         crate::task::run_blocking("resumable-rehash", move || {
             let file = staged.file()?;
             objects::with_copy_buffer(|buffer| {
-                let mut hasher = Hasher::default();
-                let mut offset = 0;
-                loop {
-                    let n = match crate::fsutil::read_at(file, buffer, offset) {
-                        Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                        result => result?,
-                    };
-                    if n == 0 {
-                        return Ok((hasher.finish(), offset));
-                    }
-                    hasher.update(
-                        buffer
-                            .get(..n)
-                            .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
-                    );
-                    offset += n as u64;
+                let Some(checkpoint) = checkpoint else {
+                    let mut hasher = Hasher::default();
+                    let length = read_staged(file, buffer, |bytes| hasher.update(bytes))?;
+                    return Ok((hasher.finish(), length));
+                };
+                let mut crc32c = 0;
+                let length = read_staged(file, buffer, |bytes| {
+                    crc32c = crc32c::crc32c_append(crc32c, bytes);
+                })?;
+                if length != checkpoint.bytes() || crc32c != checkpoint.crc32c() {
+                    return Err(object_unavailable(
+                        "resumable staged bytes differ from their checkpoint",
+                    ));
                 }
+                Ok((checkpoint.digest().map_err(object_unavailable)?, length))
             })
         })
         .await?
+    }
+}
+
+/// Reads the whole file from its start through `buffer`, handing each read to `consume`, and
+/// returns its length.
+fn read_staged(
+    file: &std::fs::File,
+    buffer: &mut [u8],
+    mut consume: impl FnMut(&[u8]),
+) -> Result<u64, ObjectError> {
+    let mut offset = 0;
+    loop {
+        let n = match crate::fsutil::read_at(file, buffer, offset) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if n == 0 {
+            return Ok(offset);
+        }
+        consume(
+            buffer
+                .get(..n)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
+        );
+        offset += n as u64;
     }
 }
 

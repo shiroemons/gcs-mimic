@@ -259,7 +259,22 @@ pub(crate) fn eventually(what: &str, mut condition: impl FnMut() -> bool) {
 
 /// Blocks until `attempt` yields a value and returns it.
 #[track_caller]
-pub(crate) fn eventually_some<T>(what: &str, mut attempt: impl FnMut() -> Option<T>) -> T {
+pub(crate) fn eventually_some<T>(what: &str, attempt: impl FnMut() -> Option<T>) -> T {
+    poll(what, POLL, attempt)
+}
+
+/// [`eventually`] checked every 100 µs, for a state that lasts only milliseconds before the
+/// code under test moves past it, such as a window a test must hold a lock or kill a process
+/// in. The test still asserts that it caught the window; the short poll only makes a miss rare.
+#[track_caller]
+pub(crate) fn eventually_promptly(what: &str, mut condition: impl FnMut() -> bool) {
+    poll(what, std::time::Duration::from_micros(100), || {
+        condition().then_some(())
+    });
+}
+
+#[track_caller]
+fn poll<T>(what: &str, interval: std::time::Duration, mut attempt: impl FnMut() -> Option<T>) -> T {
     let deadline = std::time::Instant::now() + HANG_GUARD;
     loop {
         if let Some(value) = attempt() {
@@ -269,7 +284,7 @@ pub(crate) fn eventually_some<T>(what: &str, mut attempt: impl FnMut() -> Option
             std::time::Instant::now() < deadline,
             "still waiting after {HANG_GUARD:?} for {what}"
         );
-        std::thread::sleep(POLL);
+        std::thread::sleep(interval);
     }
 }
 

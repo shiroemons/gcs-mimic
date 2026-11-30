@@ -316,6 +316,15 @@ fn resumable_retention_overflow_reports_the_stored_period_as_corrupt() {
 }
 
 async fn append(catalog: &Catalog, id: &str, start: u64, bytes: &'static [u8]) -> Written {
+    try_append(catalog, id, start, bytes).await.unwrap()
+}
+
+async fn try_append(
+    catalog: &Catalog,
+    id: &str,
+    start: u64,
+    bytes: &'static [u8],
+) -> Result<Written, ResumableError> {
     let lease = catalog.lock_resumable_session(id, "bucket").await.unwrap();
     let chunk = ResumableChunk {
         start,
@@ -338,7 +347,6 @@ async fn append(catalog: &Catalog, id: &str, start: u64, bytes: &'static [u8]) -
             |record| serde_json::to_value(record.hashes()).map_err(ObjectError::backend),
         )
         .await
-        .unwrap()
 }
 
 fn digest(bytes: &[u8]) -> Hashes {
@@ -492,6 +500,54 @@ async fn a_finishing_chunk_cut_short_of_its_end_marker_publishes_nothing() {
     );
     let Written::Complete(resource) = append(&catalog, &id, 4, b"tail").await else {
         panic!("the whole chunk completes the upload");
+    };
+    assert_eq!(resource, serde_json::to_value(digest(b"parttail")).unwrap());
+    catalog.close().await.unwrap();
+}
+
+/// A staged byte that changes after its checkpoint, with the file's length unchanged, publishes
+/// nothing: completion checks the file against the checkpointed digests and fails the request as
+/// unavailable instead of storing checksums of bytes the client never sent. The session stays
+/// open, so the same final chunk completes the upload once the staged bytes match again.
+#[tokio::test]
+async fn a_staged_byte_changed_after_its_checkpoint_publishes_nothing() {
+    use crate::storage::test_fixtures::{PERMISSIVE, live};
+    let dir = crate::test_support::TestDir::new();
+    let catalog = Catalog::open(&dir.0).await.unwrap();
+    crate::storage::test_fixtures::seed_bucket(&catalog).await;
+    let session = catalog
+        .create_resumable_session(
+            ObjectKey::from_parts_unchecked("bucket", "object"),
+            ResumableOptions::new(BucketAccess::Permissive),
+            Some(8),
+        )
+        .await
+        .unwrap();
+    let id = session.id.to_string();
+    let Written::Open(_) = append(&catalog, &id, 0, b"part").await else {
+        panic!("a partial chunk leaves the upload open");
+    };
+    let stage = session.blob_id.staging_path(&dir.0);
+    std::fs::write(&stage, b"pArt").unwrap();
+    let error = try_append(&catalog, &id, 4, b"tail").await.unwrap_err();
+    assert!(
+        matches!(&error, ResumableError::Object(error) if error.is_backend_failure()
+            && error.to_string().contains("resumable staged bytes differ from their checkpoint")),
+        "{error:?}"
+    );
+    assert_eq!(
+        catalog
+            .get_object(live("bucket", "object"), Default::default(), PERMISSIVE)
+            .await,
+        Err(ObjectError::ObjectNotFound)
+    );
+    let kept = catalog.resumable_session(&id, "bucket").await.unwrap();
+    assert_eq!((kept.state, kept.offset), (SessionState::Active, 8));
+    assert_eq!(std::fs::read(&stage).unwrap(), b"pArttail");
+
+    std::fs::write(&stage, b"parttail").unwrap();
+    let Written::Complete(resource) = append(&catalog, &id, 4, b"tail").await else {
+        panic!("the repeated final chunk completes the upload");
     };
     assert_eq!(resource, serde_json::to_value(digest(b"parttail")).unwrap());
     catalog.close().await.unwrap();

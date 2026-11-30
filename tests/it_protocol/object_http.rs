@@ -1433,9 +1433,11 @@ fn assert_resumable_precommit_recovery(after_rename: bool) {
     let database = rusqlite::Connection::open(dir.0.join("catalog.sqlite3")).unwrap();
     let (stage, blob) = resumable_files(&dir, &database);
     let sending = send_resumable_chunk(&server, &path, prefix, 4, &total.to_string(), b'b');
-    // Hashing a fixed disk prefix leaves time to acquire the lock after the final checkpoint.
-    common::eventually(
-        "final chunk must checkpoint before hashing and publication",
+    // Completion reads the staged file back for its CRC32C alone before it renames the blob
+    // and publishes, a few milliseconds for this prefix: at the usual 10 ms poll the lock
+    // would arrive after the publication.
+    common::input_fixtures::eventually_promptly(
+        "final chunk must checkpoint before its read-back and publication",
         || resumable_progress(&database).0 == total,
     );
     database.execute_batch("BEGIN IMMEDIATE").unwrap();

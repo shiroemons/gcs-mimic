@@ -1063,7 +1063,7 @@ rusqlite writes that bypass those helpers.
 
 ### Single blocking jobs for copies
 
-- **Re-hash.** Resumable finalization re-hashes in one job that reads
+- **Re-hash.** Resumable finalization reads the staged file back in one job,
   positionally from offset 0 into a pooled 1 MiB heap buffer.
   - The pool is the existing `LARGE_BUFFERS`.
   - Each executing copy job holds one buffer. The default eight blocking
@@ -1073,8 +1073,10 @@ rusqlite writes that bypass those helpers.
     default eight threads, eight simultaneous long copies can make those
     operations wait until a copy finishes. There is no reserved I/O thread.
     Raising `max_blocking_threads` makes more workers available to concurrent I/O.
-  - The re-hash itself is kept, as
-    [resumable upload](resumable-upload.md) requires.
+  - The read-back itself is kept, as
+    [resumable upload](resumable-upload.md) requires. Since 2026-11-30 it
+    computes only the CRC32C and compares it with the checkpoint, whose MD5
+    is then stored, instead of hashing every byte with MD5 a second time.
 - **Derived advance.** One job restores the draft, opens the output, copies
   the source and makes the output durable. Admission is checked every 1 MiB,
   and the memory backend's `yield_now` goes.

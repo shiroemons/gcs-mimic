@@ -422,9 +422,13 @@ The SQL transaction and filesystem rename are **not one atomic operation**:
    the file, then commit offset/total and the running digest in one `UPDATE`.
    A crash before offset commit leaves a removable tail outside the digest; a
    crash after commit must preserve every acknowledged byte.
-3. Finalization digests the staged file by bounded disk reads for the stored
-   checksums, so they describe the published bytes rather than the
-   checkpointed digest, syncs the file, publishes it under its opaque
+3. Finalization reads the staged file back by bounded disk reads and compares
+   its length and CRC32C with the checkpointed digest. Only a match stores the
+   checkpointed MD5 and CRC32C, so they describe the published bytes; a
+   mismatch fails the request as unavailable, publishes nothing and keeps the
+   session open at its offset. A session staged before schema 56 has no
+   checkpointed digest, and its file is digested in full. Finalization then
+   syncs the file, publishes it under its opaque
    immutable blob ID by the existing same-filesystem rename/directory-sync
    protocol, then commits Object and COMPLETE session snapshot together with
    conditions and deletion journal.
