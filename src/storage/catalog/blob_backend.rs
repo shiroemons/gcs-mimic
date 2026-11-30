@@ -502,10 +502,14 @@ pub(super) fn restore_disk_draft(root: &Path, id: &BlobId) -> io::Result<()> {
     Ok(())
 }
 
-/// Makes a new resumable draft durable: the file first, then its entry in the staging directory.
+/// Makes a new resumable draft durable ahead of the session row that names it: the file first,
+/// then its entry in the staging directory.
 fn sync_new_draft(file: &fs::File, #[cfg(any(test, unix))] root: &Path) -> io::Result<()> {
     #[cfg(test)]
     super::fault::record_catalog_thread_io(root);
+    #[cfg(unix)]
+    crate::fsutil::sync_ordered(file)?;
+    #[cfg(not(unix))]
     file.sync_all()?;
     #[cfg(test)]
     super::fault::file_synced(root, &file.metadata()?);
