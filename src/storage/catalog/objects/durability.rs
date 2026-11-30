@@ -307,10 +307,7 @@ impl BatchWriter {
         fault::record_catalog_thread_io(&self.data_dir);
         #[cfg(test)]
         fault::hit(&self.data_dir, Step::BodySync).map_err(object_unavailable)?;
-        #[cfg(unix)]
         crate::fsutil::sync_ordered(&self.file)?;
-        #[cfg(not(unix))]
-        self.file.sync_all()?;
         #[cfg(test)]
         fault::file_synced(&self.data_dir, &self.file.metadata()?);
         self.unsynced = 0;

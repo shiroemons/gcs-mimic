@@ -507,10 +507,7 @@ pub(super) fn restore_disk_draft(root: &Path, id: &BlobId) -> io::Result<()> {
 fn sync_new_draft(file: &fs::File, #[cfg(any(test, unix))] root: &Path) -> io::Result<()> {
     #[cfg(test)]
     super::fault::record_catalog_thread_io(root);
-    #[cfg(unix)]
     crate::fsutil::sync_ordered(file)?;
-    #[cfg(not(unix))]
-    file.sync_all()?;
     #[cfg(test)]
     super::fault::file_synced(root, &file.metadata()?);
     #[cfg(unix)]
