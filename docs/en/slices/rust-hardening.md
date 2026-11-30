@@ -1,7 +1,6 @@
 # Internal Rust hardening before 1.0.0
 
-DESIGN-105 collects the internal changes made before the first `1.0.0` release
-candidate: module layering, the error model, how catalog work is routed, body
+DESIGN-105 collects the internal changes made before `1.0.0`: module layering, the error model, how catalog work is routed, body
 I/O, types and configuration, duplicated rules, lints and tests. Apart from the
 decisions under [Behavior decisions](#behavior-decisions), nothing here changes
 documented behavior. The [feature ledger](../../../compatibility/features.json)
@@ -12,9 +11,10 @@ adds what it ran there.
 ## Why now
 
 The [1.0.0 gate](../release-policy.md#the-100-gate) does not require internal
-refactors. They land before the release candidate anyway, so that the
-seven-day soak and the final-source verification run on the code that ships,
-and `1.x` patch releases do not carry large internal diffs.
+refactors. They land before `1.0.0` anyway, so that the final-source
+verification runs on the code that ships, and `1.x` patch releases do not
+carry large internal diffs. The gate first planned a seven-day release-candidate
+soak; on 2026-11-30 the owner decided to publish `1.0.0` without one.
 
 An audit of the source at `4f398afd1` (2026-11-26) found the lint gate and
 conventions strict and generic tuning done: no unbounded buffering, no crash-safety
@@ -199,7 +199,7 @@ These change no documented behavior:
 ### Behavior decisions
 
 These change an observable answer. They ship together, with a release note and
-ledger updates, in the last `0.x` minor release before the release candidate.
+ledger updates, in `1.0.0`.
 The [behavior changes before 1.0](../releases/behavior-before-1.0.md) note
 collects those that have shipped, and the
 [behavior decisions evidence](../evidence/behavior-decisions.md) records what
@@ -1597,7 +1597,7 @@ remove none, so the rule reaches zero tolerance as early as possible.
 | Test layout | after code moves: `*_tests.rs` files and directories moved, ledger IDs renamed, the `xtask` check |
 | Final verification | full suite, `just check-sdk`, the nine-SDK scorecard. Done on 2026-11-29: the acceptance cases link their tests and pass, and the [evidence](../evidence/rust-hardening.md#final-source-2026-11-29) records the run |
 
-The release candidate then follows the [release policy](../release-policy.md#the-100-gate).
+`1.0.0` then follows the [release policy](../release-policy.md#the-100-gate).
 
 ## Acceptance cases
 

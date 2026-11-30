@@ -928,7 +928,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DESIGN-097 | Separate method and behavior coverage | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DESIGN-098 | Independent conformance and property tests | NOT_STARTED | P0 | PROJECT | NONE | 0 |
 | DESIGN-099 | Docker and generated-document CI gates | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
-| DESIGN-105 | Internal Rust hardening before the 1.0.0 release candidate | PARTIAL | P0 | PROJECT | PROJECT | 0 |
+| DESIGN-105 | Internal Rust hardening before 1.0.0 | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 
 ### Resource efficiency
 
