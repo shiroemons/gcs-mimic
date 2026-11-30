@@ -103,7 +103,7 @@ panic = "unwind"
 
 [package]
 name = "gcs-mimic"
-version = "0.28.1"
+version = "1.0.0"
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
