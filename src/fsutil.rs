@@ -334,8 +334,7 @@ pub(crate) fn sync_dir(path: &std::path::Path) -> io::Result<()> {
 /// the device cache. `F_BARRIERFSYNC` keeps the blob ahead of that commit for a fraction of
 /// the cost: a power loss can still drop the latest commits, as before, but cannot keep a
 /// commit whose blob was lost. A filesystem without barriers gets the full flush instead.
-/// Elsewhere fsync already reaches the device.
-#[cfg(unix)]
+/// Elsewhere `sync_all` already reaches the device.
 pub(crate) fn sync_ordered(file: &File) -> io::Result<()> {
     cfg_select! {
         target_vendor = "apple" => { apple::sync_ordered(file) }

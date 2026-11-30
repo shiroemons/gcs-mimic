@@ -1003,8 +1003,8 @@ rusqlite writes that bypass those helpers.
   If the worker panics it drops its descriptor, and the next open truncates
   the file to the checkpoint before another append.
 - **`make_durable`.** One job drains the batch and syncs, in order:
-  `BodyFlush`, the final write, `BodySync`, then `sync_all` or
-  `sync_ordered`. A std write returns its error before the sync starts, so a
+  `BodyFlush`, the final write, `BodySync`, then `sync_ordered`, which is
+  `sync_all` off Apple platforms. A std write returns its error before the sync starts, so a
   failed tail can never be published as durable. AGENTS.md's flush-before-sync
   rule is reworded to "await the last write before syncing".
 - **Rollback and reopening.** Rollback waits for the submitted write, truncates
