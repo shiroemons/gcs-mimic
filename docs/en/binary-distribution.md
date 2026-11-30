@@ -254,7 +254,7 @@ prerelease/non-latest flags and all three publication jobs; verify its exact
 GHCR/Docker Hub tags, equal digest reports and attestations, and unchanged
 floating tags and stable GitHub Latest. Capture the candidate's own pinned data
 fixture after publication and require every next candidate/final build to open
-it. Complete the required soak before the final release. A configured workflow
+it. A configured workflow
 or local mocked check does not complete these remote gates.
 
 ## References

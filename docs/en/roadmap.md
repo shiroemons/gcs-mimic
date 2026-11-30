@@ -83,6 +83,6 @@ needs it.
 1.0.0 means that the nine scorecard SDKs, at their pinned versions, pass every
 scored case on the release commit, and that upgrades within `1.x` keep
 documented integrations and data directories working. It does not mean that
-every `PARTIAL` row is complete. The full conditions, including a seven-day
-release-candidate soak, are in the
+every `PARTIAL` row is complete. `1.0.0` is published without a release
+candidate; the full conditions are in the
 [release policy](release-policy.md#the-100-gate).

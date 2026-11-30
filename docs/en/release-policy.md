@@ -151,23 +151,21 @@ All of these must pass:
    A case is excluded only when its SDK has no public API for it and the scorecard marks it `unsupported`; a failing case is never marked or removed to reach the gate.
 2. **Freeze the public contract.**
    Document the stable surface: CLI commands and options, environment variables, configuration file formats and defaults, data directory access, and the supported API subset with its recorded limits.
-   Before the first release candidate, review that surface for names, aliases and defaults that should not be kept, and ship every remaining breaking change in a `0.x` minor release.
+   Before `1.0.0`, review that surface for names, aliases and defaults that should not be kept, and ship every remaining breaking change no later than `1.0.0` itself.
    The [public contract review](public-contract-review.md) holds the current inventory, the owner's decisions with the changes they still require, and the remaining proposals.
 3. **Upgrade data directories from every supported release.**
    A data directory written by each supported release opens with the new build and serves the same buckets, objects, generations, metadata and bytes.
    The fixtures come from the published images through `scripts/released-data-fixtures.sh` and are checked by `tests/it_import_seed/released_data_upgrade.rs`; each stable release and each release candidate adds its own digest-pinned fixture.
-   Candidates are supported upgrade sources: the final release must open every candidate's data directory, even when a later candidate included a breaking change.
+   Candidates are supported upgrade sources: the stable release that follows must open every candidate's data directory, even when a later candidate included a breaking change.
    The xtask release-version tests require each earlier published version's fixture before the next candidate or stable version; the integration test verifies that every fixture is listed and opens with preserved resources.
    Supported releases are `0.8.0` and later; see [withdrawn releases](#withdrawn-releases).
-4. **Soak a release candidate.**
-   Publish `1.0.0-rc.N` and keep it for at least 7 days without a breaking change.
-   A breaking change starts a new candidate.
-   A candidate publishes only its exact container tag and is a GitHub prerelease, never GitHub's latest release.
-   It never moves floating container tags such as `1.0`, any major alias, or `latest`; stable releases alone determine their advancement.
-   Published recipes are paired with their source release, so their explicit default image pins point to that candidate's exact tag. This does not move a floating tag: the README quick start continues to use stable `latest`.
-5. **Verify the final source once.**
-   Run the native, cross-target, SDK, container and browser gates on the release commit.
+4. **Verify the final source once.**
+   Run the native, cross-target, SDK, container and browser gates on the release commit, and the release workflow's dry run on that commit.
    Results from earlier checkpoints do not substitute for this run.
+
+On 2026-11-30 the owner decided to publish `1.0.0` without a release candidate. The gate first required a `1.0.0-rc.N` kept for at least 7 days without a breaking change, with the remaining breaking changes shipped in a `0.x` minor release before it. Instead, the behavior changes collected for the freeze ship in `1.0.0` itself, and the checks above, run on the release commit, take the place of the soak.
+
+Release candidates remain available for a later release. A candidate publishes only its exact container tag and is a GitHub prerelease, never GitHub's latest release. It never moves floating container tags such as `1.0`, any major alias, or `latest`; stable releases alone determine their advancement. Published recipes are paired with their source release, so their explicit default image pins point to that candidate's exact tag. This does not move a floating tag: the README quick start continues to use stable `latest`.
 
 After `1.0.0`, breaking public-contract changes increment major, compatible additions increment minor, and compatible fixes increment patch.
 
