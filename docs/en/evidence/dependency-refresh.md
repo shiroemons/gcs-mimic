@@ -1770,3 +1770,22 @@ After Rust 1.100.1, the full check reported three updates, one of them a release
 | `cargo xtask dependencies check --scope release` at `2026-12-01T01:36:55Z` | Exit 0 with 45 `CURRENT` lines |
 
 Windows code is only type-checked on the development host; the tests and the link against the new bindings run natively in the Foundation checks' portability job on `windows-2025`. The Cargo.lock change reaches only Windows targets, so `just check-containers` was not rerun after this refresh. Both freshness checks ran with `GITHUB_TOKEN` set.
+
+## Image digest refresh: 2026-12-01T02:07:26Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| rust:1.100.1-slim-trixie | `sha256:67cf051fdb723de30d10e8814b77dcbf8b4cb4ed9db58c2b7f9ffe2c3a4c1322` | `sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578` | None on the declared platforms |
+
+### Validation performed on 2026-12-01, for the Rust index
+
+After the refresh above was pushed, the Dependency freshness workflow reported at 01:50:19 UTC that `library/rust:1.100.1-slim-trixie` resolved to a new index; the local full check had matched the pinned index at 01:36 UTC. The new index adds a linux/riscv64 manifest (`sha256:fa2c221d20722d670a386396b469212eb96f3ff7497a6c5ce0bfc002e3d2c79c`), and every other platform manifest, linux/amd64 `sha256:6a8589f7…` and linux/arm64 `sha256:4e4881bd…` among them, is unchanged. The images that `just pre-push` built and smoke-tested earlier that day are therefore the ones this index selects on the declared platforms. `slim-trixie` names the same index, so the check no longer prints the linux/riscv64 `INFO` line for it, and the Debian snapshot read from the image stays `20261123T000000Z`.
+
+| Command or check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at `2026-12-01T02:07:50Z` | Exit 0 with 147 `CURRENT` lines and no updates, deferrals or check errors; fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-01T02:08:43Z` | Exit 0 with 45 `CURRENT` lines |
+
+Both freshness checks ran with `GITHUB_TOKEN` set.
