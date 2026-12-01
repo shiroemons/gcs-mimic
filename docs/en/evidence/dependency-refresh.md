@@ -1707,3 +1707,36 @@ Both freshness checks ran with `GITHUB_TOKEN` set. A full check without it at `2
 | Input | Previous | Proposed | Changed manifests |
 | --- | --- | --- | --- |
 | rust:1.100.0-slim-trixie | `sha256:3b199fd6db7d709274df56565b8f4003f9e30d7bfcff9d53148c86053b7855e2` | `sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67` | None on the declared platforms |
+
+## Rust 1.100.1
+
+Rust 1.100.1 was released on 2026-11-27 ([announcement](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/)). The official stable channel manifest, dated 2026-11-27, names `1.100.1 (20ddd0171 2026-11-25)`. Its only listed change fixes a regression in which some types were not inferred as implementing `Iterator` ([rust-lang/rust#166229](https://github.com/rust-lang/rust/issues/166229)). Docker Hub published `library/rust:1.100.1-slim-trixie` at 2026-11-30T22:46Z, and the full check on 2026-12-01 reported `rust 1.100.1 build image library/rust:1.100.1-slim-trixie: PUBLISHED digest=sha256:67cf051fdb723de30d10e8814b77dcbf8b4cb4ed9db58c2b7f9ffe2c3a4c1322`. This change adopts it and removes the exception recorded in [Rust 1.100.1 publication lag](#rust-11001-publication-lag-2026-11-29).
+
+| Input | Previous | Adopted |
+| --- | --- | --- |
+| Toolchain (`rust-toolchain.toml`) | 1.100.0 | 1.100.1, with rustfmt and clippy |
+| `rust-version` of the application, `sdk-tests/rust`, `sdk-scorecard/rust` and `examples/rust` | 1.100.0 | 1.100.1 |
+| Build image `rust:<version>-slim-trixie` (`Dockerfile`, `sdk-scorecard/run.sh`, `sdk-scorecard/test-tls.sh`) | 1.100.0, index `sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67` | 1.100.1, index `sha256:67cf051fdb723de30d10e8814b77dcbf8b4cb4ed9db58c2b7f9ffe2c3a4c1322`; linux/amd64 `sha256:6a8589f7477584a6dc4e8a573a3469fd8ce973e6c8124089da5bf37820d1c780`, linux/arm64 `sha256:4e4881bdd28ccff20817061dbc2a2d40c1086887ef3a28f9255020012b9a241c` |
+| musl guard in `xtask/src/release.rs` | `rustc 1.100.0` | `rustc 1.100.1` |
+
+### Inputs reviewed for Rust 1.100.1
+
+- The linux/amd64 and linux/arm64 manifests of the new tag are also those of `slim-trixie`. Both images report `rustc 1.100.1 (20ddd0171 2026-11-25)` and `cargo 1.100.1 (3acc79c0c 2026-11-05)` and record the Debian snapshot `20261123T000000Z`, the one already pinned, so the musl, socat and chromium pins stay the same.
+- The new index has no linux/riscv64 image yet, while `slim-trixie` has one. The project declares only linux/amd64 and linux/arm64, so the check reports `slim-trixie` as `CURRENT` on the declared platforms with an `INFO` line for linux/riscv64. If a later rebuild under the same tag adds linux/riscv64, the scheduled image refresh proposes the new index.
+- `src/ci/docker/scripts/musl.sh` sets `MUSL=musl-1.2.5` at both the `1.100.0` and the `1.100.1` tags of rust-lang/rust. The bundled musl source archive and notices therefore stay the same, and only the toolchain guard advances.
+- rustup installed 1.100.1 for aarch64-apple-darwin, with the x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl targets for the cross-target lint, so the pin runs on the development host. No edition was released, so the crates stay on edition 2024.
+
+### Validation performed on 2026-12-01
+
+| Command or check | Result |
+| --- | --- |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | Passed on rustc 1.100.1 with no warning; no source change was needed |
+| `cargo clippy --locked --all-targets -- -D warnings` in `sdk-tests/rust`, `sdk-scorecard/rust` and `examples/rust` | Passed |
+| `just pre-push` | Passed in 16m55s in one invocation. The Rust and shell checks took 9m52s: 4260 Rust tests in 15 binaries and the doctests, 0 failed, 1 ignored, and the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl`. The SDK suites took 54 s: Go, Ruby, Node.js (9.x and 8.x), Python, PHP, Java, .NET (net10.0 and net11.0) and Rust passed; the Rust suite compiled with 1.100.1, and `official-rust-http` and `arrow-object-store` passed. Skipped by their own conditions: Go `TestV2RSASignedTransfers` and Node.js `node-https-trust-and-hostname` need HTTPS, and `node-strict-authorization` runs in the strict profile only. The container checks took 6m09s: the `linux/amd64` and `linux/arm64` images built from the new build image, and each passed all seven smoke checks |
+| `bash sdk-scorecard/test-tls.sh` | Passed in 80 s. The Rust probe built in the new image and installed socat there from the pinned snapshot; every probe rejected the wrong-host certificate, and 32 client CA, SAN and origin transport cases passed |
+| `cargo xtask dependencies check` at `2026-12-01T00:50:00Z` | Exit 1 with 143 `CURRENT` lines. `rust: CURRENT current=1.100.1 latest=1.100.1`, `library/rust:1.100.1-slim-trixie` is `CURRENT`, and `slim-trixie` is `CURRENT` on the declared platforms, differing only on linux/riscv64. No input is `DEFERRED`. fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-01T00:50:49Z` | Exit 1 with 44 `CURRENT` lines, rust and both Rust image tags among them |
+
+Both checks report updates that this change does not adopt. The release input windows-sys 0.61.2 → 0.101.0, published 2026-11-30T18:04Z after the 2026-11-29 checks, is a new minor series of a 0.x crate; it is the only update in the release-scoped check. The full check also reports the development-only exec-maven-plugin 3.7.0 → 3.8.0 in both Java manifests and google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2 → v0.0.0-20261130183617-828f6ef09496 in the Go SDK suite. No exception is recorded for them.
+
+The host's global tool manager sets `RUSTUP_TOOLCHAIN` to 1.100.0 in its shims, which `env -u RUSTUP_TOOLCHAIN` in the recipes does not undo, so the runs above put the rustup proxies first on `PATH`; every Rust build printed or required 1.100.1. Both freshness checks ran with `GITHUB_TOKEN` set. The `examples/rust` program was not run against a server, the full scorecard was not run, and the release builds of the eight native archives run only on a release tag.
