@@ -1740,3 +1740,33 @@ Rust 1.100.1 was released on 2026-11-27 ([announcement](https://blog.rust-lang.o
 Both checks report updates that this change does not adopt. The release input windows-sys 0.61.2 → 0.101.0, published 2026-11-30T18:04Z after the 2026-11-29 checks, is a new minor series of a 0.x crate; it is the only update in the release-scoped check. The full check also reports the development-only exec-maven-plugin 3.7.0 → 3.8.0 in both Java manifests and google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2 → v0.0.0-20261130183617-828f6ef09496 in the Go SDK suite. No exception is recorded for them.
 
 The host's global tool manager sets `RUSTUP_TOOLCHAIN` to 1.100.0 in its shims, which `env -u RUSTUP_TOOLCHAIN` in the recipes does not undo, so the runs above put the rustup proxies first on `PATH`; every Rust build printed or required 1.100.1. Both freshness checks ran with `GITHUB_TOKEN` set. The `examples/rust` program was not run against a server, the full scorecard was not run, and the release builds of the eight native archives run only on a release tag.
+
+## Refresh: 2026-12-01
+
+After Rust 1.100.1, the full check reported three updates, one of them a release input. This refresh adopts all three.
+
+| Input | Previous | Adopted | Where |
+| --- | --- | --- | --- |
+| windows-sys | 0.61.2 | 0.101.0 (published 2026-11-30T18:04:42Z, MIT OR Apache-2.0, 2,520,717 compressed bytes, Rust 1.85) | `Cargo.toml`, `Cargo.lock` |
+| org.codehaus.mojo:exec-maven-plugin | 3.7.0 | 3.8.0 (released 2026-11-29) | `sdk-tests/java/pom.xml`, `sdk-scorecard/java/pom.xml` |
+| google.golang.org/genproto | v0.0.0-20261123191846-1e707ab9fbc2 | v0.0.0-20261130183617-828f6ef09496 (revision `828f6ef094965b75d6d5d3b968c268f363746e60`, published to the Go proxy 2026-11-30T18:36:17Z, Go 1.26.0) | `sdk-tests/go/go.mod` |
+
+[windows-rs release 101](https://github.com/microsoft/windows-rs/releases/tag/101) gives every crate of the project the same version, which is why windows-sys jumps from 0.61 to 0.101. For windows-sys the release lists regenerated raw bindings with updated linking support and edition 2024 on the previous metadata baseline, and raises the minimum Rust to 1.85. The application uses only constants, flags and functions from `Win32::Foundation` and `Win32::Storage::FileSystem`, and its Windows tests use `Win32::System::Console` and `Win32::System::Threading`; the Windows target type-checks against the new bindings without a source change. windows-sys 0.101.0 depends on windows-link 0.101.0 (MIT OR Apache-2.0, 7,084 compressed bytes, Rust 1.85), so Cargo.lock gains both packages for the application's direct edge. tokio, mio, socket2, rustix and errno still require windows-sys 0.61, which keeps 0.61.2 with windows-link 0.2.1, and ring keeps 0.52.0. Both archives match the checksums Cargo.lock records.
+
+[exec-maven-plugin 3.8.0](https://github.com/mojohaus/exec-maven-plugin/releases/tag/3.8.0) adds a background mode and a stop goal for `exec:java`, an argument file for `exec:exec`, and stops calling `Thread.stop()`; it keeps the Maven 3.9.0 and Java 8 minimums. The Java suite runs its program with `exec:exec` and sets none of the changed options; the scorecard declares the plugin but starts its probe with `java` directly. `dependencies.lock` records only the dependency graph, so it does not change. `examples/java`, which the freshness check does not track, stays on 3.6.4.
+
+`go get` and `go mod tidy` in `sdk-tests/go` raise only `genproto/googleapis/api` and `rpc` to `v0.0.0-20261123191846-1e707ab9fbc2`, as indirect requirements. The other Go modules require genproto only indirectly and are not tracked for it, so they are unchanged.
+
+### Validation performed on 2026-12-01, for the refresh
+
+| Command or check | Result |
+| --- | --- |
+| `cargo clippy --workspace --all-targets --locked --offline --target x86_64-pc-windows-msvc -- -D warnings`, as `scripts/check-cross.sh` runs it | Passed against windows-sys 0.101.0 with no warning |
+| `go mod verify` in `sdk-tests/go` | All modules verified |
+| `just check` | Passed in 510 s: 4260 Rust tests in 15 binaries and the doctests, 0 failed, 1 ignored; the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl` |
+| `just check-sdk` | Passed in 31 s. The Go suite passed on the new genproto, with the HTTPS-only `TestV2RSASignedTransfers` skipped; the Java suite ran `exec:3.8.0:exec`; the Ruby, Node.js, Python, PHP, .NET and Rust suites also passed |
+| `bash sdk-scorecard/java/run.sh build` | Passed |
+| `cargo xtask dependencies check` at `2026-12-01T01:36:02Z` | Exit 0 with 147 `CURRENT` lines and no updates, deferrals or check errors; `slim-trixie` differs from the pinned index only on linux/riscv64, and fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-01T01:36:55Z` | Exit 0 with 45 `CURRENT` lines |
+
+Windows code is only type-checked on the development host; the tests and the link against the new bindings run natively in the Foundation checks' portability job on `windows-2025`. The Cargo.lock change reaches only Windows targets, so `just check-containers` was not rerun after this refresh. Both freshness checks ran with `GITHUB_TOKEN` set.
