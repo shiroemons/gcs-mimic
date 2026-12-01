@@ -429,13 +429,17 @@ so consider it when your tests need several of them at once.
 | --- | --- | --- | --- | --- |
 | Image, compressed (linux/amd64) | 8.3 MB | 25.4 MB | 48.8 MB | 70.6 MB |
 | Memory: idle, then after reading 1,000 objects | 10.4, then 34.7 MiB | 33.9, then 59.6 MiB | 27.3, then 32.0 MiB | 111.3, then 317.7 MiB |
+| Uploads of 1 GiB and 4 GiB into a container limited to 512 MiB | Stored, at most 19.5 MiB RSS | Killed for memory | Killed for memory | Refused or failed |
 
 Measured on 2026-12-01 with 1.0.0, 1.56.1, v2026.07.19 and 0.14.0 on one
 Apple-silicon Mac under Docker; the badge at the top shows the current image
-size. Each server held up to 1,000 objects. floci-gcp ran in its `hybrid` mode,
-which keeps objects in memory and writes them to disk in the background, so its
-memory grows with the stored objects. Memory is process RSS, the median of
-three runs. See the
+size. For the memory row each server held up to 1,000 objects. floci-gcp ran in
+its `hybrid` mode, which keeps objects in memory and writes them to disk in the
+background, so its memory grows with the stored objects. Memory is process RSS,
+the median of three runs. The upload row sent each file in one request and in
+resumable chunks of 16 MiB. gcs-mimic also stored 4 GiB in a container limited
+to 128 MiB. floci-gcp refuses a request body over 512 MiB, and its resumable
+uploads failed or were killed partway. See the
 [conditions and full results](docs/en/evidence/product-comparison-1.0.0.md).
 
 ### Feature comparison
