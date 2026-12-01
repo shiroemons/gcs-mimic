@@ -1789,3 +1789,22 @@ After the refresh above was pushed, the Dependency freshness workflow reported a
 | `cargo xtask dependencies check --scope release` at `2026-12-01T02:08:43Z` | Exit 0 with 45 `CURRENT` lines |
 
 Both freshness checks ran with `GITHUB_TOKEN` set.
+
+## Node 24.23.0 (2026-12-01)
+
+Before 1.0.0 was tagged, the full check reported the `node:24-trixie-slim` moving tag as `UPDATE_AVAILABLE` on linux/amd64 and linux/arm64, while the pinned `node:24.22.3-trixie-slim` index stayed `CURRENT`. The release-scoped check, which skips this development-only input, exited 0. The tag had moved to [Node 24.23.0](https://github.com/nodejs/node/releases/tag/v24.23.0), the LTS minor release published 2026-11-30T23:07:40Z, which is not a security release. This refresh adopts it as the strict recipe browser's base in `scripts/strict-recipe-browser.sh`.
+
+| Input | Previous | Adopted |
+| --- | --- | --- |
+| node:24.22.3-trixie-slim → node:24.23.0-trixie-slim | `sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4` | `sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143`: linux/amd64 `sha256:efb444a6c8b45a1ebdd70974912147dc2be917714174f52334e236aa23c0e3a6`, linux/arm64 `sha256:e15e72fc8f40ddf1deb29db954332e0adb07315af71fcccbeb5d252381d1840a` |
+
+Both platform images were built on 2026-12-01 from docker-node revision `124c15078a1583bc7507428f416af056abb0ee2b`, and `24.23.0-trixie-slim` and `24-trixie-slim` name the same index. The linux/arm64 image reports `v24.23.0` and Debian 13.8, and its apt sources name the snapshot `20261123T000000Z`, the one `scripts/install-chromium.sh` reads, so the pinned Chromium 156.0.8078.79-1~deb13u1 does not change. The strict recipe browser check is the only user of this image; it runs as part of the 1.0.0 release gates on the commit that adopts the image.
+
+### Validation performed on 2026-12-01, for the Node image
+
+| Command or check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at `2026-12-01T03:53:12Z` | Exit 0 with 147 `CURRENT` lines and no updates, deferrals or check errors; `node:24.23.0-trixie-slim` and `node:24-trixie-slim` resolve to the pinned index, and fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-01T03:54:06Z` | Exit 0 with 45 `CURRENT` lines |
+
+Both freshness checks ran with `GITHUB_TOKEN` set.
