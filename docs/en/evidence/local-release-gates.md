@@ -1,5 +1,45 @@
 # Local release gates on the integrated source
 
+## Published 1.0.0 source
+
+Recorded **2026-12-01** for tag `v1.0.0`, commit `42e0e0b97e002a5d324dd4ff56d76d1fdd678f59`, tree `4484e02d128000adffff5a674dca9f00d96c8252`. Every gate of the [1.0.0 gate](../release-policy.md#the-100-gate) ran on the tagged commit itself, with no uncommitted change; remote results were read back from GitHub after publication:
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| SDK matrix | `bash sdk-scorecard/run.sh` exit 0: score 100 and core 100 in all nine SDKs | Recorded below |
+| Data directory upgrades | The released-data fixtures of 0.8.0 through 0.28.1 open with the new build, in the `it_import_seed` binary of `just pre-push` | Recorded below |
+| Local `just pre-push` | Exit 0; 4260 Rust tests passed with Rust 1.100.1, and the SDK suites and the container checks on both architectures passed in one invocation | Recorded below |
+| Browser checks | The strict recipe, signed and CORS journeys passed in Chromium; the CORS journey failed one check against a default permissive server, explained below | Recorded below |
+| Foundation checks | `success`, including the reference comparison and the container checks on both architectures | [Run 46572097791](https://github.com/shiroemons/gcs-mimic/actions/runs/46572097791) |
+| Documentation checks | `success` | [Run 46572097797](https://github.com/shiroemons/gcs-mimic/actions/runs/46572097797) |
+| Release binaries dry run | `success` on its first attempt; Foundation and all eight native build and test targets passed, and the publish job checked eight archives and their checksums and selected `--latest=true` | [Run 46572103096](https://github.com/shiroemons/gcs-mimic/actions/runs/46572103096) |
+| Tag publication | `success` on its first attempt; validate, publish, both container architectures, manifest and Docker Hub mirror passed | [Run 46576724629](https://github.com/shiroemons/gcs-mimic/actions/runs/46576724629) |
+| Go module tag | `go/v1.0.0` on `bc79d61aa2690d31c6ebd0590f6ddedc6bd86ff5`, which records the Release's `SHA256SUMS`; the Go module proxy resolves `v1.0.0` and `@latest` to it | Recorded below |
+
+The tag workflow reused the successful dry-run binaries, so its `foundation`, `test` and `build` jobs were skipped rather than rerun. Its `validate` job passed the release-scoped dependency freshness check. The [published Release](https://github.com/shiroemons/gcs-mimic/releases/tag/v1.0.0) is the latest Release and has eight archives, `SHA256SUMS` and `CONTAINER-DIGESTS.json`, whose `source_commit` is the tagged commit. `ghcr.io/shiroemons/gcs-mimic:1.0.0`, `1.0`, `1` and `latest`, and `shiroemons/gcs-mimic:1.0.0`, `1.0`, `1` and `latest`, resolve to the same index digest `sha256:e9e867101b97d56adf8893a4bc6354b57a074e648d3cafaa20f0a3d40e06507e` for `linux/amd64` and `linux/arm64`; the container workflow checked anonymous pulls. This is the first publication of the `1` tag. The `aarch64-apple-darwin` archive matches its `SHA256SUMS` entry and its binary reports `gcs-mimic 1.0.0`.
+
+Commit `bc79d61a` copies the Release's `SHA256SUMS` into `go/internal/mimicproc/SHA256SUMS`, and `go test ./...` in `go/` passes. With an empty user cache and no `gcs-mimic` on `PATH`, a test of the module through a local replacement downloaded the `aarch64-apple-darwin` archive, started it and created a bucket; the cached executable reports `gcs-mimic 1.0.0`. The annotated tag `go/v1.0.0` is on that commit. Commit `377c4a34` adds the data directory fixture of 1.0.0 from the published index, and the upgrade test opens it with the fixtures of the earlier releases.
+
+## Local gates on the 1.0.0 source
+
+Recorded **2026-12-01** on macOS 27.2.1 (Apple Silicon) with Rust 1.100.1 for commit `42e0e0b97e002a5d324dd4ff56d76d1fdd678f59` (package version 1.0.0), with no uncommitted change. The container stage and the browser containers ran on Kiri, a Docker-compatible runtime whose daemon reports Docker 27.5.1, with 14 CPUs and about 15.7 GiB.
+
+| Command | Exit | Summary line from the output |
+| --- | --- | --- |
+| `just pre-push` | 0 | `all stages passed in 13m02s`. Rust and shell checks took 6m13s: 4260 tests in the 15 binaries of the Rust test run, 0 failed, 1 ignored, including library tests `2882 passed`, `it_xml_auth` `335 passed` and `it_import_seed` `101 passed`; the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl`. SDK suites passed in 30s: Go, Ruby, Node.js, PHP, Python, Java, .NET and Rust. Containers took 6m19s: seven `PASS` lines on each of `linux/amd64` and `linux/arm64` |
+| `bash sdk-scorecard/run.sh --out "$TMPDIR/scorecard" gcs-mimic` | 0 | Ran 04:09:22Z to 04:18:13Z. The metadata records `gcs-mimic 1.0.0 (42e0e0b97)` with `source_dirty: false`. Score 100 and core 100: 571 cases passed and none failed; the 10 `n/a` cases are those of the [2026-11-29 run](sdk-scorecard-2026-11-29.md) |
+| `GCSM_IMAGE=gcs-mimic:local bash scripts/strict-recipe-browser.sh` | 0 | 69 `PASS` lines and no `FAIL`, ending `PASS: strict local recipe browser check completed`, on a linux/arm64 image built from the commit, in Chromium 156.0.8078.79 on `node:24.23.0-trixie-slim` |
+| `signed-browser.sh prepare` and `run`, strict initial and restart | 0 each | **51 + 10 = 61** checks; the server stopped on SIGINT with a `stopped` event and exit 0 between the phases, and the final bucket listing was empty |
+| `cors-browser.sh https://gcs:44475 cors-browser-strict strict initial` and `restart` | 0 each | **38 + 7** checks |
+| `cors-browser.sh https://gcs:44476 cors-browser-permissive permissive initial`, default server | 1 | 33 checks passed, then `FAIL: Error: clearing bucket CORS revokes browser XML access`; see below |
+| The same against a server started with `--cors-fallback none`, initial and `restart` | 0 each | **36 + 7** checks |
+| `cargo xtask dependencies check` at `2026-12-01T03:53:12Z` | 0 | 147 `CURRENT` lines and no updates, deferrals or check errors |
+| `cargo xtask dependencies check --scope release` at `2026-12-01T03:54:06Z`, and again at `2026-12-01T04:34:12Z` before the tag | 0 each | 45 `CURRENT` lines |
+
+The signed and CORS journeys ran the debug binary of the commit natively, with the browser in a `node:24.23.0-trixie-slim` container that installed Chromium through `scripts/install-chromium.sh` and trusted the development CA. The servers listened on 44475 to 44477 instead of the documented 54475 to 54477, because an outbound connection of another process held 54477 in macOS's ephemeral port range (49152 to 65535).
+
+The CORS journey predates the permissive default `cors_fallback=allow-all`. Against a default permissive server it cleared the bucket's rules and expected the browser to block the XML read, while the server answered with `Access-Control-Allow-Origin: *`, as the [release policy](../release-policy.md#product-version-and-compatibility) documents for a bucket without rules. Every check before it passed. With `--cors-fallback none`, the configuration the journey was written for, both phases passed with their earlier counts. The owner approved publishing with this result and correcting the journey afterwards. Commit `e8d1f0c4` makes the journey expect the server's `cors_fallback`: the mode's default, or `CORS_BROWSER_FALLBACK` when the server overrides it. Against the 1.0.0 binary it passed **38 + 7** checks in strict mode, **36 + 7** against a default permissive server, where the read after clearing the rules succeeds, and **36 + 7** against a permissive server with `--cors-fallback none` and `CORS_BROWSER_FALLBACK=none`; an invalid `CORS_BROWSER_FALLBACK` exits 2.
+
 ## Published 0.26.0 source
 
 Recorded **2026-11-18** for tag `v0.26.0`, commit `6bce889ef34c50438083953fec5f875e000f9ea0`, tree `8a39083ce2bb7d094916e3c48ed526151495c0c4`. The local gates ran on a working tree that held the changes of its parent `a74fa2637cd719f949c4aa0cc3be6a767d42b1aa` (tree `febf67440ca654caa296b6b25586537bfb489841`) and part of the release notes edit before either was committed; the tagged commit adds only the rest of that edit. The remote gates ran on the tagged commit itself, and their results were read back from GitHub after publication:
