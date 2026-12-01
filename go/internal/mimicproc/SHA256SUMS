@@ -1,8 +1,8 @@
-239e7523261cb39a9a405b38852446334da625c730ddf7f057e32fb2439dc8b9  gcs-mimic-0.28.1-aarch64-apple-darwin.tar.gz
-07cbea40a5798738a187f4a9ae6c9c0e7f2100b094a6c336a887049243124181  gcs-mimic-0.28.1-aarch64-pc-windows-msvc.zip
-d53dc64be62f7b6e79317b23f491a59d7e95dcfce0646b5bd6b8f6fb5b860f9c  gcs-mimic-0.28.1-aarch64-unknown-linux-gnu.tar.gz
-183e9defc1f4f7d1d6f97925726d314701db60444e693235841ffeec067b48da  gcs-mimic-0.28.1-aarch64-unknown-linux-musl.tar.gz
-205a667e598527d352042f2faba20e3a7ae6bd9c4090f7577088bef8c67c760a  gcs-mimic-0.28.1-x86_64-apple-darwin.tar.gz
-48525dca9001f9738d5959b2e523027e39ab75835638bbe6f72fd3cbdc97a568  gcs-mimic-0.28.1-x86_64-pc-windows-msvc.zip
-e2d52031d17515539323994e6b86a742bb16e844c1ad5dbf6bf968c52c75f51b  gcs-mimic-0.28.1-x86_64-unknown-linux-gnu.tar.gz
-aff4584a04d2abca498f4c047ef989c347c06c0b9cefc0f65678dc8c15782717  gcs-mimic-0.28.1-x86_64-unknown-linux-musl.tar.gz
+36a5e3f922b65876fb1bf605c06be290769cc81d25ecbfbc1dd236afcbcaa469  gcs-mimic-1.0.0-aarch64-apple-darwin.tar.gz
+dcf0a31cad4d5ab665f2754c4145548032368b25a9de2226f13eaec8b1eafc83  gcs-mimic-1.0.0-aarch64-pc-windows-msvc.zip
+03afed5a551d15711c63f40be53e320ab76adb694beabc1757d5252bf6193ab8  gcs-mimic-1.0.0-aarch64-unknown-linux-gnu.tar.gz
+f34e5f56df59cda8a214ca1d8fd227ddb5c55c498aff0ff40b89cfc5cc3acb5a  gcs-mimic-1.0.0-aarch64-unknown-linux-musl.tar.gz
+1c95c9aff1be90969ed3a569b535a75c94bd3a41ae373258c362eff1dbcae338  gcs-mimic-1.0.0-x86_64-apple-darwin.tar.gz
+62ba0091835e758214edff3cccb78ac50fe729b6351246060e417964995fdf2f  gcs-mimic-1.0.0-x86_64-pc-windows-msvc.zip
+c9f96c355e6e0b259710f6d72b1f767f6af03bb5ac3ad1ea06af0d4b471a099f  gcs-mimic-1.0.0-x86_64-unknown-linux-gnu.tar.gz
+3e7f016969f5cc4274f98ab62843ca5670f612d6441a2a752160018167bb932d  gcs-mimic-1.0.0-x86_64-unknown-linux-musl.tar.gz
