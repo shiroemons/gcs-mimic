@@ -429,7 +429,14 @@ mod tests {
             prop_assert_eq!(path_unescape(&path_escape(&name)).unwrap(), name);
         }
         #[test]
-        fn valid_bucket_names_round_trip(name in "[a-z][a-z0-9-]{1,60}[a-z0-9]") {
+        fn valid_bucket_names_round_trip(
+            // The pattern alone also draws the names that Cloud Storage reserves, such as
+            // `goog0`, which validation rightly refuses.
+            name in "[a-z][a-z0-9-]{1,60}[a-z0-9]".prop_filter(
+                "names that begin with goog or contain google are reserved",
+                |name| !name.starts_with("goog") && !name.replace('0', "o").contains("google"),
+            )
+        ) {
             prop_assert!(crate::bucket::name::validate(&name).is_ok());
             prop_assert_eq!(path_unescape(&path_escape(&name)).unwrap(), name);
         }
