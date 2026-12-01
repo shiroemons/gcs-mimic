@@ -1770,3 +1770,11 @@ After Rust 1.100.1, the full check reported three updates, one of them a release
 | `cargo xtask dependencies check --scope release` at `2026-12-01T01:36:55Z` | Exit 0 with 45 `CURRENT` lines |
 
 Windows code is only type-checked on the development host; the tests and the link against the new bindings run natively in the Foundation checks' portability job on `windows-2025`. The Cargo.lock change reaches only Windows targets, so `just check-containers` was not rerun after this refresh. Both freshness checks ran with `GITHUB_TOKEN` set.
+
+## Image digest refresh: 2026-12-01T01:49:25Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| rust:1.100.1-slim-trixie | `sha256:67cf051fdb723de30d10e8814b77dcbf8b4cb4ed9db58c2b7f9ffe2c3a4c1322` | `sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578` | None on the declared platforms |
