@@ -40,9 +40,9 @@ It answers with an empty bucket list.
 - Add `-v gcs-mimic-data:/var/lib/gcs-mimic` to keep data after the container
   is removed.
 - Docker Hub has the same image: `shiroemons/gcs-mimic:latest`.
-- `latest` is the newest release and can move to a new minor version with
-  breaking changes. In CI, pin an exact version from
-  [the releases](https://github.com/shiroemons/gcs-mimic/releases).
+- `latest` is the newest release and moves to each new major version, which
+  can break compatibility; `1` stays on the 1.x line. In CI, pin an exact
+  version from [the releases](https://github.com/shiroemons/gcs-mimic/releases).
 
 ### Store and read an object
 
@@ -316,7 +316,7 @@ workflow needs one of them,
 ```yaml
 services:
   gcs:
-    image: ghcr.io/shiroemons/gcs-mimic:0.28.1
+    image: ghcr.io/shiroemons/gcs-mimic:1.0.0
     ports:
       - "127.0.0.1:4443:4443"
     volumes:
@@ -365,7 +365,7 @@ the `gcs` service above:
 ```
 
 You do not have to write this JSON by hand:
-`docker run --rm -it ghcr.io/shiroemons/gcs-mimic:0.28.1 buckets new` asks for
+`docker run --rm -it ghcr.io/shiroemons/gcs-mimic:1.0.0 buckets new` asks for
 the buckets on the terminal and prints a block to paste. Buckets without
 settings need only their names, as in `GCS_MIMIC_BUCKETS: "uploads,exports"`.
 It asks whether each bucket is public or private; a private one makes the block
@@ -490,9 +490,11 @@ Recorded on 2026-11-18 with the 0.26.0 source
 ([results](sdk-scorecard/results/2026-11-18/summary.md)). A passing case
 means an ordinary SDK workflow works, not that the API is complete. n/a marks a
 case the SDK has no public API for; it is excluded from that SDK's denominator.
-gcs-mimic passes every case for all nine SDKs. Passing every case on the
-release commit is the first condition for 1.0.0
-([release policy](docs/en/release-policy.md#the-100-gate)).
+gcs-mimic passes every case for all nine SDKs. The 1.0.0 release commit passed
+every case again
+([record](docs/en/evidence/local-release-gates.md#local-gates-on-the-100-source)),
+the first condition of the
+[1.0.0 gate](docs/en/release-policy.md#the-100-gate).
 
 ## Coming from fake-gcs-server?
 
@@ -536,7 +538,7 @@ full list and what to do instead.
 - [Storage design](docs/en/storage-backends.md), [architecture](docs/en/design.md)
   and [roadmap](docs/en/roadmap.md)
 - [Development](docs/en/development.md) and [release policy](docs/en/release-policy.md)
-- [0.28.1 release notes](docs/en/releases/0.28.1.md) and [all releases](https://github.com/shiroemons/gcs-mimic/releases)
+- [1.0.0 release notes](docs/en/releases/1.0.0.md) and [all releases](https://github.com/shiroemons/gcs-mimic/releases)
 - [llms.txt](llms.txt), a short guide for coding agents wiring gcs-mimic into a project
 
 ## License

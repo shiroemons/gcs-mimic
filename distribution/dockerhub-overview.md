@@ -32,8 +32,9 @@ removed.
 
 - `X.Y.Z`: an exact release. Exact tags never move; pin one in CI.
 - `X.Y`: the highest patch release of that minor version.
-- `latest`: the highest stable release. It can move to a new minor version with
-  breaking changes, so do not use it in CI.
+- `X`: the highest stable release of that major version, from `1` on.
+- `latest`: the highest stable release. It moves to each new major version,
+  which can break compatibility, so do not use it in CI.
 
 Find versions, release notes and index digests on the
 [GitHub Releases page](https://github.com/shiroemons/gcs-mimic/releases).

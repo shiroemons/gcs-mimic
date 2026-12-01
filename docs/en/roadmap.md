@@ -2,7 +2,7 @@
 
 [日本語](../ja/roadmap.md)
 
-Updated 2026-11-26. The order below selects work; it does not promise dates.
+Updated 2026-12-01. The order below selects work; it does not promise dates.
 
 ## Goal
 
@@ -83,6 +83,7 @@ needs it.
 1.0.0 means that the nine scorecard SDKs, at their pinned versions, pass every
 scored case on the release commit, and that upgrades within `1.x` keep
 documented integrations and data directories working. It does not mean that
-every `PARTIAL` row is complete. `1.0.0` is published without a release
-candidate; the full conditions are in the
-[release policy](release-policy.md#the-100-gate).
+every `PARTIAL` row is complete. `1.0.0` was published on 2026-12-01 without a
+release candidate ([release notes](releases/1.0.0.md),
+[gate record](evidence/local-release-gates.md#published-100-source)); the full
+conditions are in the [release policy](release-policy.md#the-100-gate).

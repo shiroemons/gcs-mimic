@@ -37,7 +37,7 @@ curl --retry 5 --retry-all-errors 'http://localhost:4443/storage/v1/b?project=de
 - 既定では認証なしで受け付けるため、ポートは`127.0.0.1`にだけ公開します。
 - コンテナを消してもデータを残すには、`-v gcs-mimic-data:/var/lib/gcs-mimic`を付けます。
 - Docker Hubにも同じイメージがあります: `shiroemons/gcs-mimic:latest`
-- `latest`は最新のリリースを指し、破壊的変更を含む新しいマイナーバージョンに進むことがあります。CIでは[リリース一覧](https://github.com/shiroemons/gcs-mimic/releases)から正確なバージョンを選んで固定してください。
+- `latest`は最新のリリースを指し、新しいメジャーバージョンが出るとそちらに進みます。メジャーバージョンが変わると互換性が失われることがあります。`1`は1.xの範囲にとどまります。CIでは[リリース一覧](https://github.com/shiroemons/gcs-mimic/releases)から正確なバージョンを選んで固定してください。
 
 ### オブジェクトを保存して読む
 
@@ -268,7 +268,7 @@ gcs-mimicが扱うのは、公式SDKが呼び出す範囲です。Cloud Storage�
 ```yaml
 services:
   gcs:
-    image: ghcr.io/shiroemons/gcs-mimic:0.28.1
+    image: ghcr.io/shiroemons/gcs-mimic:1.0.0
     ports:
       - "127.0.0.1:4443:4443"
     volumes:
@@ -414,7 +414,7 @@ gRPCの行は一部のRPCが対象です。
 ケースの通過は通常のSDKの操作が動くことを示すもので、APIの完成を意味しません。
 n/aはSDKに公開APIがないケースで、そのSDKの分母から除きます。
 gcs-mimicは9つのSDKの全ケースを通過します。
-リリースするコミットで全ケースを通過することが、1.0.0の最初の条件です（[バージョン方針](release-policy.md#100の条件)）。
+1.0.0のリリースコミットでも全ケースを通過しました（[記録（英語）](../en/evidence/local-release-gates.md#local-gates-on-the-100-source)）。これは1.0.0の最初の条件です（[バージョン方針](release-policy.md#100の条件)）。
 
 ## fake-gcs-serverから移行する
 
@@ -441,7 +441,7 @@ gcs-mimicは普段の使い勝手をfake-gcs-serverから受け継いでいる�
 - [ファイル保存の仕組み](storage-backends.md)、[設計（英語）](../en/design.md)、[ロードマップ](roadmap.md)
 - [開発とpush前の確認](development.md)と[バージョンと公開の方針](release-policy.md)
 - [ボトルネックの探し方](performance-investigation.md)と[性能調査の結果・採否（英語）](../en/evidence/read-optimization-summary.md)
-- [0.28.1のリリースノート（英語）](../en/releases/0.28.1.md)と[すべてのリリース](https://github.com/shiroemons/gcs-mimic/releases)
+- [1.0.0のリリースノート（英語）](../en/releases/1.0.0.md)と[すべてのリリース](https://github.com/shiroemons/gcs-mimic/releases)
 - 英語ガイド: [ソースからのビルドとAPIの手順](../en/getting-started.md)、[ローカルHTTPS](../en/local-https.md)、
   [署名付きURL](../en/signed-urls.md)、[ネイティブバイナリ](../en/native-binary.md)
 - [llms.txt（英語）](../../llms.txt): コーディングエージェントがgcs-mimicをプロジェクトに組み込むときの短いガイド
