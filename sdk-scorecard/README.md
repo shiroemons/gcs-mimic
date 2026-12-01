@@ -235,8 +235,23 @@ SCORECARD_ENDPOINT=http://127.0.0.1:4443 SCORECARD_RUN=object.compose go run .
 
 ## Results
 
-The [2026-11-18 comparison](results/2026-11-18/summary.md) is the latest. It
-runs 2,324 cases on the 0.26.0 source at `c21bfad7`, whose server code equals
+The [2026-12-01 comparison](results/2026-12-01/summary.md) is the latest. It
+runs the same 2,324 cases on the 1.0.0 source at `6149c714d`, whose server code
+differs from the `v1.0.0` tag only in a unit test, with no uncommitted change,
+in 21 min 52 s. Besides the gcs-mimic release, these inputs differ from the
+2026-11-18 comparison: floci-gcp 0.14.0 instead of 0.13.0, the Go SDK v1.71.1
+instead of v1.71.0, the Python SDK 3.17.2 instead of 3.17.1, google-cloud-cpp
+3.14.2 instead of 3.14.0 with a rebuilt `gcc:16.2.0-trixie` image, the Composer
+2.11.3 image with PHP 8.5.13, the `rust:1.100.1-slim-trixie` image, Ruby 4.0.10
+and JDK 27.0.1.1. Only floci-gcp results change, each from fail to pass: the
+.NET `object.range_reads` and the Rust `object.rewrite_storage_class` and
+`sdk.rewrite_token_loop`. floci-gcp scores **76.5** (Core **76.6**), up from
+75.9 (Core 76.2). gcs-mimic scores **100** and Core **100**: it passes every
+case for all nine SDKs. fake-gcs-server (**39.4**) and gcp-storage-emulator
+(**35.7**) match the 2026-11-18 comparison case for case.
+
+The [2026-11-18 comparison](results/2026-11-18/summary.md) runs 2,324 cases on
+the 0.26.0 source at `c21bfad7`, whose server code equals
 the `v0.26.0` tag, with no uncommitted change, in 20 min 38 s. Four inputs
 differ from the 2026-11-16 comparison: the Java SDK 2.79.0 instead of 2.78.0,
 the PHP SDK 2.7.0 instead of 2.6.1, google-cloud-cpp 3.14.0 instead of 3.13.0
