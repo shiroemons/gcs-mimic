@@ -427,15 +427,16 @@ so consider it when your tests need several of them at once.
 
 | | gcs-mimic | fake-gcs-server | gcp-storage-emulator | floci-gcp |
 | --- | --- | --- | --- | --- |
-| Image, compressed (linux/amd64) | 8.4 MB | 25.4 MB | 48.8 MB | 67.2 MB |
-| Memory: idle, then after reading 1,000 objects | 9.9, then 29.3 MiB | 33.9, then 57.2 MiB | 27.3, then 32.0 MiB | 103.6, then 320.0 MiB |
+| Image, compressed (linux/amd64) | 8.3 MB | 25.4 MB | 48.8 MB | 70.6 MB |
+| Memory: idle, then after reading 1,000 objects | 10.4, then 34.7 MiB | 33.9, then 59.6 MiB | 27.3, then 32.0 MiB | 111.3, then 317.7 MiB |
 
-Measured on 2026-11-09 with 0.16.0, 1.56.1, v2026.07.19 and 0.12.0 on one
-Apple-silicon Mac under Docker Desktop; the badge at the top shows the current
-image size. Each server held up to 1,000 objects. floci-gcp ran in its `hybrid`
-mode, which keeps objects in memory and writes them to disk in the background,
-so its memory grows with the stored objects. Memory is process RSS. See the
-[conditions and full results](docs/en/evidence/product-comparison-0.16.0.md).
+Measured on 2026-12-01 with 1.0.0, 1.56.1, v2026.07.19 and 0.14.0 on one
+Apple-silicon Mac under Docker; the badge at the top shows the current image
+size. Each server held up to 1,000 objects. floci-gcp ran in its `hybrid` mode,
+which keeps objects in memory and writes them to disk in the background, so its
+memory grows with the stored objects. Memory is process RSS, the median of
+three runs. See the
+[conditions and full results](docs/en/evidence/product-comparison-1.0.0.md).
 
 ### Feature comparison
 
