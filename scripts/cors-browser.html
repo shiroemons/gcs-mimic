@@ -21,6 +21,8 @@
   const bucket = query.get("bucket");
   if (!/^cors-browser-[a-z0-9-]+$/.test(bucket)) throw new Error("Use a disposable cors-browser-* bucket");
   const strict = query.get("profile") === "strict";
+  const fallback = query.get("fallback");
+  if (!["none", "allow-all"].includes(fallback)) throw new Error("Pass the server's cors_fallback: none or allow-all");
   const base = `${endpoint.origin}/storage/v1/b`;
   const resource = `${base}/${bucket}`;
   const admin = strict ? {Authorization: "Bearer local-admin-token"} : {};
@@ -132,7 +134,12 @@
     response = await call(xml);
     check(response.ok, "XML wildcard origin is allowed");
     await json(resource, "PATCH", {cors: []});
-    await blocked(xml, {}, "clearing bucket CORS revokes browser XML access");
+    if (fallback === "allow-all") {
+      response = await call(xml);
+      check(response.ok && await response.text() === "browser media", "clearing bucket CORS falls back to allow-all for browser XML reads");
+    } else {
+      await blocked(xml, {}, "clearing bucket CORS revokes browser XML access");
+    }
     await json(resource, "PATCH", {cors: [rule]});
     report(`Restart the emulator and repeat phase=restart with bucket=${bucket} and the same browser origin.`);
   }

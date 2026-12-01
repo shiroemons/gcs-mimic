@@ -961,7 +961,10 @@ For actual browser verification over trusted local HTTPS, use the isolated
 `bash scripts/cors-browser.sh ENDPOINT BUCKET strict|permissive initial|restart`
 after trusting the exported CA in that disposable browser environment. It
 verifies JSON uploads/CRUD, ETag/Location, XML allow/deny, strict permission denial
-and restart without disabling TLS verification. Configuration changes affect
+and restart without disabling TLS verification. A bucket whose rules are cleared
+must answer by the server's `cors_fallback`, which the script takes as the mode's
+default (`none` strict, `allow-all` permissive); set `CORS_BROWSER_FALLBACK` when
+the server overrides it. Configuration changes affect
 new uncached requests; previous browser caches can persist until expiry.
 
 ### Signed browser upload and download

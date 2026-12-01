@@ -6,10 +6,17 @@ if [ "$#" != 4 ] || [[ ! "$1" =~ ^https://(localhost|127\.0\.0\.1|gcs|host\.dock
   || [[ ! "$3" =~ ^(strict|permissive)$ ]] || [[ ! "$4" =~ ^(initial|restart)$ ]]; then
   echo 'Usage: bash scripts/cors-browser.sh https://LOCAL_HOST:PORT cors-browser-NAME strict|permissive initial|restart' >&2
   echo 'Requires Node.js, Chromium and the emulator CA already trusted in an isolated browser environment.' >&2
+  echo 'Set CORS_BROWSER_FALLBACK=none|allow-all when the server overrides its cors_fallback default.' >&2
   exit 2
 fi
 port=${CORS_BROWSER_PORT:-54613}
 [[ "$port" =~ ^[0-9]+$ ]] && ((port > 1023 && port < 65536))
+# A bucket without CORS rules answers XML requests by the server's cors_fallback, whose default
+# follows the authentication mode, so the page must know which answer to expect.
+default_fallback=allow-all
+if [ "$3" = strict ]; then default_fallback=none; fi
+fallback=${CORS_BROWSER_FALLBACK:-$default_fallback}
+[[ "$fallback" =~ ^(none|allow-all)$ ]] || { echo 'CORS_BROWSER_FALLBACK must be none or allow-all' >&2; exit 2; }
 work=$(mktemp -d)
 origin_pid=
 cleanup() {
@@ -44,9 +51,10 @@ args=(--headless --disable-gpu --no-proxy-server --disable-background-networking
   --user-data-dir="$work/profile" --dump-dom --timeout=60000 --virtual-time-budget=30000)
 if [ "$(id -u)" = 0 ]; then args+=(--no-sandbox); fi
 "$browser" --version
-printf 'API origin: %s; browser origin: https://127.0.0.1:%s; profile: %s; phase: %s\n' "$1" "$port" "$3" "$4"
+printf 'API origin: %s; browser origin: https://127.0.0.1:%s; profile: %s; cors_fallback: %s; phase: %s\n' \
+  "$1" "$port" "$3" "$fallback" "$4"
 "$browser" "${args[@]}" \
-  "https://127.0.0.1:$port/?endpoint=$1&bucket=$2&profile=$3&phase=$4" \
+  "https://127.0.0.1:$port/?endpoint=$1&bucket=$2&profile=$3&fallback=$fallback&phase=$4" \
   > "$work/result.html" 2> "$work/browser.log"
 sed -n '/<pre id="results">/,/<\/pre>/p' "$work/result.html" \
   | sed 's/^.*<pre id="results">//; s/<\/pre>.*$//'
