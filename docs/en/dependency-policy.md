@@ -318,7 +318,7 @@ Sources:
 
 ## Security advisories
 
-Version freshness and security advisories run on different clocks. The weekly freshness check compares pins with the newest releases and reads no advisory. Security advisories are detected through GitHub Dependabot alerts on the default branch: GitHub raises an alert when a reviewed advisory enters the GitHub Advisory Database or when a push changes the dependency graph, so detection does not wait for the weekly run. By default GitHub emails the people with write access who watch the repository with security-alert notifications on. Dependabot alerts are a repository setting; until it is on, nothing in this section runs, and the feature ledger records that state.
+Version freshness and security advisories run on different clocks. The weekly freshness check compares pins with the newest releases and reads no advisory. Security advisories are detected through GitHub Dependabot alerts on the default branch: GitHub raises an alert when a reviewed advisory enters the GitHub Advisory Database or when a push changes the dependency graph, so detection does not wait for the weekly run. By default GitHub emails the people with write access who watch the repository with security-alert notifications on. Dependabot alerts are a repository setting, turned on 2026-12-02; the [alert evidence](evidence/security-advisory-alerts.md) records the setting and what the dependency graph read.
 
 The response depends on what the alert affects:
 
@@ -327,7 +327,7 @@ The response depends on what the alert affects:
 
 Either way the fix follows the normal adoption path: the snapshot, manifests and lockfiles move together, the suite that uses the pin runs on the development host, and no installer's release-age gate is bypassed.
 
-The dependency graph reads Cargo.lock, go.mod, Gemfile.lock, package-lock.json, composer.lock, pom.xml, .NET project files and the workflows under `.github/workflows`. It does not read uv.lock, Dockerfiles, container images or toolchain pins, so alerts do not cover the Python SDK suites' locked graphs, the pinned images, the Rust, Go, Ruby, Python, Node.js, Java and .NET toolchains, the OS packages installed into images or the C++ scorecard probe's checksum-pinned archives. For those inputs the weekly freshness check is the only scheduled detection.
+On 2026-12-02 the repository's dependency graph listed the Cargo, Go, RubyGems, npm, Composer, Maven, .NET and Python manifests and lockfiles and the workflows under `.github/workflows`. It read the uv.lock files' locked packages, although GitHub's supported-ecosystems page does not list uv. It listed no Dockerfile, container image or toolchain pin, so alerts do not cover the pinned images, the Rust, Go, Ruby, Python, Node.js, Java and .NET toolchains, the OS packages installed into images or the C++ scorecard probe's checksum-pinned archives. For those inputs the weekly freshness check is the only scheduled detection.
 
 Sources (checked 2026-12-02):
 

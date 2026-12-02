@@ -16,7 +16,7 @@ Status tracks completion of each row's declared acceptance cases.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | api_operation | 310 | 0 | 0 | 97 | 10 | 0 | 203 |
 | behavior | 201 | 0 | 0 | 79 | 42 | 0 | 80 |
-| project_requirement | 101 | 6 | 0 | 47 | 32 | 0 | 16 |
+| project_requirement | 101 | 5 | 0 | 48 | 32 | 0 | 16 |
 
 ## Achieved fidelity
 
@@ -37,7 +37,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | api_operation | 203 | 61 | 28 | 18 | 0 | 0 |
 | behavior | 80 | 70 | 48 | 3 | 0 | 0 |
-| project_requirement | 22 | 0 | 0 | 0 | 0 | 79 |
+| project_requirement | 21 | 0 | 0 | 0 | 0 | 80 |
 
 ## api_operation
 
@@ -855,7 +855,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DEP-007 | Explicit expiring incompatibility exceptions | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-008 | Updated digest-pinned multiarch Docker inputs | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DEP-009 | Pinned and current-stable CI lanes | PARTIAL | P0 | PROJECT | PROJECT | 0 |
-| DEP-010 | Immediate security advisory alerts | NOT_STARTED | P0 | PROJECT | NONE | 0 |
+| DEP-010 | Immediate security advisory alerts | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 
 ### Developer ergonomics
 

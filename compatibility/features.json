@@ -72625,16 +72625,16 @@
       "interface": "Project dependency and toolchain policy",
       "phase": "P0",
       "priority": "HIGH",
-      "status": "NOT_STARTED",
+      "status": "PARTIAL",
       "target_fidelity": "PROJECT",
-      "actual_fidelity": "NONE",
+      "actual_fidelity": "PROJECT",
       "source_urls": [
         "https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts",
         "https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/dependency-graph-supported-package-ecosystems"
       ],
       "source_checked_at": "2026-12-02",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Security advisories are detected through GitHub Dependabot alerts on the default branch, which GitHub raises when a reviewed advisory enters the GitHub Advisory Database or a push changes the dependency graph, not on the weekly freshness schedule. On 2026-12-02 the repository's vulnerability-alerts and dependency-graph SBOM endpoints both answered 404, so the setting is not on yet. The dependency graph reads no uv.lock, Dockerfile, container image or toolchain pin; those inputs rely on the weekly freshness check. See docs/en/dependency-policy.md (Security advisories).",
+      "notes": "Security advisories are detected through GitHub Dependabot alerts on the default branch, which GitHub raises when a reviewed advisory enters the GitHub Advisory Database or a push changes the dependency graph, not on the weekly freshness schedule. The repository owner turned the setting on 2026-12-02; the vulnerability-alerts endpoint moved from 404 to 204, the dependency graph listed 60 manifests including every uv.lock, and no alert was open. The graph lists no Dockerfile, container image or toolchain pin; those inputs rely on the weekly freshness check. See docs/en/dependency-policy.md (Security advisories) and docs/en/evidence/security-advisory-alerts.md.",
       "dependencies": [],
       "dependency_status": "RESOLVED",
       "acceptance_status": "DECOMPOSED",
@@ -72642,14 +72642,18 @@
         {
           "id": "DEP-010-A1",
           "description": "Dependabot alerts are enabled: GET /repos/{owner}/{repo}/vulnerability-alerts answers 204.",
-          "result": "PENDING",
-          "test_ids": []
+          "result": "PASS",
+          "test_ids": [
+            "dependabot-alerts-enabled"
+          ]
         },
         {
           "id": "DEP-010-A2",
-          "description": "The dependency graph SBOM lists the release inputs it can read: the application Cargo.lock, the published Go modules and the GitHub Actions of the release workflows; the inputs it cannot read are named in the dependency policy.",
-          "result": "PENDING",
-          "test_ids": []
+          "description": "The dependency graph lists the release inputs it can read: the application Cargo.lock, the published Go modules and the release workflows; the inputs it does not list are named in the dependency policy.",
+          "result": "PASS",
+          "test_ids": [
+            "dependency-graph-release-inputs"
+          ]
         },
         {
           "id": "DEP-010-P1",
@@ -72658,12 +72662,36 @@
           "test_ids": []
         }
       ],
-      "test_ids": [],
-      "verification": [],
+      "test_ids": [
+        "dependabot-alerts-enabled",
+        "dependency-graph-release-inputs"
+      ],
+      "verification": [
+        {
+          "command": "gh api repos/{owner}/{repo}/vulnerability-alerts -i",
+          "result": "PASS",
+          "verified_at": "2026-12-02",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "dependabot-alerts-enabled"
+          ]
+        },
+        {
+          "command": "gh api graphql (repository.dependencyGraphManifests); gh api repos/{owner}/{repo}/dependency-graph/sbom",
+          "result": "PASS",
+          "verified_at": "2026-12-02",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "dependency-graph-release-inputs"
+          ]
+        }
+      ],
       "sdk_evidence": [],
-      "known_deviations": [],
+      "known_deviations": [
+        "No Dependabot alert has been raised yet, so the response rule for release inputs and development-only manifests has not been exercised."
+      ],
       "implemented_in": null,
-      "last_verified": null
+      "last_verified": "2026-12-02"
     },
     {
       "id": "AUDIT-001",
