@@ -14,7 +14,7 @@
   "counts_by_kind": {
     "api_operation": 310,
     "behavior": 201,
-    "project_requirement": 100
+    "project_requirement": 101
   },
   "api_counts_by_category": {
     "JSON API / anywhereCaches": 7,
@@ -72616,6 +72616,54 @@
       ],
       "implemented_in": null,
       "last_verified": "2026-10-24"
+    },
+    {
+      "id": "DEP-010",
+      "kind": "project_requirement",
+      "category": "Dependency freshness",
+      "title": "Immediate security advisory alerts",
+      "interface": "Project dependency and toolchain policy",
+      "phase": "P0",
+      "priority": "HIGH",
+      "status": "NOT_STARTED",
+      "target_fidelity": "PROJECT",
+      "actual_fidelity": "NONE",
+      "source_urls": [
+        "https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts",
+        "https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/dependency-graph-supported-package-ecosystems"
+      ],
+      "source_checked_at": "2026-12-02",
+      "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
+      "notes": "Security advisories are detected through GitHub Dependabot alerts on the default branch, which GitHub raises when a reviewed advisory enters the GitHub Advisory Database or a push changes the dependency graph, not on the weekly freshness schedule. On 2026-12-02 the repository's vulnerability-alerts and dependency-graph SBOM endpoints both answered 404, so the setting is not on yet. The dependency graph reads no uv.lock, Dockerfile, container image or toolchain pin; those inputs rely on the weekly freshness check. See docs/en/dependency-policy.md (Security advisories).",
+      "dependencies": [],
+      "dependency_status": "RESOLVED",
+      "acceptance_status": "DECOMPOSED",
+      "acceptance_cases": [
+        {
+          "id": "DEP-010-A1",
+          "description": "Dependabot alerts are enabled: GET /repos/{owner}/{repo}/vulnerability-alerts answers 204.",
+          "result": "PENDING",
+          "test_ids": []
+        },
+        {
+          "id": "DEP-010-A2",
+          "description": "The dependency graph SBOM lists the release inputs it can read: the application Cargo.lock, the published Go modules and the GitHub Actions of the release workflows; the inputs it cannot read are named in the dependency policy.",
+          "result": "PENDING",
+          "test_ids": []
+        },
+        {
+          "id": "DEP-010-P1",
+          "description": "An alert on a release input is fixed without waiting for the weekly freshness run, and an alert confined to development-only manifests is fixed in the next weekly refresh.",
+          "result": "PENDING",
+          "test_ids": []
+        }
+      ],
+      "test_ids": [],
+      "verification": [],
+      "sdk_evidence": [],
+      "known_deviations": [],
+      "implemented_in": null,
+      "last_verified": null
     },
     {
       "id": "AUDIT-001",

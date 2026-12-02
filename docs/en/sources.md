@@ -347,7 +347,9 @@ Protocol fields and public APIs are a dated baseline. An inventory is not an ass
 - <https://docs.cloud.google.com/storage/quotas>
 - <https://docs.cloud.google.com/vpc-service-controls/docs/supported-products>
 - <https://docs.docker.com/build/building/best-practices/>
+- <https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts>
 - <https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference>
+- <https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/dependency-graph-supported-package-ecosystems>
 - <https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html>
 - <https://firebase.google.com/docs/emulator-suite/connect_storage>
 - <https://github.com/fsouza/fake-gcs-server/blob/main/README.md>

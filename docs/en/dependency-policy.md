@@ -316,6 +316,24 @@ Sources:
 - <https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference>
 - <https://docs.docker.com/build/building/best-practices/>
 
+## Security advisories
+
+Version freshness and security advisories run on different clocks. The weekly freshness check compares pins with the newest releases and reads no advisory. Security advisories are detected through GitHub Dependabot alerts on the default branch: GitHub raises an alert when a reviewed advisory enters the GitHub Advisory Database or when a push changes the dependency graph, so detection does not wait for the weekly run. By default GitHub emails the people with write access who watch the repository with security-alert notifications on. Dependabot alerts are a repository setting; until it is on, nothing in this section runs, and the feature ledger records that state.
+
+The response depends on what the alert affects:
+
+- An alert on a release input, such as the application's Cargo graph, a published Go module or an Action that a release workflow runs, is fixed without waiting for the weekly run.
+- An alert confined to development-only manifests, such as the SDK suites, scorecard probes and examples, is fixed in the next weekly refresh, together with their version updates.
+
+Either way the fix follows the normal adoption path: the snapshot, manifests and lockfiles move together, the suite that uses the pin runs on the development host, and no installer's release-age gate is bypassed.
+
+The dependency graph reads Cargo.lock, go.mod, Gemfile.lock, package-lock.json, composer.lock, pom.xml, .NET project files and the workflows under `.github/workflows`. It does not read uv.lock, Dockerfiles, container images or toolchain pins, so alerts do not cover the Python SDK suites' locked graphs, the pinned images, the Rust, Go, Ruby, Python, Node.js, Java and .NET toolchains, the OS packages installed into images or the C++ scorecard probe's checksum-pinned archives. For those inputs the weekly freshness check is the only scheduled detection.
+
+Sources (checked 2026-12-02):
+
+- <https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts>
+- <https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/dependency-graph-supported-package-ecosystems>
+
 ## Temporary incompatibilities must be visible
 
 If the newest release fails required functionality, first investigate and migrate or fix the integration. If an upstream regression blocks adoption, record an explicit temporary exception containing package/current/latest version, official upstream issue or release reference, failing test evidence, impact, owner, next action and review/expiry date, in the form [the freshness check reads](#how-the-freshness-check-applies-an-exception).

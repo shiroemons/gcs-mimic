@@ -590,6 +590,7 @@
     "DEP-007": "期限付きの非互換例外管理",
     "DEP-008": "更新されるdigest固定の複数arch Docker入力",
     "DEP-009": "固定版と最新stableのCI検証",
+    "DEP-010": "セキュリティアドバイザリーの即時通知",
     "AUDIT-001": "公式Java SDK互換",
     "AUDIT-002": "公式.NET SDK互換",
     "AUDIT-003": "公式C++ SDK互換",
