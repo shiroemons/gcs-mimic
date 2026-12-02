@@ -30,7 +30,7 @@ runs.
 
 The previous major line, `@google-cloud/storage` 8.4.0 (2026-10-09; 1,688,266
 bytes unpacked), is pinned with its own lockfile in `storage-8/`, and every
-stage runs once with each line. The daily dependency check compares that pin
+stage runs once with each line. The dependency freshness check compares that pin
 with the newest 8.x release rather than with 9.x.
 
 ## Running

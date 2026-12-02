@@ -139,7 +139,7 @@ source revisions and dependency versions are in the lockfiles; package sizes
 and provenance are in `compatibility/dependency-status.json`.
 `cargo xtask dependencies check` includes these three ecosystems, the Java,
 .NET and Rust probe manifests and the Composer and Rust images in the existing
-daily update detection.
+weekly update detection.
 
 ## Emulator configuration
 

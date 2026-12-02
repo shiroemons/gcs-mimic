@@ -1,5 +1,5 @@
 //! Offline cross-check between the architectures the project ships and the `platforms` scope of
-//! each release-input Docker image in the dependency ledger. The daily freshness comparison only
+//! each release-input Docker image in the dependency ledger. The freshness comparison only
 //! looks at declared platforms, so a shipped architecture missing from the ledger would never be
 //! checked for updates.
 

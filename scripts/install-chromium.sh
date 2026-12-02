@@ -6,9 +6,9 @@
 # the same commit could test a different browser from one day to the next. Instead apt reads a
 # fixed snapshot.debian.org archive, so Chromium and its dependencies are the same bytes on every
 # run. The timestamp matches the snapshot the Node and Rust images were built from (see the comments
-# in their /etc/apt/sources.list.d/debian.sources); the daily image refresh advances it together
-# with the Rust image digest. The version is the one the trixie suite carries, which daily detection
-# compares against it; a security-only build in trixie-security is not offered by this archive.
+# in their /etc/apt/sources.list.d/debian.sources); the weekly image refresh advances it together
+# with the Rust image digest. The version is the one the trixie suite carries, which the freshness
+# check compares against it; a security-only build in trixie-security is not offered by this archive.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 

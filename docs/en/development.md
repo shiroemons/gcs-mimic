@@ -691,7 +691,7 @@ regression.
 ## Protobuf generation checks
 
 Foundation CI checks `src/grpc/proto/SHA256SUMS` and exercises the offline
-hash/drift rejection fixture. Daily dependency CI installs the digest-pinned
+hash/drift rejection fixture. Weekly dependency CI installs the digest-pinned
 compiler from `src/grpc/codegen/protoc.json`, regenerates v1 then v2 into a
 temporary directory and compares it with committed generated Rust. It also
 compares the compiler pin with the latest stable official protobuf release.
@@ -716,7 +716,7 @@ cargo run --locked --offline -p grpc-codegen -- --out-dir <output-directory>
 
 Use protoc 36.2, whose version and Linux/macOS archive SHA-256 values were verified
 against the [official release](https://github.com/protocolbuffers/protobuf/releases/tag/v36.2)
-on 2026-11-04. Update the pin and regenerate when daily freshness detects a newer
+on 2026-11-04. Update the pin and regenerate when the freshness check detects a newer
 stable compiler. This checks local source integrity and regeneration drift;
 automatic discovery of upstream API schema changes remains pending.
 
@@ -770,7 +770,7 @@ release workflow does, and never defers one; see the
 and review exceptions weekly. No manifests are modified and nothing is published
 automatically.
 
-Pinned/current-stable Rust CI, cross-target checks and native amd64/arm64 container CI are configured. Daily freshness runs at 03:17 UTC every calendar day without cooldown after reaching the default branch; scheduled runs have been observed since 2026-10-30, and a run that finds an update fails until the update is adopted or deferred under a recorded, in-date exception. Latest-dependency candidate builds and upgrade submission are not implemented. Local arm64 runs natively; local amd64 uses emulation.
+Pinned/current-stable Rust CI, cross-target checks and native amd64/arm64 container CI are configured. Weekly freshness runs at 03:17 UTC every Saturday without cooldown after reaching the default branch; scheduled runs have been observed since 2026-10-30, daily until the schedule became weekly on 2026-12-02, and a run that finds an update fails until the update is adopted or deferred under a recorded, in-date exception. Latest-dependency candidate builds and upgrade submission are not implemented. Local arm64 runs natively; local amd64 uses emulation.
 
 `compatibility/features.json` is the only implementation-status authority. English and Japanese views are generated together under `docs/en` and `docs/ja`. Japanese user documentation starts at [docs/ja](../ja/README.md); historical planning material remains under [planning/](../../planning/README.md). Ledger tooling validates evidence structure and links, not the truth of submitted logs. No GCS behavior is claimed by internal probes.
 

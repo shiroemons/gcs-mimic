@@ -197,7 +197,7 @@ musl binary archives carry. Build-image OS packages are not treated as though
 they ship in the runtime image.
 
 The BuildKit image and official SBOM generator are pinned by multi-platform
-digest and checked daily with the other container inputs. The OCI indexes carry
+digest and checked weekly with the other container inputs. The OCI indexes carry
 an SPDX SBOM and SLSA provenance. These improve inspection and traceability;
 they are not signatures, a vulnerability scan, proof of complete dependency
 detection, or evidence of byte-identical builds. The locked Cargo license index

@@ -18,7 +18,7 @@ not full PHP compatibility; the broader ledger rows stay `PARTIAL`.
 
 PHP is not required on the host: Composer and PHP run only in that container.
 The pin is identical to the one in `sdk-scorecard/run.sh`, whose digest the
-daily dependency check already tracks.
+dependency freshness check already tracks.
 
 Verified on 2026-11-18 from official metadata: Packagist lists 2.7.0
 (2026-11-17) as the newest stable release, Apache-2.0, requiring PHP `^8.2`.

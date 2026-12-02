@@ -16,7 +16,7 @@ Status tracks completion of each row's declared acceptance cases.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | api_operation | 310 | 0 | 0 | 97 | 10 | 0 | 203 |
 | behavior | 201 | 0 | 0 | 79 | 42 | 0 | 80 |
-| project_requirement | 100 | 5 | 0 | 46 | 33 | 0 | 16 |
+| project_requirement | 100 | 5 | 0 | 47 | 32 | 0 | 16 |
 
 ## Achieved fidelity
 
@@ -850,7 +850,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DEP-002 | 最新Rustの固定・editionとMSRVの明示 | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DEP-003 | 破壊的更新を含めた直接依存の最新化 | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DEP-004 | 解決済みlockfileのコミット・固定ビルド | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
-| DEP-005 | 複数エコシステムの毎日更新検出 | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
+| DEP-005 | 複数エコシステムの毎週更新検出 | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-006 | 作業開始・リリース前確認と毎週の例外見直し | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-007 | 期限付きの非互換例外管理 | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-008 | 更新されるdigest固定の複数arch Docker入力 | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |

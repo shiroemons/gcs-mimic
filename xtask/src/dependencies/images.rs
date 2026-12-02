@@ -1,4 +1,4 @@
-//! Rewrites the pins of container images rebuilt under an unchanged version tag, so the daily
+//! Rewrites the pins of container images rebuilt under an unchanged version tag, so the weekly
 //! workflow can propose them as a pull request. A rebuild changes no version, which makes it the
 //! one update that needs no migration decision; the proposal's checks decide whether it is safe.
 //! A newer version behind a moving tag stays a deliberate manual adoption, so `check` keeps

@@ -714,7 +714,7 @@ fn ruby_lock_pin(lock: &str, name: &str, current: &str) -> bool {
     found
 }
 
-/// Every Ruby manifest the daily check reads. Each keeps its own lockfile, so each needs a
+/// Every Ruby manifest the freshness check reads. Each keeps its own lockfile, so each needs a
 /// snapshot entry even where the pins agree; a missing one fails instead of going unchecked.
 const RUBY_MANIFESTS: &[&str] = &[
     "sdk-tests/ruby/Gemfile",
@@ -760,7 +760,7 @@ fn latest_crate(source: &str) -> Result<String> {
         .ok_or("no non-yanked stable crate release".into())
 }
 
-/// A package-registry SDK manifest the daily check reads.
+/// A package-registry SDK manifest the freshness check reads.
 struct RegistryManifest {
     ecosystem: RegistryEcosystem,
     manifest: &'static str,
@@ -1473,10 +1473,10 @@ fn direct_crate_resolutions(metadata: &Value) -> Result<BTreeMap<String, BTreeSe
 /// Which inputs a freshness check compares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// Every tracked input, as the daily check and `just check-dependencies` compare them.
+    /// Every tracked input, as the weekly check and `just check-dependencies` compare them.
     All,
     /// Only inputs that build or ship release artifacts. SDK suites and test-only images ship
-    /// nothing, so their drift stays visible in the daily check without blocking a release.
+    /// nothing, so their drift stays visible in the weekly check without blocking a release.
     Release,
 }
 
@@ -1789,7 +1789,7 @@ fn check_sdk_ecosystems(root: &Path, status: &Value, report: &mut Report) -> Res
     Ok(drift)
 }
 
-/// A new registry manifest must also get a dependency snapshot, so the daily
+/// A new registry manifest must also get a dependency snapshot, so the freshness
 /// check cannot skip it silently.
 fn missing_registry_manifests(declared: &BTreeSet<&str>) -> Result<()> {
     let missing: Vec<_> = REGISTRY_MANIFESTS

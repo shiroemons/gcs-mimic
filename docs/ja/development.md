@@ -107,8 +107,8 @@ Rustのテストを繰り返し実行します。回数は`GCSM_STRESS_ROUNDS`�
 
 ## gRPC生成コードの検証
 
-gRPCのprotoは通常CIでSHA-256を照合し、日次の依存検査で固定したprotocから再生成してコミット済みRustと比較します。
-protocの固定値は`src/grpc/codegen/protoc.json`で管理し、日次検査は公式の最新安定版との差も検出します。
+gRPCのprotoは通常CIでSHA-256を照合し、週次の依存検査で固定したprotocから再生成してコミット済みRustと比較します。
+protocの固定値は`src/grpc/codegen/protoc.json`で管理し、週次検査は公式の最新安定版との差も検出します。
 生成・protoc・SDKの取得・依存検査は`!cancelled()`で実行するため、protoc検査の失敗後も依存検査が動きます。
 どれかが失敗すればジョブは失敗し、キャンセル時は残りの検査を止めます。
 通常ビルドやリリースにはprotocを追加しません。上流APIの変更を自動発見する仕組みは未実装です。

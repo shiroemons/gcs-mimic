@@ -16,7 +16,7 @@ Status tracks completion of each row's declared acceptance cases.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | api_operation | 310 | 0 | 0 | 97 | 10 | 0 | 203 |
 | behavior | 201 | 0 | 0 | 79 | 42 | 0 | 80 |
-| project_requirement | 100 | 5 | 0 | 46 | 33 | 0 | 16 |
+| project_requirement | 100 | 5 | 0 | 47 | 32 | 0 | 16 |
 
 ## Achieved fidelity
 
@@ -850,7 +850,7 @@ Status and fidelity answer different questions. A `PARTIAL` row can have `EXACT`
 | DEP-002 | Pinned current Rust and explicit edition/MSRV | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DEP-003 | Latest direct libraries including major migrations | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
 | DEP-004 | Committed resolved lockfiles and locked builds | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
-| DEP-005 | Daily multi-ecosystem update detection | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |
+| DEP-005 | Weekly multi-ecosystem update detection | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-006 | Start/release checks and weekly exception review | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-007 | Explicit expiring incompatibility exceptions | PARTIAL | P0 | PROJECT | PROJECT | 0 |
 | DEP-008 | Updated digest-pinned multiarch Docker inputs | IMPLEMENTED | P0 | PROJECT | PROJECT | 0 |

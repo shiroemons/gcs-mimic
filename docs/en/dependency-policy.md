@@ -2,7 +2,7 @@
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-Status: project policy. The project has compiler pins, Cargo.lock, a bounded HTTP/TLS runtime, digest-pinned Docker inputs, a dated [dependency snapshot](../../compatibility/dependency-status.json), and Rust/Go/Ruby/Node.js/PHP/Python daily detection tooling. The official Go JSON bucket SDK harness has its own pinned module graph and CI lane; Ruby HTTPS verification has a pinned gem graph. The official Node.js, Python and PHP SDK suites under `sdk-tests/` have their own exact pins and lockfiles; `just check-sdk` runs them with Node.js 24 or newer, with uv and the pinned `.python-version`, and with PHP inside the digest-pinned Composer image, so Docker is the only PHP prerequisite. Scheduled freshness runs have been observed since 2026-10-30; a run that finds an update fails until it is adopted or deferred under a recorded, in-date exception. Per-requirement progress is recorded only in the feature ledger.
+Status: project policy. The project has compiler pins, Cargo.lock, a bounded HTTP/TLS runtime, digest-pinned Docker inputs, a dated [dependency snapshot](../../compatibility/dependency-status.json), and Rust/Go/Ruby/Node.js/PHP/Python weekly detection tooling. The official Go JSON bucket SDK harness has its own pinned module graph and CI lane; Ruby HTTPS verification has a pinned gem graph. The official Node.js, Python and PHP SDK suites under `sdk-tests/` have their own exact pins and lockfiles; `just check-sdk` runs them with Node.js 24 or newer, with uv and the pinned `.python-version`, and with PHP inside the digest-pinned Composer image, so Docker is the only PHP prerequisite. Scheduled freshness runs have been observed since 2026-10-30; a run that finds an update fails until it is adopted or deferred under a recorded, in-date exception. Per-requirement progress is recorded only in the feature ledger.
 
 ## User requirement
 
@@ -10,7 +10,7 @@ The gRPC runtime uses tonic/tonic-prost and prost/prost-types, declared once in
 the workspace manifest for the server and the `grpc-generated` crate that holds
 the committed generated code; the workspace's `grpc-codegen` tool adds
 tonic-prost-build only for explicit regeneration.
-Daily detection enumerates every workspace member's direct dependencies from
+The freshness check enumerates every workspace member's direct dependencies from
 locked Cargo metadata, so both runtime and generation dependencies are checked.
 Ordinary application/Docker builds use committed code without protoc. Exact
 versions, licenses, source sizes and provenance are recorded in the
@@ -64,7 +64,7 @@ a direct dependency for HTTP-date parsing. This adds no resolved package or
 version and avoids a second date grammar. Parsing may normalize an accepted
 UTC spelling, but the verifier signs the original date value. The dated
 [dependency evidence](evidence/dependency-refresh.md#http-date-parser-direct-edge)
-records the license, package digest, size and scoped checks; daily detection
+records the license, package digest, size and scoped checks; the freshness check
 discovers this actual manifest edge through locked Cargo metadata.
 
 TCP keep-alive on accepted sockets promotes the already resolved `socket2` 0.6.5
@@ -183,7 +183,7 @@ Rails Active Storage remains a separate compatibility scope. The scorecard
 probe's `sdk-scorecard/ruby/Gemfile` pins the same versions with its own
 lockfile and `.ruby-version`, and is checked the same way.
 
-The daily detector reads the exact Ruby pin, direct Gemfile requirements,
+The freshness check reads the exact Ruby pin, direct Gemfile requirements,
 resolved lockfile versions and Bundler pin. It compares Ruby with the official
 downloads page's stable marker and gems with the official RubyGems versions
 API, selecting numeric stable releases across major versions and excluding
@@ -203,7 +203,7 @@ Official sources checked on 2026-11-19, for Bundler on 2026-11-25 and for `googl
 - <https://rubygems.org/api/v2/rubygems/google-cloud-storage/versions/1.62.2.json>
 - <https://guides.rubygems.org/rubygems-org-api/>
 
-## Daily update detection and bounded upgrade work
+## Weekly update detection and bounded upgrade work
 
 Since 0.8.0 the repository adds the separate `go/go.mod` facade and
 `go/sourceexport/go.mod` capture modules, standalone Rust SDK Cargo graph,
@@ -213,7 +213,7 @@ joined on 2026-11-11, and the C++ scorecard probe's `sdk-scorecard/cpp/Dockerfil
 and the Ruby scorecard probe's `sdk-scorecard/ruby/Gemfile` on 2026-11-15, while
 `examples/go` and `examples/dotnet` stay outside detection. Until then the Ruby
 probe's lockfile had stayed on Bundler 4.0.23 unnoticed. All twenty-two SDK
-manifest snapshots are read by the same daily detector; an omitted declared
+manifest snapshots are read by the same freshness check; an omitted declared
 manifest, Ruby ones included, fails. Locks are checked
 against actual direct pins, and standalone Cargo metadata remains locked and
 offline after `cargo fetch --locked --manifest-path sdk-tests/rust/Cargo.toml`.
@@ -243,8 +243,8 @@ The optional [SDK scorecard](../../sdk-scorecard/README.md) and the official
 and [PHP](../../sdk-tests/php/README.md) SDK suites add exact npm, PyPI and
 Composer direct pins with committed package-lock.json, uv.lock and
 composer.lock files. Each manifest keeps its own lockfile even where the pins
-agree, so each is declared separately in the dependency snapshot. The daily
-checker accepts only the manifests in its fixed table, reads every direct pin
+agree, so each is declared separately in the dependency snapshot. The freshness
+check accepts only the manifests in its fixed table, reads every direct pin
 from them, verifies the declared snapshot and checks stable upstream releases,
 including new majors; PyPI files marked yanked and prereleases do not qualify.
 A manifest that keeps testing the previous major after a breaking release is
@@ -290,7 +290,7 @@ the SDK. Its moving tag `trixie` follows the newest GCC release on Debian trixie
 so a new GCC major is reported, which `16-trixie` would never do; a new Debian
 stable is reported by the Rust image's stable codename check.
 
-Current command: `cargo xtask dependencies check`. Fetch all locked packages first (`cargo fetch --locked`), including foreign-target packages used by offline Cargo metadata. The Rust checker invokes curl for HTTPS with user curl configuration disabled, a 30-second timeout and an 8 MiB response cap; no Python or extra HTTP client dependency is required. It contacts official Rust, Cargo, Go, module proxy, Ruby, RubyGems, Python, PyPI, npm, Packagist, GitHub, Debian and Docker metadata. It also verifies that OS packages pinned in install scripts (`docker.apt_packages`, currently socat) match the script and the snapshot record, that the callers use the script, and compares the pinned version with the Debian suite; the Debian snapshot timestamp advances together with the Rust image digest. These are development-only inputs, skipped under `--scope release`. It discovers actual direct registry dependencies through offline Cargo metadata and compares all non-yanked stable releases, including new majors. It checks the declared Go, Ruby, npm, PyPI and Composer SDK scopes, the C++ probe's source archives, Action pins (including setup-go), Docker index/platform digests, replacement tags, the Rust image's floating stable tag and Debian's current stable codename. When the pinned toolchain is behind the latest stable Rust, it also looks up the official build image for that release, the pinned `library/rust` tag with its version replaced, and prints `rust <version> build image library/rust:<tag>:` followed by `PUBLISHED digest=<index>` when the index holds every declared platform, `PARTIAL missing=<platforms>` when it lacks some, or `NOT_PUBLISHED` when the registry knows no manifest under the tag. The toolchain line already reports the update, so this line does not change the exit code; any registry failure other than an unknown tag exits 2. Before any network access, the check requires the pinned `library/rust` tag to start with the toolchain pin. Debian stable/trixie aliases have different APT suite contents/digests, so codename freshness is checked separately from selected-tag digest freshness. Network/parse failures and a malformed exception record exit 2; updates and lapsed exceptions exit 1. An update deferred under a recorded, in-date exception reports `DEFERRED` and, when nothing else fails, the full check exits 0; see [How the freshness check applies an exception](#how-the-freshness-check-applies-an-exception). Logs are actionable drift records; nothing is published automatically. `.github/workflows/dependency-check.yaml` schedules checks every calendar day at `03:17 UTC` without cooldown, fetching the locked Cargo graph before running the same detector. This includes the TLS and Ruby inputs automatically. Scheduled runs have been observed since 2026-10-30; they fail while an update is pending and not deferred, and pass while every pending update is deferred, so a run's status is not by itself a freshness result.
+Current command: `cargo xtask dependencies check`. Fetch all locked packages first (`cargo fetch --locked`), including foreign-target packages used by offline Cargo metadata. The Rust checker invokes curl for HTTPS with user curl configuration disabled, a 30-second timeout and an 8 MiB response cap; no Python or extra HTTP client dependency is required. It contacts official Rust, Cargo, Go, module proxy, Ruby, RubyGems, Python, PyPI, npm, Packagist, GitHub, Debian and Docker metadata. It also verifies that OS packages pinned in install scripts (`docker.apt_packages`, currently socat) match the script and the snapshot record, that the callers use the script, and compares the pinned version with the Debian suite; the Debian snapshot timestamp advances together with the Rust image digest. These are development-only inputs, skipped under `--scope release`. It discovers actual direct registry dependencies through offline Cargo metadata and compares all non-yanked stable releases, including new majors. It checks the declared Go, Ruby, npm, PyPI and Composer SDK scopes, the C++ probe's source archives, Action pins (including setup-go), Docker index/platform digests, replacement tags, the Rust image's floating stable tag and Debian's current stable codename. When the pinned toolchain is behind the latest stable Rust, it also looks up the official build image for that release, the pinned `library/rust` tag with its version replaced, and prints `rust <version> build image library/rust:<tag>:` followed by `PUBLISHED digest=<index>` when the index holds every declared platform, `PARTIAL missing=<platforms>` when it lacks some, or `NOT_PUBLISHED` when the registry knows no manifest under the tag. The toolchain line already reports the update, so this line does not change the exit code; any registry failure other than an unknown tag exits 2. Before any network access, the check requires the pinned `library/rust` tag to start with the toolchain pin. Debian stable/trixie aliases have different APT suite contents/digests, so codename freshness is checked separately from selected-tag digest freshness. Network/parse failures and a malformed exception record exit 2; updates and lapsed exceptions exit 1. An update deferred under a recorded, in-date exception reports `DEFERRED` and, when nothing else fails, the full check exits 0; see [How the freshness check applies an exception](#how-the-freshness-check-applies-an-exception). Logs are actionable drift records; nothing is published automatically. `.github/workflows/dependency-check.yaml` schedules a check every Saturday at `03:17 UTC` without cooldown, fetching the locked Cargo graph before running the same detector. This includes the TLS and Ruby inputs automatically. Scheduled runs were observed daily from 2026-10-30 until the schedule became weekly on 2026-12-02. A run fails while an update is pending and not deferred, and pass while every pending update is deferred, so a run's status is not by itself a freshness result.
 
 Cargo version selection follows workspace members' resolved direct dependency
 edges. An older same-named transitive package remains part of the upstream graph;
@@ -301,13 +301,13 @@ Run it at every slice start and before release. Review failed runs and `compatib
 
 Docker platform scope: the version `tag` must match the pinned index digest exactly. A distinct moving `latest_tag` is compared only on the platforms declared in the input's `platforms` map: when every declared platform manifest matches, the moving tag is `CURRENT` and any difference on other platforms is printed as `INFO: <tag> differs only on <platforms>` without affecting the exit code; a differing declared platform is `UPDATE_AVAILABLE`, and a declared platform absent from the moving tag is an error. `platforms` is therefore the comparison scope and must equal the set the project actually runs or ships. For an input with `"release_input": true`, list every architecture the released artifacts are built for; for development-only inputs list the architectures developers and CI run. A platform missing from `platforms` is never checked for freshness. An offline check keeps them equal: it reads the shipped container architectures from the `platform:` matrix of `.github/workflows/ghcr.yaml` (the authority), requires `.github/workflows/ci.yaml`, the `check-containers` recipe in the `Justfile`, `scripts/smoke-containers.sh` and `scripts/container-mirror.sh` to name the same set, and then requires every `"release_input": true` image to declare exactly that set, naming the image and the missing or extra architecture on failure. Development-only inputs are not checked, and an empty `platforms` map on a release input is accepted only when `tag` equals `latest_tag`. The check runs first in `cargo xtask dependencies check` and in `cargo test -p xtask`, so it needs no network. An input whose `tag` and `latest_tag` are the same (for example `docker/dockerfile:1`) has its whole index compared exactly, so it needs no `platforms` scope and may leave the map empty.
 
-Configure daily dependency drift detection. The selected updater must cover Cargo, Rust toolchain, Docker tags/digests, GitHub Actions and the SDK example ecosystems actually present. The currently checked official Dependabot reference includes cargo, rust-toolchain, docker and other supported ecosystems; verify support again when configuring the repository.
+Configure weekly dependency drift detection. The selected updater must cover Cargo, Rust toolchain, Docker tags/digests, GitHub Actions and the SDK example ecosystems actually present. The currently checked official Dependabot reference includes cargo, rust-toolchain, docker and other supported ecosystems; verify support again when configuring the repository.
 
-Daily means every calendar day, including weekends, and freshness checks must not intentionally delay discovery of a new stable release. The checked Dependabot reference defines `daily` as weekdays and a default version-update cooldown of three days. If choosing Dependabot, explicitly configure an every-day cron schedule and override release delays (for example, a supported zero cooldown or equivalent immediate-detection workflow). Validate the resulting behavior; do not assume the default configuration satisfies this policy. A failing candidate remains visible until fixed or documented as an exception.
+Weekly means one scheduled run every seven days on a fixed weekday, so a new stable release can wait about a week for scheduled discovery. The explicit checks at slice start and the release gate compare with current upstream releases whenever they run, so the weekly cadence does not let a release ship a stale release input. Freshness checks must not add a further delay to discovery, such as a cooldown or a release-age filter in the detector. The checked Dependabot reference defines a default version-update cooldown of three days. If choosing Dependabot, configure a weekly schedule and override release delays (for example, a supported zero cooldown or an equivalent workflow). Validate the resulting behavior; do not assume the default configuration satisfies this policy. A failing candidate remains visible until fixed or documented as an exception.
 
-Daily checks create concrete upgrade changes or actionable drift records. They do not silently modify protected branches, mutate the build input during a test, or publish a release.
+Scheduled checks create concrete upgrade changes or actionable drift records. They do not silently modify protected branches, mutate the build input during a test, or publish a release.
 
-Add explicit checks at bootstrap, at slice start and before release even when daily automation exists. Use a weekly maintenance review to ensure no failed upgrade or ignored major release remains unattended; the weekly review supplements daily detection.
+Add explicit checks at bootstrap, at slice start and before release even when scheduled automation exists. Use a weekly maintenance review of the scheduled run's result to ensure no failed upgrade or ignored major release remains unattended.
 
 Patch/minor upgrades may be grouped when the groups remain reviewable. Breaking majors and toolchain/edition migrations should be independently assessable. Automatic merge, if enabled by the repository owner, is restricted to changes that satisfy the repository's actual required checks; a bot discovering a release is not evidence of compatibility.
 
@@ -320,13 +320,13 @@ Sources:
 
 If the newest release fails required functionality, first investigate and migrate or fix the integration. If an upstream regression blocks adoption, record an explicit temporary exception containing package/current/latest version, official upstream issue or release reference, failing test evidence, impact, owner, next action and review/expiry date, in the form [the freshness check reads](#how-the-freshness-check-applies-an-exception).
 
-Never describe a project with an unresolved freshness exception as “all dependencies current.” Release notes and the dependency status page must surface it. Re-test the exception on new upstream releases and during daily checks; do not leave broad ignore rules indefinitely.
+Never describe a project with an unresolved freshness exception as “all dependencies current.” Release notes and the dependency status page must surface it. Re-test the exception on new upstream releases and during scheduled checks; do not leave broad ignore rules indefinitely.
 
 A real incompatibility is not a reason to fake a passing test, remove a permission check or weaken persistence semantics. A temporary pin is a documented deviation from the user's freshness target, not satisfaction of it.
 
 ### A pin is adopted only where it can be run
 
-Detecting a new release and adopting it are separate steps. Detection stays immediate, as the daily check requires. Adoption waits until the suite that uses the pin has run on that exact version on every place the pin is used, including the development host.
+Detecting a new release and adopting it are separate steps. Detection adds no delay of its own beyond the weekly schedule. Adoption waits until the suite that uses the pin has run on that exact version on every place the pin is used, including the development host.
 
 - Do not commit a toolchain or dependency version that the development host cannot install and run yet, for example a release that has no archive for the host's platform. A run in a container or on another platform is useful evidence for the exception record, but it does not replace the local run: the committed pin would be unverified where it is used, and the local suite would stay broken until upstream publishes the missing build.
 - Do not bypass an installer's release-age gate, such as mise's `minimum_release_age`, or any similar supply-chain guard, to install a release sooner. The delay is set on purpose so that a compromised or withdrawn release is caught before it runs on the host. Wait until the gate lets the release through.
@@ -367,7 +367,7 @@ In the full scope, an exception defers its input only while it is still true: th
 
 A run that deferred any input ends with a `DEFERRED:` line that gives the number of deferred updates and the earliest review date and states that dependencies are not all current. When nothing else fails, that run exits 0, so exit status 0 alone does not mean that every dependency is current.
 
-`--scope release` never applies an exception, because a temporary pin is a deviation from the freshness target. A release input with an update fails there as before; when an exception names it, the check adds an `EXCEPTION_REFUSED` line saying that an exception cannot defer a release input. The release scope skips development-only inputs, so their exceptions are neither applied nor reported as stale there; the daily full check still holds them to every condition above.
+`--scope release` never applies an exception, because a temporary pin is a deviation from the freshness target. A release input with an update fails there as before; when an exception names it, the check adds an `EXCEPTION_REFUSED` line saying that an exception cannot defer a release input. The release scope skips development-only inputs, so their exceptions are neither applied nor reported as stale there; the weekly full check still holds them to every condition above.
 
 ## Docker base images and released artifacts
 
@@ -398,7 +398,7 @@ are checked independently, preserving detection when a new Debian generation
 becomes stable. The release-scope check also compares Debian packages that build
 release artifacts.
 
-The daily workflow's `propose-image-refresh` job turns one kind of drift into a change: an image rebuilt under its unchanged version tag. `cargo xtask dependencies update-images` rewrites that image's index and platform digests in every live pin and the snapshot, advances the Debian snapshot read from a new Rust image, and appends a dated record to the [refresh evidence](evidence/dependency-refresh.md); evidence, slice, release and verification records and the dated scorecard results keep the digests they used. `scripts/propose-image-refresh.sh` keeps the result in one pull request on the `automation/image-digests` branch, dispatches Foundation and Documentation checks on it, and closes the pull request once main already matches the registry. The rewrite compiles and runs in a job without write access; the job that publishes starts from a clean checkout, compiles nothing, and through `scripts/apply-pin-patch.sh` accepts only digest and snapshot value swaps plus an appended evidence record. A line with `ADD --checksum=` must stay unchanged, so an archive checksum, which selects source code rather than an image, cannot pass as a digest swap. Nothing merges automatically and the freshness check stays failing until the change merges. It does not update the prose in the snapshot or the `checked_at_utc` and `freshness_check` fields, which describe a full check. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on; this job only creates. A newer version behind a moving tag, images pinned in a workflow file (moby/buildkit and docker/buildkit-syft-scanner, because the workflow token cannot push workflows), every other ecosystem and latest-dependency candidate testing remain manual. Rebuild runtime images when accepted base-image updates change them; editing a Dockerfile does not update a published image. Released images are published to GHCR and Docker Hub; see the [container distribution procedure](container-distribution.md).
+The weekly **Dependency freshness** workflow's `propose-image-refresh` job turns one kind of drift into a change: an image rebuilt under its unchanged version tag. `cargo xtask dependencies update-images` rewrites that image's index and platform digests in every live pin and the snapshot, advances the Debian snapshot read from a new Rust image, and appends a dated record to the [refresh evidence](evidence/dependency-refresh.md); evidence, slice, release and verification records and the dated scorecard results keep the digests they used. `scripts/propose-image-refresh.sh` keeps the result in one pull request on the `automation/image-digests` branch, dispatches Foundation and Documentation checks on it, and closes the pull request once main already matches the registry. The rewrite compiles and runs in a job without write access; the job that publishes starts from a clean checkout, compiles nothing, and through `scripts/apply-pin-patch.sh` accepts only digest and snapshot value swaps plus an appended evidence record. A line with `ADD --checksum=` must stay unchanged, so an archive checksum, which selects source code rather than an image, cannot pass as a digest swap. Nothing merges automatically and the freshness check stays failing until the change merges. It does not update the prose in the snapshot or the `checked_at_utc` and `freshness_check` fields, which describe a full check. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on; this job only creates. A newer version behind a moving tag, images pinned in a workflow file (moby/buildkit and docker/buildkit-syft-scanner, because the workflow token cannot push workflows), every other ecosystem and latest-dependency candidate testing remain manual. Rebuild runtime images when accepted base-image updates change them; editing a Dockerfile does not update a published image. Released images are published to GHCR and Docker Hub; see the [container distribution procedure](container-distribution.md).
 
 Use immutable release version tags and publish the resolved image digest in release metadata. A convenience latest tag exists for published releases, but installation and reproduction examples should also show an explicit release/digest. Source builds use a locally built lowercase gcs-mimic:dev image.
 
@@ -419,7 +419,7 @@ Source: <https://docs.docker.com/build/building/best-practices/>
 
 Release gates require a successful check against the currently verified stable compiler, adoption of the latest release inputs, successful target-platform container smoke tests, and recorded version provenance. A recorded exception keeps a deferral visible but never satisfies the release gate; see [How the freshness check applies an exception](#how-the-freshness-check-applies-an-exception).
 
-The freshness part of the release gate covers release inputs only: inputs that build or ship release artifacts. `cargo xtask dependencies check --scope release`, which the **Release binaries** `validate` job runs, compares the Rust toolchain, direct Cargo dependencies, GitHub Action pins and the Docker inputs marked `"release_input": true` in the [dependency snapshot](../../compatibility/dependency-status.json) (the Dockerfile builder, frontend and runtime, and the GHCR builder and SBOM generator), plus the Debian stable codename. It skips the SDK suite ecosystems and test-only images such as the Composer and peer curl images, because they ship nothing. Every Docker input must declare `release_input`; a unit test requires it to be true exactly for the images pinned in the Dockerfile or the GHCR workflow. The daily check and `just check-dependencies` keep the default `--scope all`, so drift in development-only inputs stays visible and must still be adopted or recorded as an exception; it just no longer blocks publishing artifacts that do not contain it.
+The freshness part of the release gate covers release inputs only: inputs that build or ship release artifacts. `cargo xtask dependencies check --scope release`, which the **Release binaries** `validate` job runs, compares the Rust toolchain, direct Cargo dependencies, GitHub Action pins and the Docker inputs marked `"release_input": true` in the [dependency snapshot](../../compatibility/dependency-status.json) (the Dockerfile builder, frontend and runtime, and the GHCR builder and SBOM generator), plus the Debian stable codename. It skips the SDK suite ecosystems and test-only images such as the Composer and peer curl images, because they ship nothing. Every Docker input must declare `release_input`; a unit test requires it to be true exactly for the images pinned in the Dockerfile or the GHCR workflow. The weekly check and `just check-dependencies` keep the default `--scope all`, so drift in development-only inputs stays visible and must still be adopted or recorded as an exception; it just no longer blocks publishing artifacts that do not contain it.
 
 ## Dependency status evidence
 
@@ -429,7 +429,7 @@ Cargo index verifies non-yanked latest stable status and Rust 1.67.0 minimum;
 the 80,244-byte crate is MIT OR Apache-2.0 and its rust-lang repository remains
 active. Cargo.lock additionally resolves adler2 2.0.1, crc32fast 1.5.3,
 miniz_oxide 0.9.1 and simd-adler32 0.3.10. No native zlib build is added.
-The existing daily checker automatically includes the new direct edge and
+The existing freshness check automatically includes the new direct edge and
 reported all inputs CURRENT. Exact provenance and the decoding resource limits
 are in the [integration contract](slices/sdk-scorecard-integration.md).
 
@@ -487,7 +487,7 @@ is not archived and reports a 2026-07-23 push. Version, license, source checksum
 and package size are recorded in the [dependency snapshot](../../compatibility/dependency-status.json).
 The [slice-start check](evidence/signed-download-dependencies.txt) reports all
 35 pre-existing inputs CURRENT; the appended post-promotion check includes ring.
-Daily detection discovers it from the real direct Cargo edge automatically.
+The freshness check discovers it from the real direct Cargo edge automatically.
 
 The local HTTPS slice adds `tokio-rustls` 0.26.6, published 2026-09-28 and
 verified on 2026-10-23 as the newest non-yanked stable release. Its license is
@@ -504,7 +504,7 @@ The Ruby SDK gem is Apache-2.0 and 111,616 compressed bytes; Bundler is MIT and
 SHA-256 values and exact toolchain/lockfile inputs are in the
 [snapshot](../../compatibility/dependency-status.json). These package sizes do
 not measure application binary or container growth. Existing Rust/Docker pins
-and the daily schedule remain in effect.
+and the scheduled check remain in effect.
 The [local TLS freshness check](evidence/local-tls-dependencies.txt) completed on
 2026-10-23 with exit 0 and all 35 inputs `CURRENT`, including the new TLS and
 Ruby inputs. The Go HTTPS harness promotes the already-locked OAuth2 v0.37.0
@@ -542,4 +542,4 @@ Report the difference between “no update found,” “update available,” “
 
 ## Definition of done
 
-All policy acceptance rows begin NOT_STARTED. They become implemented only after the corresponding files, update workflow, CI lanes and evidence exist and have been executed. This research document itself is not evidence that the project has a current compiler, latest crates, committed lockfiles or a running daily update job.
+All policy acceptance rows begin NOT_STARTED. They become implemented only after the corresponding files, update workflow, CI lanes and evidence exist and have been executed. This research document itself is not evidence that the project has a current compiler, latest crates, committed lockfiles or a running weekly update job.

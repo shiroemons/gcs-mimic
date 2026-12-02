@@ -66129,13 +66129,13 @@
       "source_urls": ["https://github.com/protocolbuffers/protobuf/releases/tag/v36.2"],
       "source_checked_at": "2026-11-04",
       "source_evidence": "PROJECT_POLICY",
-      "notes": "Foundation CI verifies pinned protobuf digests. Daily CI uses digest-pinned protoc, compares regenerated v1/v2 Rust with committed output and detects newer stable compiler releases. Generation/compiler failures do not skip SDK fetch or application/SDK dependency detection; every failed check still fails the job. Ordinary builds need no protoc. Automatic upstream API/Discovery schema discovery remains pending. Commands and verified boundaries: docs/en/development.md#protobuf-generation-checks.",
+      "notes": "Foundation CI verifies pinned protobuf digests. Weekly dependency CI uses digest-pinned protoc, compares regenerated v1/v2 Rust with committed output and detects newer stable compiler releases. Generation/compiler failures do not skip SDK fetch or application/SDK dependency detection; every failed check still fails the job. Ordinary builds need no protoc. Automatic upstream API/Discovery schema discovery remains pending. Commands and verified boundaries: docs/en/development.md#protobuf-generation-checks.",
       "dependencies": [],
       "dependency_status": "TO_REFINE",
       "acceptance_status": "DECOMPOSED",
       "acceptance_cases": [
         {"id": "committed_proto_integrity", "description": "Pinned protobuf digests and regenerated Rust are checked; changed sources and stale output fail the offline fixture; generator output arguments reject invalid forms.", "result": "PASS", "test_ids": ["output_directory_defaults_and_rejects_invalid_arguments", "scripts/test-grpc-codegen.sh", "scripts/check-grpc-codegen.sh"]},
-        {"id": "upstream_schema_discovery", "description": "Automatic upstream API/Discovery schema drift discovery and inventory reconciliation remain pending; the new daily compiler check alone does not establish that scope.", "result": "PENDING", "test_ids": []}
+        {"id": "upstream_schema_discovery", "description": "Automatic upstream API/Discovery schema drift discovery and inventory reconciliation remain pending; the scheduled compiler check alone does not establish that scope.", "result": "PENDING", "test_ids": []}
       ],
       "test_ids": ["output_directory_defaults_and_rejects_invalid_arguments", "scripts/test-grpc-codegen.sh", "scripts/check-grpc-codegen.sh"],
       "verification": [
@@ -71887,11 +71887,11 @@
       "id": "DEP-005",
       "kind": "project_requirement",
       "category": "Dependency freshness",
-      "title": "Daily multi-ecosystem update detection",
+      "title": "Weekly multi-ecosystem update detection",
       "interface": "Project dependency and toolchain policy",
       "phase": "P0",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "PARTIAL",
       "target_fidelity": "PROJECT",
       "actual_fidelity": "PROJECT",
       "source_urls": [
@@ -71899,13 +71899,13 @@
       ],
       "source_checked_at": "2026-10-21",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Daily xtask detects actual Rust/Cargo, Actions, container/Debian, Go and Ruby inputs. Scheduled weekday run 39925933967 and the weekend runs 42363473094 (Saturday, stopped on a detected update) and 42471562897 (Sunday, all current) were observed read-only. The 0.1.0 preparation check failed on a distroless digest update; the runtime moved to scratch on 2026-11-05, and the 2026-11-13 rerun reported every input current. See docs/en/evidence/dependency-schedule.md and docs/en/evidence/dist-release-notes.md.",
+      "notes": "The scheduled xtask check detects actual Rust/Cargo, Actions, container/Debian, Go and Ruby inputs. The schedule moved from every day to every Saturday at 03:17 UTC on 2026-12-02; the weekday and weekend observations below were made under the daily schedule, and the row stays PARTIAL until a run started by the weekly schedule is observed on the default branch. Scheduled weekday run 39925933967 and the weekend runs 42363473094 (Saturday, stopped on a detected update) and 42471562897 (Sunday, all current) were observed read-only. The 0.1.0 preparation check failed on a distroless digest update; the runtime moved to scratch on 2026-11-05, and the 2026-11-13 rerun reported every input current. See docs/en/evidence/dependency-schedule.md and docs/en/evidence/dist-release-notes.md.",
       "dependencies": [
         "DEP-001",
         "DEP-003"
       ],
       "dependency_status": "RESOLVED",
-      "acceptance_status": "COMPLETE",
+      "acceptance_status": "DECOMPOSED",
       "acceptance_cases": [
         {
           "id": "DEP-005-A1",
@@ -71964,6 +71964,12 @@
           "test_ids": [
             "scheduled-weekday-freshness"
           ]
+        },
+        {
+          "id": "DEP-005-WEEKLY",
+          "description": "Observe a default-branch run started by the weekly Saturday 03:17 UTC schedule that replaced the daily one on 2026-12-02.",
+          "result": "PENDING",
+          "test_ids": []
         }
       ],
       "test_ids": [
@@ -72067,7 +72073,7 @@
         }
       ],
       "sdk_evidence": [],
-      "known_deviations": [],
+      "known_deviations": ["No run started by the weekly Saturday schedule has been observed on the default branch yet; the scheduled-run evidence was recorded under the earlier daily schedule."],
       "implemented_in": null,
       "last_verified": "2026-11-13"
     },
@@ -72087,7 +72093,7 @@
       ],
       "source_checked_at": "2026-10-21",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Historical slice-start checks passed. The 0.1.0 release preparation reran official-source freshness and found a distroless runtime digest update (exit 1); dist-tag-publication owns the actual refresh and revalidation before publication. Release and weekly-review procedures are documented but their full cycles remain unexecuted. See docs/en/evidence/dist-release-notes.md. The local resource-measurement check reconfirmed Rust/direct crates CURRENT and the same unresolved distroless UPDATE_AVAILABLE (exit 1), with no pin updates; its pinned-image resource success does not satisfy freshness. Evidence: docs/en/evidence/dist-resource-measurement.txt. The release workflow's freshness gate runs `dependencies check --scope release`, which compares only inputs that build or ship release artifacts (Rust, direct crates, Actions and Docker inputs marked release_input) and skips SDK suites and test-only images; the daily check keeps the full scope. Evidence: docs/en/evidence/release-scope-dependencies.txt.",
+      "notes": "Historical slice-start checks passed. The 0.1.0 release preparation reran official-source freshness and found a distroless runtime digest update (exit 1); dist-tag-publication owns the actual refresh and revalidation before publication. Release and weekly-review procedures are documented but their full cycles remain unexecuted. See docs/en/evidence/dist-release-notes.md. The local resource-measurement check reconfirmed Rust/direct crates CURRENT and the same unresolved distroless UPDATE_AVAILABLE (exit 1), with no pin updates; its pinned-image resource success does not satisfy freshness. Evidence: docs/en/evidence/dist-resource-measurement.txt. The release workflow's freshness gate runs `dependencies check --scope release`, which compares only inputs that build or ship release artifacts (Rust, direct crates, Actions and Docker inputs marked release_input) and skips SDK suites and test-only images; the weekly check keeps the full scope. Evidence: docs/en/evidence/release-scope-dependencies.txt.",
       "dependencies": [
         "DEP-001"
       ],
@@ -72699,7 +72705,7 @@
       ],
       "source_checked_at": "2026-11-15",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Pinned google-cloud-cpp 3.13.0 storage over JSON/REST, built from checksum-pinned archives (Abseil 20260817.0, nlohmann/json 3.12.0, the opentelemetry-cpp 1.30.0 API headers, CMake 4.5.0) with GCC 16.2.0 in the digest-pinned gcc:16.2.0-trixie image; daily detection reads the Dockerfile pins as the source-archive ecosystem. The probe unsets CLOUD_STORAGE_EMULATOR_ENDPOINT and CLOUD_STORAGE_TESTBENCH_ENDPOINT, which replace an explicit RestEndpointOption for requests and signed URLs, uses insecure credentials with zero retries, signs offline as the built-in test signer with the origin's scheme, and sends signed requests unchanged and only to the scorecard origin. The permissive shared-HTTPS scorecard passes 51/51 with no unsupported case at 6652e6fa (sdk-scorecard/results/2026-11-15-2/gcs-mimic.cpp.jsonl), and, after five shared cases were added, 55/55 at 43d84560 with bucket.soft_delete_restore n/a, because the SDK has no bucket restore API (sdk-scorecard/results/2026-11-15-4/gcs-mimic.cpp.jsonl). The first run, before the branch was rebased onto main, passed 49/51 (sdk-scorecard/results/2026-11-15) and exposed two gcs-mimic defects, since fixed: restore refused the SDK's {} body (JSON-OBJECTS-011) and POST policies refused its nanosecond expiration (DESIGN-041). test-tls.sh passes all four certificate combinations for the probe. Contract and verification: docs/en/slices/sdk-scorecard-cpp.md. The gRPC transport (AsyncClient, MakeGrpcClient), C++-specific cases, strict authentication, native TLS and other profiles remain pending.",
+      "notes": "Pinned google-cloud-cpp 3.13.0 storage over JSON/REST, built from checksum-pinned archives (Abseil 20260817.0, nlohmann/json 3.12.0, the opentelemetry-cpp 1.30.0 API headers, CMake 4.5.0) with GCC 16.2.0 in the digest-pinned gcc:16.2.0-trixie image; the freshness check reads the Dockerfile pins as the source-archive ecosystem. The probe unsets CLOUD_STORAGE_EMULATOR_ENDPOINT and CLOUD_STORAGE_TESTBENCH_ENDPOINT, which replace an explicit RestEndpointOption for requests and signed URLs, uses insecure credentials with zero retries, signs offline as the built-in test signer with the origin's scheme, and sends signed requests unchanged and only to the scorecard origin. The permissive shared-HTTPS scorecard passes 51/51 with no unsupported case at 6652e6fa (sdk-scorecard/results/2026-11-15-2/gcs-mimic.cpp.jsonl), and, after five shared cases were added, 55/55 at 43d84560 with bucket.soft_delete_restore n/a, because the SDK has no bucket restore API (sdk-scorecard/results/2026-11-15-4/gcs-mimic.cpp.jsonl). The first run, before the branch was rebased onto main, passed 49/51 (sdk-scorecard/results/2026-11-15) and exposed two gcs-mimic defects, since fixed: restore refused the SDK's {} body (JSON-OBJECTS-011) and POST policies refused its nanosecond expiration (DESIGN-041). test-tls.sh passes all four certificate combinations for the probe. Contract and verification: docs/en/slices/sdk-scorecard-cpp.md. The gRPC transport (AsyncClient, MakeGrpcClient), C++-specific cases, strict authentication, native TLS and other profiles remain pending.",
       "dependencies": [],
       "dependency_status": "REFINED",
       "acceptance_status": "DECOMPOSED",

@@ -4,7 +4,7 @@
 # For HTTPS endpoints, GCSM_CA_CERT names the CA that signed the server certificate.
 set -euo pipefail
 
-# Keep this pin identical to sdk-scorecard/run.sh; daily detection checks it there.
+# Keep this pin identical to sdk-scorecard/run.sh; the freshness check reads it there.
 image=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
 root=$(cd "$(dirname "$0")/../.." && pwd)
 endpoint=${GCSM_ENDPOINT:?GCSM_ENDPOINT must name the permissive emulator origin}

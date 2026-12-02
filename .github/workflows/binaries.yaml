@@ -53,7 +53,7 @@ jobs:
             bash scripts/release-notes.sh "docs/en/releases/$version.md" "$REF_NAME" > /dev/null
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      # Only inputs that build or ship the release gate it; the daily check covers the rest.
+      # Only inputs that build or ship the release gate it; the weekly check covers the rest.
       - run: cargo xtask dependencies check --scope release
         env:
           GITHUB_TOKEN: ${{ github.token }}

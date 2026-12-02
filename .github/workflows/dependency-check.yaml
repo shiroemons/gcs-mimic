@@ -1,7 +1,9 @@
 name: Dependency freshness
 on:
   schedule:
-    - cron: '17 3 * * *'
+    # Weekly on Saturday. GitHub often starts a scheduled run hours late; a Saturday start still
+    # reports before Sunday, when most changes land.
+    - cron: '17 3 * * 6'
   workflow_dispatch:
 permissions:
   contents: read
