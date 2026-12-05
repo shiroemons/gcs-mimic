@@ -333,10 +333,10 @@
       {
         "repository": "library/gcc", "reference": "gcc:16.2.0-trixie", "release_input": false,
         "tag": "16.2.0-trixie", "latest_tag": "trixie",
-        "digest": "sha256:b560ecf8f694944afa8137ba7462a73f75bb799880535fcd7e0dfc890ba8b27a",
+        "digest": "sha256:05005d4d1cb504925eb8241930b9fb8c8ade4b09d031b14943781391d6086cde",
         "platforms": {
-          "linux/amd64": "sha256:9af0ba1a5281cac2a79aa718b6d21af8670322cf4378198ee306efd5acc1955f",
-          "linux/arm64": "sha256:637f514ad9995c33a0901e2bfb842e6071fb201ab6070b32fc730b4f677db661"
+          "linux/amd64": "sha256:e39ae7249417fb9ffc7a0dde6c830297a69184af2fe02994a57bf3c292ec57e2",
+          "linux/arm64": "sha256:a6e104c70d8e4cdde9b517261fc864ccd7ea924393a88da95666e36e7a4fc207"
         },
         "source_url": "https://github.com/docker-library/gcc",
         "purpose": "Development-only build and run image of the official C++ SDK scorecard probe in sdk-scorecard/cpp/Dockerfile, whose source-archive pins are a separate sdk_ecosystems entry; its libcurl and OpenSSL development packages satisfy the SDK, so socat is the only apt package installed on top. Not shipped in the runtime image.",
