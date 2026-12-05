@@ -1808,3 +1808,11 @@ Both platform images were built on 2026-12-01 from docker-node revision `124c150
 | `cargo xtask dependencies check --scope release` at `2026-12-01T03:54:06Z` | Exit 0 with 45 `CURRENT` lines |
 
 Both freshness checks ran with `GITHUB_TOKEN` set.
+
+## Image digest refresh: 2026-12-05T11:57:08Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| gcc:16.2.0-trixie | `sha256:b560ecf8f694944afa8137ba7462a73f75bb799880535fcd7e0dfc890ba8b27a` | `sha256:05005d4d1cb504925eb8241930b9fb8c8ade4b09d031b14943781391d6086cde` | linux/amd64, linux/arm64 |
