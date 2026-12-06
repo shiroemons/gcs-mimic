@@ -18,6 +18,7 @@ bash scripts/test-container-release.sh
 bash scripts/test-container-mirror.sh
 bash scripts/test-apply-pin-patch.sh
 bash scripts/test-find-release-dry-run.sh
+bash scripts/test-release-input-alerts.sh
 bash scripts/test-pinned-ruby.sh
 bash scripts/test-dotnet-frameworks.sh
 for script in scripts/*.sh; do bash -n "$script"; done

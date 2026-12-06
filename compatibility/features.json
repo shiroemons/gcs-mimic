@@ -72670,13 +72670,24 @@
           "test_ids": [
             "dependabot-development-alerts-fixed-weekly"
           ]
+        },
+        {
+          "id": "DEP-010-A3",
+          "description": "The daily Release input alerts workflow fails while a Dependabot alert is open on a release input, counts the alerts confined to development-only manifests without failing, and fails when its token cannot read the alerts.",
+          "result": "PENDING",
+          "test_ids": [
+            "release-input-alerts-fixtures",
+            "release-input-alerts-live"
+          ]
         }
       ],
       "test_ids": [
         "dependabot-alerts-enabled",
         "dependency-graph-release-inputs",
         "dependabot-release-input-alerts-fixed-at-once",
-        "dependabot-development-alerts-fixed-weekly"
+        "dependabot-development-alerts-fixed-weekly",
+        "release-input-alerts-fixtures",
+        "release-input-alerts-live"
       ],
       "verification": [
         {
@@ -72714,11 +72725,30 @@
           "test_ids": [
             "dependabot-development-alerts-fixed-weekly"
           ]
+        },
+        {
+          "command": "bash scripts/test-release-input-alerts.sh",
+          "result": "PASS",
+          "verified_at": "2026-12-06",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "release-input-alerts-fixtures"
+          ]
+        },
+        {
+          "command": "GITHUB_REPOSITORY={owner}/{repo} bash scripts/release-input-alerts.sh; its filter over gh api --paginate --slurp 'repos/{owner}/{repo}/dependabot/alerts?state=fixed&per_page=100'",
+          "result": "PASS",
+          "verified_at": "2026-12-06",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "release-input-alerts-live"
+          ]
         }
       ],
       "sdk_evidence": [],
       "known_deviations": [
-        "The seven alerts on go/sourceexport/go.mod, a published Go module and so a release input, were raised on 2026-12-02 and waited for the 2026-12-06 weekly refresh instead of being fixed at once, so DEP-010-P1 fails. Nothing in the repository reads open alerts between weekly refreshes, and the weekly freshness check reads no advisory, so a release-input alert is fixed at once only if someone notices it on GitHub."
+        "The seven alerts on go/sourceexport/go.mod, a published Go module and so a release input, were raised on 2026-12-02 and waited for the 2026-12-06 weekly refresh instead of being fixed at once, so DEP-010-P1 fails. Nothing read open alerts between weekly refreshes then. The daily Release input alerts workflow (DEP-010-A3) now fails while such an alert is open; DEP-010-P1 is judged again on the next alert on a release input.",
+        "DEP-010-A3 stays PENDING until the workflow has run on GitHub and read the alerts with its own token; the local runs used the owner's gh login."
       ],
       "implemented_in": null,
       "last_verified": "2026-12-06"
