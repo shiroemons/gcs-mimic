@@ -72674,11 +72674,18 @@
         {
           "id": "DEP-010-A3",
           "description": "The daily Release input alerts workflow fails while a Dependabot alert is open on a release input, counts the alerts confined to development-only manifests without failing, and fails when its token cannot read the alerts.",
-          "result": "PENDING",
+          "result": "PASS",
           "test_ids": [
             "release-input-alerts-fixtures",
-            "release-input-alerts-live"
+            "release-input-alerts-live",
+            "release-input-alerts-workflow-token"
           ]
+        },
+        {
+          "id": "DEP-010-P3",
+          "description": "The Release input alerts workflow runs on its daily schedule on the default branch.",
+          "result": "PENDING",
+          "test_ids": []
         }
       ],
       "test_ids": [
@@ -72687,7 +72694,8 @@
         "dependabot-release-input-alerts-fixed-at-once",
         "dependabot-development-alerts-fixed-weekly",
         "release-input-alerts-fixtures",
-        "release-input-alerts-live"
+        "release-input-alerts-live",
+        "release-input-alerts-workflow-token"
       ],
       "verification": [
         {
@@ -72743,12 +72751,21 @@
           "test_ids": [
             "release-input-alerts-live"
           ]
+        },
+        {
+          "command": "Release input alerts workflow, pull_request run on the change that adds it",
+          "result": "PASS",
+          "verified_at": "2026-12-06",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "release-input-alerts-workflow-token"
+          ]
         }
       ],
       "sdk_evidence": [],
       "known_deviations": [
         "The seven alerts on go/sourceexport/go.mod, a published Go module and so a release input, were raised on 2026-12-02 and waited for the 2026-12-06 weekly refresh instead of being fixed at once, so DEP-010-P1 fails. Nothing read open alerts between weekly refreshes then. The daily Release input alerts workflow (DEP-010-A3) now fails while such an alert is open; DEP-010-P1 is judged again on the next alert on a release input.",
-        "DEP-010-A3 stays PENDING until the workflow has run on GitHub and read the alerts with its own token; the local runs used the owner's gh login."
+        "The workflow has run only on the pull request that adds it; DEP-010-P3 stays PENDING until a scheduled run on the default branch is observed."
       ],
       "implemented_in": null,
       "last_verified": "2026-12-06"
