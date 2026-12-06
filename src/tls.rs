@@ -111,6 +111,12 @@ fn certificates(bytes: &[u8]) -> Result<Vec<CertificateDer<'static>>, TlsError> 
 /// The ring provider, named explicitly: `ServerConfig::builder()` and `ClientConfig::builder()`
 /// panic at runtime once the dependency graph enables a second rustls provider feature, because
 /// neither can then pick a process default.
+#[expect(
+    deprecated,
+    reason = "rustls 0.23.48 deprecates the ring provider because ring has no post-quantum key \
+              exchange; the emulator keeps ring instead of AWS-LC, as docs/en/dependency-policy.md \
+              records, so its local TLS listeners offer classical key exchange only"
+)]
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

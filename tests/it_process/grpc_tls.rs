@@ -151,6 +151,11 @@ enum Offer {
     Nothing,
 }
 
+#[expect(
+    deprecated,
+    reason = "the client uses the same ring provider as the server; rustls 0.23.48 deprecates it \
+              for lacking post-quantum key exchange"
+)]
 fn client_config(
     ca: &Path,
     offer: Offer,

@@ -152,7 +152,7 @@
       "maintenance": "Rustls/Tokio integration publisher; release 0.26.6 published 2026-09-28. Latest non-yanked stable release verified from the official crates.io index on 2026-10-23.",
       "source_urls": ["https://index.crates.io/to/ki/tokio-rustls", "https://static.crates.io/crates/tokio-rustls/tokio-rustls-0.26.6.crate", "https://docs.rs/crate/tokio-rustls/0.26.6/source/Cargo.toml.orig"],
       "source_sha256": "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db",
-      "resolution_constraints": "Default features disabled; only ring and tls12 enabled. Cargo.lock pins rustls 0.23.46, rustls-pki-types 1.15.1 and ring 0.17.14. Reuse rustls-pki-types PEM parsing through re-exports; no additional direct parser, HTTP framework, certificate generator or platform trust-store dependency. The existing HTTP/1 limit is preserved."
+      "resolution_constraints": "Default features disabled; only ring and tls12 enabled. Cargo.lock pins rustls 0.23.48, rustls-pki-types 1.16.0 and ring 0.17.14. rustls 0.23.48 deprecates its ring provider for lacking post-quantum key exchange; src/tls.rs keeps it under a reasoned #[expect(deprecated)], and moving to AWS-LC is a separate decision. Reuse rustls-pki-types PEM parsing through re-exports; no additional direct parser, HTTP framework, certificate generator or platform trust-store dependency. The existing HTTP/1 limit is preserved."
     },
     {
       "name": "hyper", "current": "1.13.0", "latest_non_yanked_stable": "1.13.0",

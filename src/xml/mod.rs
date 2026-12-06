@@ -4,7 +4,7 @@ use crate::{
     bucket::name::BucketKey,
     config::{Config, EndpointSnapshot},
     hashing::Hashes,
-    http_header::{TextError, sole},
+    http_header::{TextError, sole, utf8_value},
     net::{TrailingDot, normalized_host},
     object::{
         CustomTime, IdempotencyToken, ObjectConditions, ObjectRecord, ObjectTarget, TokenError,
@@ -806,7 +806,7 @@ fn response_override(parameter: &str, value: &str) -> Result<HeaderValue, Error>
     {
         return Err(Error::invalid("Invalid response header override."));
     }
-    HeaderValue::from_str(value).map_err(|_| Error::unsupported(parameter))
+    utf8_value(value).map_err(|_| Error::unsupported(parameter))
 }
 
 /// Query parameters that address a sub-resource of an object (its ACL, torrent, tags and so on)
@@ -1127,7 +1127,7 @@ pub(crate) fn media_headers(record: &ObjectRecord, scope: CacheScope) -> Result<
                     "custom metadata key {key}; use JSON metadata reads"
                 ))
             })?;
-        let value = HeaderValue::from_str(value).map_err(|_| {
+        let value = utf8_value(value).map_err(|_| {
             Error::unsupported(&format!(
                 "custom metadata value for {key}; use JSON metadata reads"
             ))

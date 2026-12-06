@@ -305,6 +305,25 @@ fn patch_merges_put_replaces_and_download_reflects_persistent_metadata() {
     server.stop();
 }
 
+/// Custom metadata set through JSON reaches the XML media headers as its UTF-8 bytes, as the
+/// response overrides do (recorded), even though http 1.6 refuses non-ASCII in its string
+/// constructors. Fixed metadata cannot hold non-ASCII, so it needs no such case.
+#[test]
+fn non_ascii_custom_metadata_reaches_xml_media_headers_as_utf8() {
+    let dir = TestDir::new();
+    let mut server = Server::start(&dir);
+    server.setup();
+    server
+        .update("PATCH", "", json!({"metadata": {"city": "Zürich"}}))
+        .json_ok();
+    for method in ["GET", "HEAD"] {
+        let xml = server.request(method, "/test-bucket/dir/file", b"");
+        xml.expect_with(200, format_args!("{method}"));
+        assert_eq!(xml.headers["x-goog-meta-city"], "Zürich", "{method}");
+    }
+    server.stop();
+}
+
 #[test]
 fn all_conditions_generation_selectors_and_conditioned_races() {
     let dir = TestDir::new();

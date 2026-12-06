@@ -1,5 +1,5 @@
 use super::{Part, RequestBody, invalid};
-use crate::http_header::{TextError, sole};
+use crate::http_header::{TextError, sole, utf8_value};
 use crate::json::ApiError;
 use crate::multipart::Delimiter;
 use crate::percent::{Decoding, RequestUri, decode};
@@ -111,8 +111,7 @@ fn append_header(headers: &mut HeaderMap, line: &[u8]) -> Result<(), ApiError> {
         .ok_or_else(|| invalid("Invalid batch part header line"))?;
     let name = HeaderName::from_bytes(name.as_bytes())
         .map_err(|_| invalid("Invalid batch part header name"))?;
-    let value = HeaderValue::from_str(value.trim())
-        .map_err(|_| invalid("Invalid batch part header value"))?;
+    let value = utf8_value(value.trim()).map_err(|_| invalid("Invalid batch part header value"))?;
     if headers.len() >= 64 {
         return Err(invalid("Batch parts support at most 64 headers"));
     }
@@ -371,6 +370,13 @@ mod tests {
             single(&headers, "content-type").unwrap_err().message(),
             "Duplicate batch framing header"
         );
+    }
+
+    #[test]
+    fn a_batch_part_header_keeps_non_ascii_text_as_utf8() {
+        let mut headers = HeaderMap::new();
+        append_header(&mut headers, "x-goog-meta-city: Zürich ".as_bytes()).unwrap();
+        assert_eq!(headers["x-goog-meta-city"].as_bytes(), "Zürich".as_bytes());
     }
     const REQUEST: &str = "PATCH /storage/v1/b/x HTTP/1.1";
 

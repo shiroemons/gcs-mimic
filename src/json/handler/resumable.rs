@@ -13,6 +13,7 @@ use crate::service::resumable::{
 };
 use crate::{
     bucket::{BucketAccess, name::BucketKey},
+    http_header::utf8_value,
     json::ApiError,
     json::{self, ObjectInsertParams, resumable_cancel::Cancellation},
     service::ServiceError,
@@ -86,10 +87,10 @@ pub(super) async fn initiate(
         "content-type",
         HeaderValue::from_static(crate::mime::TEXT_PLAIN_UTF8),
     );
+    // The session URI repeats the client's raw query, which may hold UTF-8.
     response.headers_mut().insert(
         "location",
-        location
-            .parse()
+        utf8_value(&location)
             .map_err(|_| ApiError::invalid_parameter("Invalid session endpoint"))?,
     );
     // Cloud Storage forbids every cache for the initiation reply, as for other JSON API calls.
