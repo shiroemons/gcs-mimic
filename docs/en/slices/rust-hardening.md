@@ -1188,8 +1188,9 @@ live blob (`publish_pinned`).
 
 ### Multipart and batch parsing
 
-`memchr` 2.8.3 is a direct dependency. The direct edge reused the locked
-version.
+`memchr` is a direct dependency. The direct edge reused the locked 2.8.3; the
+[dependency snapshot](../../../compatibility/dependency-status.json) records the
+current version.
 
 - **`multipart::Delimiter`.** It holds the delimiter and a
   `memmem::Finder`, used by both multipart and batch parsing.

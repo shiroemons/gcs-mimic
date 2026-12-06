@@ -34,21 +34,21 @@
     {"name":"thiserror","current":"2.0.21","latest_non_yanked_stable":"2.0.21","license":"MIT OR Apache-2.0","compressed_crate_bytes":29021,"minimum_rust":"1.77","purpose":"Derive Display and Error for typed validation failures.","features":["std"],"maintenance":"Verified in the official Cargo index on 2026-11-26. Published 2026-09-23 from publisher revision b1827ee06f81a7d7f954e676771e19a97f9f8e3b.","source_urls":["https://index.crates.io/th/is/thiserror","https://github.com/dtolnay/thiserror/tree/2.0.21"],"source_sha256":"09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e","resolution_constraints":"The matching thiserror-impl 2.0.21 proc macro reuses the locked proc-macro2, quote and syn packages."},
     {
       "name": "memchr",
-      "current": "2.8.3",
-      "latest_non_yanked_stable": "2.8.3",
+      "current": "2.8.4",
+      "latest_non_yanked_stable": "2.8.4",
       "license": "Unlicense OR MIT",
-      "compressed_crate_bytes": 99165,
+      "compressed_crate_bytes": 99413,
       "minimum_rust": "1.61",
       "purpose": "Reuse one substring finder per multipart or batch envelope to locate MIME delimiters.",
       "features": ["std"],
-      "maintenance": "Verified in the official Cargo index on 2026-11-26 at 09:59 UTC. Published 2026-07-08. The publisher repository is active and was last pushed to on 2026-08-10.",
+      "maintenance": "Verified in the official Cargo index on 2026-12-06. Published 2026-12-06T02:05:54Z from publisher revision 9a179612d1a534ccd33546b9b21b44cc4ab3dfa6; the license texts are unchanged from 2.8.3.",
       "source_urls": [
         "https://index.crates.io/me/mc/memchr",
-        "https://static.crates.io/crates/memchr/memchr-2.8.3.crate",
+        "https://static.crates.io/crates/memchr/memchr-2.8.4.crate",
         "https://github.com/BurntSushi/memchr"
       ],
-      "source_sha256": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
-      "resolution_constraints": "The application disables default features and selects std, already present in the locked graph. The direct edge adds no package or version. Evidence: docs/en/evidence/dependency-refresh.md#memchr-direct-edge-2026-11-26."
+      "source_sha256": "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36",
+      "resolution_constraints": "The application disables default features and selects std, already present in the locked graph. The direct edge adds no package or version. Evidence: docs/en/evidence/dependency-refresh.md#memchr-direct-edge-2026-11-26; 2.8.4 is recorded in docs/en/evidence/dependency-refresh.md#refresh-2026-12-06."
     },
     {"name":"httpdate","current":"1.0.3","latest_non_yanked_stable":"1.0.3","license":"MIT OR Apache-2.0","compressed_crate_bytes":10639,"minimum_rust":"1.56","purpose":"Reuse the already locked HTTP-date parser for GOOG1/AWS legacy header signature time checks instead of implementing a second date grammar. Date bytes remain unchanged in the canonical signature message.","features":[],"maintenance":"Publisher-controlled repository and package inspected on 2026-10-31; 1.0.3, published 2023-08-13, remains the latest non-yanked stable in the official Cargo index. This small parser has no runtime dependencies.","source_urls":["https://index.crates.io/ht/tp/httpdate","https://static.crates.io/crates/httpdate/httpdate-1.0.3.crate","https://docs.rs/crate/httpdate/1.0.3","https://github.com/pyfisch/httpdate"],"source_sha256":"df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9","resolution_constraints":"Promoted from the existing Hyper transitive graph; only the application's direct lockfile edge is added, with no new resolved package, version or checksum. Package manifest and both license texts are present. Locked offline metadata and xtask compilation pass; complete legacy signature, release-notice and final combined verification require their own results. Evidence: docs/en/evidence/dependency-refresh.md#http-date-parser-direct-edge."},
     {"name":"quick-xml","current":"0.42.0","latest_non_yanked_stable":"0.42.0","license":"MIT","compressed_crate_bytes":233019,"minimum_rust":"1.86","purpose":"Bounded bucket-creation and multipart-completion XML parsing with explicit root, namespace, attribute, depth and DTD/entity validation; avoids a hand-written XML grammar at the request boundary.","features":[],"maintenance":"Official tafia/quick-xml v0.42.0 released 2026-08-22 at revision 36a2c52; latest non-yanked stable verified in the official Cargo index on 2026-10-31. The active release includes malformed-input and namespace-depth fixes.","source_urls":["https://index.crates.io/qu/ic/quick-xml","https://static.crates.io/crates/quick-xml/quick-xml-0.42.0.crate","https://github.com/tafia/quick-xml/releases/tag/v0.42.0"],"source_sha256":"41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b","resolution_constraints":"Default features disabled; no Serde, encoding, async reader or external entity resolver. The runtime dependency is the already locked memchr. Scoped parser tests and the existing release-notice collector pass; the collected MIT license matches the registry package. Final combined source and release-artifact verification remains pending. Evidence: docs/en/evidence/migration-integration.md#scoped-source-checkpoint-2026-10-31."},
@@ -363,10 +363,10 @@
       {
         "repository": "docker/buildkit-syft-scanner", "reference": "docker/buildkit-syft-scanner:stable-1", "release_input": true,
         "tag": "stable-1", "latest_tag": "stable-1",
-        "digest": "sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315",
+        "digest": "sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430",
         "platforms": {
-          "linux/amd64": "sha256:10a413da6b52acacf4af4262eafeae6ca05076fbd65850ad7f233163c6d6a81c",
-          "linux/arm64": "sha256:eecdb89c2cd84b80868ea748063edb7225576994dbeac439c6b831092eeb4bff"
+          "linux/amd64": "sha256:42f83d12c07dd51215962750b46707d4b3af5d96d2ff608bb8566e2d5fba9b2c",
+          "linux/arm64": "sha256:0e72a6912f0dda18e604da07119d7e26a27140c614bc4186179160d5ce9b0c05"
         },
         "source_url": "https://github.com/docker/buildkit-syft-scanner",
         "purpose": "Pinned official BuildKit SBOM generator; stable-1 replacement is checked weekly."
