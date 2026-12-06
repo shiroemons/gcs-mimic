@@ -2,7 +2,7 @@
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-Probes the official `Google.Cloud.Storage.V1` 5.0.0 against an emulator. It
+Probes the official `Google.Cloud.Storage.V1` 5.1.0 against an emulator. It
 emits one JSONL line per case: the 56 shared bucket, object and signed cases
 (same IDs and order as the Python probe) plus 17 cases in the `sdk` area (IDs
 start with `sdk.`): progress reporting, resumable sessions, signed-URL
@@ -32,7 +32,7 @@ excluded from the .NET denominator.
 
 | Case | Reason |
 | --- | --- |
-| `object.gzip_transcoding` | 5.0.0 always decompresses downloads; `StorageClientBuilder.GZipEnabled` is internal, so a gzip-encoded object cannot be fetched without decompression. |
+| `object.gzip_transcoding` | 5.1.0 always decompresses downloads; `StorageClientBuilder.GZipEnabled` is internal, so a gzip-encoded object cannot be fetched without decompression. |
 
 ## Bucket update and If-Match
 

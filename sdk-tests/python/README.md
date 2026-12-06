@@ -13,8 +13,8 @@ milestone and local transport, rather than full Python compatibility.
 | Input | Pin | License | Verified source |
 | --- | --- | --- | --- |
 | Python | 3.15.2 (`.python-version`, selected by uv) | PSF-2.0 | python.org release API: newest published stable release, 2026-10-25 |
-| `google-cloud-storage` | 3.17.2 | Apache-2.0 | PyPI: latest, not yanked, uploaded 2026-11-23 |
-| `cryptography` | 50.0.2 | Apache-2.0 OR BSD-3-Clause | PyPI: latest, not yanked, uploaded 2026-09-30 |
+| `google-cloud-storage` | 3.17.3 | Apache-2.0 | PyPI: latest, not yanked, uploaded 2026-12-04 |
+| `cryptography` | 51.0.1 | Apache-2.0 OR BSD-3-Clause | PyPI: latest, not yanked, uploaded 2026-12-04 |
 
 Both direct dependencies were checked against official PyPI metadata on
 2026-10-30. The SDK is maintained by Google in the active

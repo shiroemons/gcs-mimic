@@ -423,7 +423,7 @@ end
 
 # Bucket#files takes neither offset; reaching them meant calling the @private generated client.
 unsupported "object.list_offsets", "object",
-            "google-cloud-storage 1.62.2 has no public API for listing with start or end offsets (Bucket#files takes neither)"
+            "google-cloud-storage 1.63.0 has no public API for listing with start or end offsets (Bucket#files takes neither)"
 
 probe "object.list_match_glob", "object" do
   bucket = new_bucket

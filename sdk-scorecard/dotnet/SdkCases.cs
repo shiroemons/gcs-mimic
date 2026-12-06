@@ -101,7 +101,7 @@ internal static partial class Probe
     }
 
     /// <remarks>
-    /// Unlike UpdateObjectAsync, UpdateBucketAsync in 5.0.0 sends no ifMetagenerationMatch; it sends only the
+    /// Unlike UpdateObjectAsync, UpdateBucketAsync in 5.1.0 sends no ifMetagenerationMatch; it sends only the
     /// fetched ETag as If-Match. Real Cloud Storage ignores If-Match on bucket PUT and PATCH (observed
     /// 2026-10-31): a stale ETag still gets 200 and the change is applied. The expected behaviour is therefore
     /// that the stale update succeeds, not 412 as for objects.

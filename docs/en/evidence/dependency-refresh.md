@@ -1816,3 +1816,70 @@ Both freshness checks ran with `GITHUB_TOKEN` set.
 | Input | Previous | Proposed | Changed manifests |
 | --- | --- | --- | --- |
 | gcc:16.2.0-trixie | `sha256:b560ecf8f694944afa8137ba7462a73f75bb799880535fcd7e0dfc890ba8b27a` | `sha256:05005d4d1cb504925eb8241930b9fb8c8ade4b09d031b14943781391d6086cde` | linux/amd64, linux/arm64 |
+
+## Refresh: 2026-12-06
+
+The scheduled Dependency freshness run of 2026-12-05 (run 47517041684) failed with `UPDATE_AVAILABLE` for the buildkit-syft-scanner and gcc indexes and for development-only SDK pins, and the local full check on 2026-12-06 added memchr 2.8.4, published at 02:05 UTC that day. This refresh adopts every update except the two Java ones, which Maven cannot resolve yet and which are recorded as exceptions. The gcc index is the [image digest refresh above](#image-digest-refresh-2026-12-05t115708z), taken from its pull request. The refresh also updates the locked Rust graphs within their requirements and fixes the 107 open [Dependabot alerts](security-advisory-alerts.md#first-alerts-2026-12-06).
+
+| Input | Previous | Adopted | Where |
+| --- | --- | --- | --- |
+| memchr | 2.8.3 | 2.8.4 (published 2026-12-06T02:05:54Z, Unlicense OR MIT, 99,413 compressed bytes, revision `9a179612d1a5`) | `Cargo.toml`, `Cargo.lock` |
+| docker/buildkit-syft-scanner:stable-1 | `sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315` | `sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430`, buildkit-syft-scanner 1.13.0 of 2026-11-24 on Syft v1.57.2 | `.github/workflows/ghcr.yaml` |
+| Google.Cloud.Storage.V1 | 5.0.0 | 5.1.0 (published 2026-12-03, Apache-2.0, 295,772 nupkg bytes) | `sdk-tests/dotnet`, `sdk-scorecard/dotnet` |
+| google-cloud-storage (PyPI) | 3.17.2 | 3.17.3 (uploaded 2026-12-04, Apache-2.0, 349,397 wheel bytes) | `sdk-tests/python`, `sdk-scorecard/python` |
+| cryptography | 50.0.2 | 51.0.1 (uploaded 2026-12-04, Apache-2.0 OR BSD-3-Clause) | `sdk-tests/python`, `sdk-scorecard/python` |
+| google-cloud-storage (RubyGems) | 1.62.2 | 1.63.0 (published 2026-12-03, Apache-2.0, 113,664 compressed bytes) | `sdk-tests/ruby`, `sdk-tests/ruby/active_storage`, `sdk-scorecard/ruby` |
+| google-apis-iamcredentials_v1 | 0.28.0 | 0.29.0 (published 2026-12-05, Apache-2.0) | `sdk-tests/ruby/active_storage` |
+| google.golang.org/genproto | v0.0.0-20261130183617-828f6ef09496 | v0.0.0-20261202194610-22e8acf14972 (revision `22e8acf14972b1e77276d9d96f73e5d7924eda28`, published to the Go proxy 2026-12-02T19:46:10Z, Go 1.26.0) | `sdk-tests/go/go.mod` |
+
+memchr 2.8.4 refactors the SIMD vector layer under the memmem finder that multipart and batch parsing use. buildkit-syft-scanner 1.13.0 moves to Syft v1.57.2; its linux/amd64 and linux/arm64 manifests were created on 2026-11-24.
+
+Google.Cloud.Storage.V1 5.1.0 lists one change, which sets the universe domain from the credentials in `UrlSigner`; the suites sign with explicit local credentials and the default universe. The two lockfiles change only that package.
+
+google-cloud-storage 3.17.3 honors `GOOGLE_CLOUD_UNIVERSE_DOMAIN` in the REST client, passes `universe_domain` in `generate_signed_post_policy_v4` and sends gRPC keepalive pings on `AsyncGrpcClient` channels. cryptography 51.0.0 compiles its wheels with OpenSSL 4.1.1, deprecates DSA, rejects overlapping buffers in the `*_into` methods and requires CFFI 2.1.1 on Python 3.15, which the locks already hold; 51.0.1 fixes two Fernet regressions of 51.0.0. The suites use cryptography only through google-auth's RSA signer. `uv lock --upgrade` also moves certifi, charset-normalizer, google-api-core 2.45.0, google-auth 2.63.3, google-crc32c 1.9.1, idna, opentelemetry-api 1.46.1 and, in the scorecard, grpcio and grpcio-status 1.86.0.
+
+google-cloud-storage 1.63.0 for Ruby adds bucket IP filter support, forwards `copy_source_acl` in `Bucket#restore_file`, resolves `create_bucket` `default_acl` and streams gzip decompression on download; its gemspec dependencies match 1.62.2, and `Bucket#update` still sends a PUT, which `sdk-tests/ruby/https.rb` checks. google-apis-iamcredentials_v1 0.29.0 is regenerated from discovery revision 20260630 with generator 0.19.3. `bundle lock --update` resolves the three Gemfiles to the newest releases their pins allow, among them addressable 2.10.0, googleauth 1.17.10, json 3.2.0, jwt 3.4.0 and, for Active Storage, rack 3.2.9 and prism 2.1.0.
+
+The two genproto regenerations since the previous pin touch `googleapis/chromeos/moblab` and leave `googleapis/storage/v1`, which the Go suite imports, unchanged; `go mod tidy` keeps genproto/googleapis/api and rpc at v0.0.0-20261123191846-1e707ab9fbc2.
+
+### Locked Rust graphs
+
+`cargo update` resolves the application workspace, the Rust SDK suite, the scorecard probe and the example to the newest versions their requirements allow; no manifest changes. In the application lock it moves 31 packages and adds prettyplease 0.3.0, which prost-build 0.14.6 uses beside the 0.2.37 that tonic-build and tonic-prost-build keep; among the moved packages are rustls 0.23.46 → 0.23.48, rustls-webpki 0.103.17, rustls-pki-types 1.16.0, http 1.5.0 → 1.6.0, h2 0.4.21, mio 1.2.5, cc 1.13.0, regex 1.13.2, prost-build 0.14.6 and itertools 0.15.0. The committed gRPC code still matches the generator.
+
+rustls 0.23.47 fixes a TLS 1.3 early-data record alignment check. 0.23.48 deprecates the ring provider because ring has no post-quantum key exchange. The emulator keeps ring rather than adding AWS-LC's C build to every release target, so `src/tls.rs` and the gRPC TLS test client name the provider under a reasoned `#[expect(deprecated)]`; its local TLS listeners keep offering classical key exchange only.
+
+http 1.6.0 refuses non-ASCII bytes in `HeaderValue`'s string constructors (`from_str`, `parse` and `TryFrom` of a string); the byte constructor still admits them. Six sites build a value from text that may hold UTF-8, which earlier releases passed through: custom metadata on XML media responses, XML response overrides, batch part headers, the JSON and XML resumable initiations' `Location`, which repeats the raw request target, and a POST policy's `success_action_redirect`. Only the XML response-override test failed after the update; a review of every string-built header value found the others. A raw UTF-8 query or path would have failed the initiation with a 400 after the session was created, and a raw UTF-8 redirect URL was refused as not absolute. All six now build the value through `http_header::utf8_value`, and new tests cover a non-ASCII custom metadata value on XML GET and HEAD, a non-ASCII batch part header, JSON and XML initiations with raw UTF-8 targets whose session URIs complete the upload, and a raw UTF-8 redirect URL on every policy variant. Fixed metadata, CORS values, etags, hashes and dates are ASCII by validation or construction and keep the string constructors.
+
+### Java exceptions
+
+google-cloud-storage 2.80.0 and google-auth-library-oauth2-http 1.59.0 reached Maven Central on 2026-12-05 with the google-cloud-java v1.98.0 release, but on 2026-12-06 Maven Central answered 404 for artifacts they require, among them gax 2.92.0, api-common 2.75.0, proto-google-cloud-storage-v2 2.80.0 and proto-google-common-protos 2.83.0; auth 1.59.0 needs api-common 2.75.0 through its parent POM. Maven cannot resolve either release, so the Java suite and scorecard keep google-cloud-storage 2.79.0 and auth 1.58.0. [googleapis/google-cloud-java#15458](https://github.com/googleapis/google-cloud-java/issues/15458), opened 2026-12-05, tracks the missing artifacts. The snapshot records both as exceptions with review by 2026-12-13; the full check reports them as `DEFERRED`, and the release-scoped check does not read the Java manifests.
+
+### Not tracked by the freshness check
+
+The examples keep their SDK pins (Java 2.76.0, Python 3.17.1, .NET 5.0.0, Ruby 1.62.2, Node.js 9.0.0), which the freshness check does not track; their lockfiles move only the packages the alerts name.
+
+### Validation performed on 2026-12-06, for the refresh
+
+| Command or check | Result |
+| --- | --- |
+| `cargo test -p gcs-mimic --test it_objects non_ascii_custom_metadata` with the `src/xml/mod.rs` change reverted | Failed with a 400, as the XML response-override test did after the update; passes with the change |
+| The two session-URI tests in `tests/it_objects/non_ascii_session_uri_http.rs` and the raw UTF-8 redirect case of `every_policy_variant_preserves_created_xml_and_redirect_responses`, before their sites used `utf8_value` | Each failed with a 400: `Invalid session endpoint` for both initiations, and `success_action_redirect must be an absolute HTTP(S) URL.`; all pass after the change |
+| `just check` on the final source | Passed in 577 s: 4265 Rust tests in 15 binaries and the doctests, 0 failed, 1 ignored; the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl` |
+| `just check-sdk` and `just check-sdk-clients` on the final source | Passed in 30 s and 56 s |
+| `just check`, before the session URIs and the redirect moved to `utf8_value` | Passed: 4263 Rust tests in 15 binaries and the doctests, 0 failed, 1 ignored; the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl`. A first run failed in the xtask test that reads the .NET suite's exact pin, which this refresh moves to 5.1.0 |
+| `just check-sdk` | Passed in 51 s: the Go suite on the new genproto, with the HTTPS-only `TestV2RSASignedTransfers` skipped; Ruby 4.0.10 with google-cloud-storage 1.63.0; Node.js on both Storage majors, with the HTTPS-only cases skipped; Python 3.15.2 with google-cloud-storage 3.17.3; PHP; Java; .NET 5.1.0 on net10.0 and net11.0; Rust |
+| `just check-sdk-clients` | Passed in 81 s, including the Go facade and `go/sourceexport` on its updated modules |
+| `just check-active-storage-strict` | Exit 0 with `10 PASS, 0 FAIL` |
+| `just check-active-storage` | Exit 1 with the documented default-authentication result, `1 PASS, 6 PASS_WITH_WORKAROUND, 1 FAIL`, where the guard refuses the request to `oauth2.googleapis.com`; its storage.yml recipe printed `11 PASS, 0 FAIL` and a passing production case |
+| `bash sdk-scorecard/run.sh --out <scratch> gcs-mimic` | Exit 0 in 839 s: gcs-mimic scores 100 and core 100, every one of the 571 supported cases passing across the nine SDKs |
+| `bash sdk-scorecard/test-score.sh`, `bash sdk-scorecard/test-tls.sh` | Both passed |
+| `examples/go`, `examples/node`, `examples/python`, `examples/ruby` `run.sh` against a local memory-backend server | Each created a bucket, uploaded, listed, downloaded and deleted an object |
+| `npm audit --package-lock-only` in the five npm lock directories | No vulnerability in any |
+| `go mod verify` in `sdk-tests/go`, `examples/go` and `go/sourceexport`; `go vet` and `go test` in `go/sourceexport` | All modules verified; vet and tests passed |
+| `just check-containers` | Passed in 460 s on linux/amd64 and linux/arm64 |
+| `just check-client-containers` on a native linux/arm64 image built from this source | The Java, .NET and Node.js Testcontainers clients passed; the Node.js client ran with archiver-utils resolving glob 15.0.0 |
+| linux/arm64 OCI build with the pinned `moby/buildkit:v0.35.1` builder and `--sbom generator=` the new scanner digest, as `.github/workflows/ghcr.yaml` sets them | Passed in 538 s; the attestation manifest holds an SPDX-2.3 document created by `Tool: syft-v1.57.2` and `Tool: buildkit-v0.35.1`, with the same single `sbom` package as the published 1.0.0 image's SBOM from Syft v1.51.0 |
+| `cargo xtask dependencies check` at `2026-12-06T07:04:04Z` | Exit 0 with 144 `CURRENT` lines and no updates or check errors; google-cloud-storage in both Java manifests and google-auth-library-oauth2-http in the scorecard report `DEFERRED` with review_by 2026-12-13, and fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-06T07:05:04Z` | Exit 0 with 45 `CURRENT` lines |
+
+The second, third and fourth rows ran on the final source. The first row and the rows from the second `just check` down ran before the session URIs and the redirect moved to `utf8_value`, a change found in review that alters only how a value holding non-ASCII bytes is built. The container, Testcontainers, SBOM, scorecard, Active Storage and example runs were not repeated for that change; the pull request's checks build and smoke-test both container platforms and run the Testcontainers clients on the final source. The Node.js strict suites print `MaxListenersExceededWarning` for the SDK's `PassThrough` streams; a run on the previous lockfiles printed the same warning, so the update does not introduce it. Both freshness checks ran with `GITHUB_TOKEN` set, and no manifest or lockfile changed after them.

@@ -8,7 +8,7 @@ require (
 	cloud.google.com/go/storage v1.71.1
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.317.0
-	google.golang.org/genproto v0.0.0-20261130183617-828f6ef09496
+	google.golang.org/genproto v0.0.0-20261202194610-22e8acf14972
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )
