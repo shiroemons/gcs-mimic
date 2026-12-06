@@ -963,6 +963,18 @@ fn every_policy_variant_preserves_created_xml_and_redirect_responses() {
                 .body,
             b"redirect"
         );
+        // A redirect URL holding raw UTF-8 is still absolute and comes back byte for byte.
+        let target = "http://localhost/完了?file=é";
+        let form = variant_fields(
+            version,
+            signer,
+            "response",
+            &[("success_action_redirect", target)],
+            &[],
+        );
+        let reply = server.post("policy-bucket", &form, b"redirect");
+        reply.expect(303);
+        assert_eq!(reply.headers["location"], target);
     }
 }
 

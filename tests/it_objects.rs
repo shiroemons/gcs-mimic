@@ -6,6 +6,7 @@ mod it_objects {
     mod collection_validators_http;
     mod cross_principal_authority_http;
     mod custom_metadata_values_http;
+    mod non_ascii_session_uri_http;
     mod object_compose_http;
     mod object_copy_http;
     mod object_hold_http;

@@ -513,8 +513,14 @@ verified on 2026-10-23 as the newest non-yanked stable release. Its license is
 `MIT OR Apache-2.0`, minimum Rust is 1.71, and the official compressed crate is
 29,259 bytes. Default features are disabled; `ring` and `tls12` provide the
 required TLS 1.2/1.3 transport without AWS-LC, certificate compression or another
-HTTP framework. The lockfile pins Rustls 0.23.46, rustls-pki-types 1.15.1 and
-ring 0.17.14. PEM parsing reuses the re-exported pki-types implementation.
+HTTP framework. The slice locked Rustls 0.23.46, rustls-pki-types 1.15.1 and
+ring 0.17.14. Rustls 0.23.48 deprecates its ring provider, because ring has no
+post-quantum key exchange, and puts P-384 ahead of X25519 among the provider's
+default groups. The emulator keeps ring: `src/tls.rs` names the provider under a
+reasoned `#[expect(deprecated)]`, so its TLS listeners offer classical key
+exchange only. Moving to the AWS-LC provider, which prefers `X25519MLKEM768`,
+would add AWS-LC's C build to every release target and is a separate decision.
+PEM parsing reuses the re-exported pki-types implementation.
 Certificate generation is an explicit test-fixture OpenSSL command rather
 than a new runtime dependency.
 

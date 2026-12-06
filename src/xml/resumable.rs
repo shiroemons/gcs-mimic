@@ -12,6 +12,7 @@ use crate::{
     auth,
     bucket::name::BucketKey,
     cause::BackendCause,
+    http_header::utf8_value,
     input::InputError,
     service::{
         ServiceError,
@@ -159,7 +160,7 @@ pub(crate) async fn start(
         object.name()
     );
     let location =
-        HeaderValue::try_from(location).map_err(|_| Error::invalid("Invalid session endpoint."))?;
+        utf8_value(&location).map_err(|_| Error::invalid("Invalid session endpoint."))?;
     let mut response = empty_response(StatusCode::CREATED);
     let headers = response.headers_mut();
     headers.insert(LOCATION, location);

@@ -1,6 +1,17 @@
-//! Shared cardinality checks for HTTP fields whose callers accept at most one value.
+//! Shared cardinality checks for HTTP fields whose callers accept at most one value, and the
+//! constructor for field values made from text.
 
-use hyper::header::{AsHeaderName, HeaderMap, HeaderValue, ToStrError};
+use hyper::header::{AsHeaderName, HeaderMap, HeaderValue, InvalidHeaderValue, ToStrError};
+
+/// A field value holding `text` as its UTF-8 bytes. Build every value from text that may hold
+/// non-ASCII here: stored custom metadata, client form fields, and request targets repeated in
+/// a `Location`. Cloud Storage returned an override's UTF-8 as is (recorded). http 1.6 refuses
+/// non-ASCII in `HeaderValue`'s string constructors (`from_str`, `parse` and `TryFrom` of a
+/// string), while the byte constructor still admits it. Control characters other than tab are
+/// refused either way.
+pub(crate) fn utf8_value(text: &str) -> Result<HeaderValue, InvalidHeaderValue> {
+    HeaderValue::from_bytes(text.as_bytes())
+}
 
 pub(crate) enum Sole<'a> {
     Absent,

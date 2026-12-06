@@ -17,6 +17,7 @@ use crate::{
         signature::{self, Failure, MAX_EXPIRES},
     },
     bucket::name::BucketKey,
+    http_header::utf8_value,
     multipart::{Multipart, form_data_boundary},
     object::{
         ExpectedHashes, MapPatch, ObjectConditions, ObjectError, ObjectMetadataUpdate,
@@ -616,7 +617,8 @@ fn success_action(fields: &BTreeMap<String, String>) -> Result<Success, Error> {
             .filter(|uri: &Uri| {
                 matches!(uri.scheme_str(), Some("http" | "https")) && uri.authority().is_some()
             })
-            .and_then(|uri| HeaderValue::try_from(uri.to_string()).ok())
+            // An absolute URL may hold raw UTF-8 in its path or query; Location repeats it.
+            .and_then(|uri| utf8_value(&uri.to_string()).ok())
             .ok_or_else(|| {
                 Error::invalid("success_action_redirect must be an absolute HTTP(S) URL.")
             })?;
