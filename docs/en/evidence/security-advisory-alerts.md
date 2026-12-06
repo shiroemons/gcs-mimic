@@ -1,7 +1,8 @@
 # Security advisory alerts
 
 This record covers DEP-010. It was gathered read-only on 2026-12-02 with
-`gh api`, before and after the repository owner turned on Dependabot alerts.
+`gh api`, before and after the repository owner turned on Dependabot alerts;
+the last section was read the same way on 2026-12-06.
 
 ## Repository setting
 
@@ -59,3 +60,41 @@ anyway.
 answered `0`: no advisory matched a dependency when this record was taken, so
 the response rule for release inputs and development-only manifests has not
 been exercised.
+
+## First alerts (2026-12-06)
+
+`gh api 'repos/{owner}/{repo}/dependabot/alerts' --paginate`, read on
+2026-12-06, answered 107 open alerts for 40 advisories, all raised from
+2026-12-02 to 2026-12-05 and none dismissed. The
+[2026-12-06 refresh](dependency-refresh.md#refresh-2026-12-06) moves every
+affected package to a fixed version:
+
+| Manifest | Alerts | Package: locked → fixed |
+| --- | ---: | --- |
+| `go/sourceexport/go.mod` | 7 | go-jose/v4 v4.1.4 → v4.1.6; otel/sdk and otel/trace v1.44.0 → v1.47.0; grpc v1.83.1 → v1.83.2 |
+| `examples/go/go.mod` | 3 | go-jose/v4 v4.1.4 → v4.1.6 |
+| `examples/node`, `sdk-tests/node`, `sdk-scorecard/node` `package-lock.json` | 6 | fast-xml-parser 5.11.2 → 5.12.1 |
+| `sdk-tests/node/storage-8/package-lock.json` | 1 | fast-xml-parser 5.12.0 → 5.12.1 |
+| `sdk-tests/testcontainers/node/package-lock.json` | 6 | fast-xml-parser 5.11.2 → 5.12.1; glob 10.5.0 → 15.0.0 and minimatch 9.0.9 → 11.0.10 through an npm override; cross-spawn 7.0.6 leaves the graph |
+| `examples/python`, `sdk-tests/python`, `sdk-scorecard/python` `uv.lock` | 3 | opentelemetry-api 1.45.1 → 1.46.1 |
+| `examples/ruby`, `sdk-tests/ruby`, `sdk-scorecard/ruby` `Gemfile.lock` | 54 | addressable 2.9.0 → 2.10.0 |
+| `sdk-tests/ruby/active_storage/Gemfile.lock` | 27 | addressable 2.9.0 → 2.10.0 (18); rack 3.2.7 → 3.2.9 (9) |
+
+Only the seven alerts on `go/sourceexport/go.mod` are on a release input: it
+is a published Go module, so the policy asks for a fix without waiting for the
+weekly run, and these waited four days for the refresh. The other 100 are on
+development-only manifests and join the weekly refresh as the policy says.
+
+testcontainers 12.2.2, the newest release, requires archiver ^7.0.1, whose
+archiver-utils 5.0.2 requires glob ^10.0.0. No glob 10 release fixes
+GHSA-3g3m-2fjr-6pw4, and no minimatch before 11.0.8 fixes GHSA-c859-jr93-m5j4,
+so the lockfile cannot reach a fixed version inside those requirements. The
+override resolves archiver-utils' glob to 15.0.0, which requires minimatch
+^11.0.5. archiver-utils calls only `glob.sync`, which glob 15.0.0 still
+exports. glob 15 no longer depends on foreground-child, so cross-spawn, which
+GHSA-ghv9-86vm-4v8m affects, leaves the graph.
+
+`npm audit --package-lock-only` reported no vulnerability in any of the five
+npm lockfiles after the update. GitHub closes an alert only once its fix
+reaches the default branch, so DEP-010-P1 stays `PENDING` until these alerts
+close there.

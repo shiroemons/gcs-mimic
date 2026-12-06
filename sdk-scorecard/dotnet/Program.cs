@@ -11,7 +11,7 @@ using Object = Google.Apis.Storage.v1.Data.Object;
 /// <summary>Emulator-neutral official .NET SDK probes; stdout is JSONL evidence.</summary>
 internal static partial class Probe
 {
-    private const string SdkName = "Google.Cloud.Storage.V1 5.0.0";
+    private const string SdkName = "Google.Cloud.Storage.V1 5.1.0";
     private static readonly TimeSpan CaseTimeout = TimeSpan.FromSeconds(60);
 
     private static Uri Origin = null!;

@@ -49,7 +49,7 @@ TLSで接続する場合や、strictモードのトークンをSDKの認証情�
 
 ## Ruby
 
-`google-cloud-storage` 1.62.2（[テスト（英語）](../../sdk-tests/ruby/README.md)）:
+`google-cloud-storage` 1.63.0（[テスト（英語）](../../sdk-tests/ruby/README.md)）:
 
 ```ruby
 require "google/cloud/storage"
@@ -99,7 +99,7 @@ Cloud Storageはこれを無視し、0.20.1以降のgcs-mimicも無視します�
 
 ## Python
 
-`google-cloud-storage` 3.17.2（[テスト（英語）](../../sdk-tests/python/README.md)）。
+`google-cloud-storage` 3.17.3（[テスト（英語）](../../sdk-tests/python/README.md)）。
 SDKがApplication Default Credentialsを探さないよう、`api_endpoint`と匿名の認証情報を渡します。
 テストでは`STORAGE_EMULATOR_HOST=http://localhost:4443`（スキーム付き）も設定しています。
 

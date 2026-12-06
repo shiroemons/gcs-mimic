@@ -130,12 +130,12 @@ fn nuget_reads_actual_exact_pins_and_rejects_ranges_duplicates_or_properties() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let source = read(root, "sdk-tests/dotnet/Scenario.csproj").unwrap();
     let pins = nuget_pins(&source).unwrap();
-    assert_eq!(pins["Google.Cloud.Storage.V1"], "5.0.0");
+    assert_eq!(pins["Google.Cloud.Storage.V1"], "5.1.0");
     assert_eq!(pins.len(), 2);
     for changed in [
-        source.replace("[5.0.0]", "5.0.0"),
-        source.replace("[5.0.0]", "[5.0.0,6.0.0)"),
-        source.replace("[5.0.0]", "[$(StorageVersion)]"),
+        source.replace("[5.1.0]", "5.1.0"),
+        source.replace("[5.1.0]", "[5.1.0,6.0.0)"),
+        source.replace("[5.1.0]", "[$(StorageVersion)]"),
         source.replace(
             "Include=\"Testcontainers\"",
             "Include=\"Google.Cloud.Storage.V1\"",
