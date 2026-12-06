@@ -2,7 +2,7 @@
 
 [日本語](../ja/roadmap.md)
 
-Updated 2026-12-01. The order below selects work; it does not promise dates.
+Updated 2026-12-06. The project is in [maintenance mode](#maintenance-mode): it adds no features.
 
 ## Goal
 
@@ -63,20 +63,19 @@ Out of scope:
   resource budgets beyond local-development scale.
 
 A row that is already `PARTIAL` keeps its code, status and pending cases. An
-out-of-scope capability returns as a new slice when an official SDK workflow
-needs it.
+out-of-scope capability returns as a new slice only when the owner asks for it
+([maintenance mode](#maintenance-mode)).
 
-## Next
+## Maintenance mode
 
-1. **Keep the SDKs working.** The
-   [nine-SDK scorecard](../../sdk-scorecard/README.md) and the SDK suites pass
-   on every release. Add the SDK workflows that users report, and make the
-   suites prove that they never leave the machine (DESIGN-088).
-2. **Close gaps that SDK workflows reach.** Finish a `PARTIAL` row's pending
-   cases when an SDK workflow needs them, not to complete the row for its own
-   sake.
-3. **Keep releases shippable.** Every release passes the distribution and
-   dependency gates.
+Since 2026-12-06 the project has been in maintenance mode. What it set out to support works, and it adds no features: no new SDK workflows, no new feature slices, and no work to finish a `PARTIAL` row's pending cases. The work that continues keeps what exists working and safe:
+
+1. **Fix security problems in release inputs at once.** An alert or advisory on what builds or ships a release (the application's Cargo graph, the published Go modules, the Rust toolchain and the release workflows) is fixed without waiting for the weekly refresh, as the [dependency policy](dependency-policy.md#security-advisories) asks.
+2. **Keep the pins current.** The weekly freshness check and the alerts on development-only manifests keep their weekly refresh.
+3. **Keep the pinned SDKs passing.** When a pin update breaks an SDK suite or the [nine-SDK scorecard](../../sdk-scorecard/README.md), fix gcs-mimic or the suite so that they pass again.
+4. **Keep the documentation true.** Correct a page when it stops matching the code.
+
+A release follows only from the first item: a security fix to a release input ships as a patch release under the [release policy](release-policy.md). Other fixes wait on `main` for the next such release unless the owner asks for one. A feature returns only when the owner asks for it.
 
 ## 1.0.0
 
