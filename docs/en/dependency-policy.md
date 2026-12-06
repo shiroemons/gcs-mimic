@@ -73,8 +73,9 @@ resolved package or version. The
 [dependency evidence](evidence/dependency-refresh.md#tcp-keep-alive-direct-edge)
 records the license, package digest and size.
 
-Multipart and HTTP batch parsing use the substring finder in the already
-locked `memchr` 2.8.3. The [dependency snapshot](../../compatibility/dependency-status.json)
+Multipart and HTTP batch parsing use the substring finder in `memchr` 2.8.4,
+which was already locked at 2.8.3 when it became a direct dependency. The
+[dependency snapshot](../../compatibility/dependency-status.json)
 records the direct edge, package digest, license and compressed size.
 The [freshness check](evidence/dependency-refresh.md#memchr-direct-edge-2026-11-26)
 records the version comparison for the explicit `std` feature selection.
