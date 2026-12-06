@@ -5,7 +5,7 @@ gcs-mimic is an independent Google Cloud Storage emulator written in Rust. It ta
 ## Scope and workflow
 
 - Read `README.md`, `docs/en/design.md`, `docs/en/roadmap.md`, `docs/en/compatibility-policy.md`, `docs/en/dependency-policy.md`, `docs/en/getting-started-spec.md`, `compatibility/features.json`, and the requested feature's sources before editing.
-- Implement one small end-to-end feature slice at a time. Follow the requested IDs; if none are supplied, choose the next unblocked slice from the roadmap and announce its concrete scope.
+- The project is in maintenance mode (`docs/en/roadmap.md`, "Maintenance mode"): add no feature and start no feature slice unless the owner asks for one by ID. Without such a request, do only the work that section lists; never pick a slice from the roadmap on your own. A requested slice is one small end-to-end slice at a time, with its concrete scope announced.
 - Inspect existing code and preserve unrelated changes. Add the smallest required dependency, not an entire milestone by implication.
 - Decide behavior by what the version-pinned official SDKs send and accept, then by current official Google documentation, the Discovery copies in googleapis repositories and googleapis protobuf definitions. fake-gcs-server and storage-testbench are comparison implementations, not authoritative specifications.
 - Pin upstream source revisions, content digests, protocol versions and SDK versions. Reconcile `compatibility/gaps.json` before implementing affected features. Discovery presence alone does not establish GA availability.
@@ -106,5 +106,5 @@ Write the code an experienced Rust engineer would approve in review, following t
 - Use focused English Conventional Commits, for example `feat(objects): enforce generation preconditions` and `docs: explain signed URL endpoints`.
 - Update documentation in the change that makes it false. Before finishing a change that moves, renames or removes a module, type, function, setting or rule, search `README.md`, `docs/en`, `docs/ja`, `compatibility` and the SDK READMEs for its old name and path and for prose that describes the old ownership, and correct what states it as current. Leave dated evidence and research notes as written. A page that is checked only when someone asks whether it is current has already drifted.
 - Never add a test to a dated verification record that the recorded run did not execute. When a test moves or is renamed, rename its ID in the ledger; when a change adds or splits tests, record a new verification with the run that executed them. A record that claims more than its run proved makes every other record less trustworthy.
-- At the end of a slice, report changed feature IDs, verified behavior, commands/results, limitations, ledger updates and the next slice.
+- At the end of a slice or maintenance task, report changed feature IDs, verified behavior, commands/results, limitations, ledger updates and the next maintenance task.
 - Follow session authorization for commits, pushes, PRs and releases. These project rules do not by themselves authorize publishing a package or creating billable cloud resources.

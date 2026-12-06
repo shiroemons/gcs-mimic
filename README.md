@@ -307,9 +307,7 @@ fake-gcs-server. These are out of scope:
 - The Google services behind Cloud Storage, such as KMS, OAuth token
   issuance, CDN and billing.
 
-The [roadmap](docs/en/roadmap.md#scope) has the full list. If your SDK
-workflow needs one of them,
-[open an issue](https://github.com/shiroemons/gcs-mimic/issues).
+The [roadmap](docs/en/roadmap.md#scope) has the full list. gcs-mimic is in [maintenance mode](docs/en/roadmap.md#maintenance-mode) and adds no features, so none of them is planned. If your SDK workflow needs one of them, you can still [open an issue](https://github.com/shiroemons/gcs-mimic/issues); the owner decides whether it returns.
 
 ## Docker Compose
 

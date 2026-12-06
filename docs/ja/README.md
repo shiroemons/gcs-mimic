@@ -261,7 +261,7 @@ gcs-mimicが扱うのは、公式SDKが呼び出す範囲です。Cloud Storage�
 - XML APIのバケット設定のサブリソース、XMLの複数オブジェクト削除、XMLのcompose、HTMLフォームのアップロード
 - Cloud Storageの背後にあるGoogleのサービス（KMS、OAuthトークンの発行、CDN、課金など）
 
-全体の一覧は[ロードマップ](roadmap.md#対象範囲)にあります。SDKの利用でどれかが必要になったら、[Issue](https://github.com/shiroemons/gcs-mimic/issues)で知らせてください。
+全体の一覧は[ロードマップ](roadmap.md#対象範囲)にあります。gcs-mimic は[保守モード](roadmap.md#保守モード)で機能を追加しないため、どれも予定していません。SDKの利用でどれかが必要になったら、[Issue](https://github.com/shiroemons/gcs-mimic/issues)で知らせることはできます。戻すかどうかはオーナーが判断します。
 
 ## Docker Compose
 
