@@ -34,9 +34,13 @@ runs:
         fetch "https://github.com/adoptium/temurin${java_pin%%.*}-binaries/releases/download/jdk-${java_pin/+/%2B}/OpenJDK${java_pin%%.*}U-jdk_x64_linux_hotspot_${java_pin/+/_}.tar.gz" "$tools/java.tar.gz"
         echo "$java_sha256  $tools/java.tar.gz" | sha256sum -c -
         tar -xzf "$tools/java.tar.gz" -C "$tools/java" --strip-components=1
-        # Maven Central rather than the Apache archive: the Java clients need Central for every
-        # dependency anyway, so the Maven download adds no host that can fail on its own.
-        fetch "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$maven_pin/apache-maven-$maven_pin-bin.tar.gz" "$tools/maven.tar.gz"
+        # Maven Central first, since the Java clients need it for every dependency anyway. Central
+        # has answered runners 429 through every retry of this download (2026-12-01, 2026-12-06),
+        # so the Apache archive, which keeps every release, serves the same file when Central
+        # refuses. The digest decides what is accepted from either host.
+        maven_archive="apache-maven-$maven_pin-bin.tar.gz"
+        fetch "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$maven_pin/$maven_archive" "$tools/maven.tar.gz" ||
+          fetch "https://archive.apache.org/dist/maven/maven-${maven_pin%%.*}/$maven_pin/binaries/$maven_archive" "$tools/maven.tar.gz"
         echo "$maven_sha512  $tools/maven.tar.gz" | sha512sum -c -
         tar -xzf "$tools/maven.tar.gz" -C "$tools"
         echo "JAVA_HOME=$tools/java" >> "$GITHUB_ENV"
