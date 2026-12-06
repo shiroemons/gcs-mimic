@@ -1,0 +1,29 @@
+name: Release input alerts
+on:
+  schedule:
+    # Daily, because an alert on a release input is fixed at once and the weekly freshness check
+    # reads no advisory (docs/en/dependency-policy.md, "Security advisories").
+    - cron: '43 2 * * *'
+  workflow_dispatch:
+  # A check that only a schedule starts would break unseen, so a change to it runs it.
+  pull_request:
+    paths:
+      - .github/workflows/release-input-alerts.yaml
+      - scripts/release-input-alerts.sh
+      - scripts/test-release-input-alerts.sh
+permissions:
+  contents: read
+  # Lets the token list the repository's Dependabot alerts.
+  vulnerability-alerts: read
+jobs:
+  alerts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/test-release-input-alerts.sh
+      - run: bash scripts/release-input-alerts.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

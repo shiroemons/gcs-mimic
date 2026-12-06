@@ -2,7 +2,7 @@
 
 This record covers DEP-010. It was gathered read-only on 2026-12-02 with
 `gh api`, before and after the repository owner turned on Dependabot alerts;
-the last two sections were read the same way on 2026-12-06.
+the sections dated 2026-12-06 were read the same way on that day.
 
 ## Repository setting
 
@@ -109,3 +109,15 @@ close there.
 | 100 on development-only manifests | 2026-12-02T03:17:30Z to 2026-12-05T13:15:28Z | 2026-12-06, by 08:09:25Z | Fixed in the next weekly refresh | Met (DEP-010-P2 `PASS`) |
 
 Nothing in the repository reads open alerts between weekly refreshes: the weekly freshness check reads no advisory, and no workflow queries the alerts endpoint. The release-input alerts were found only when the weekly refresh read the alert list, so the policy's immediate response depends on someone noticing an alert on GitHub.
+
+## Daily release input check (2026-12-06)
+
+The daily **Release input alerts** workflow answers the gap above: `scripts/release-input-alerts.sh` lists the open alerts and fails while one is on a release input, as the [dependency policy](../dependency-policy.md#security-advisories) describes.
+
+| Command | Result |
+| --- | --- |
+| `bash scripts/test-release-input-alerts.sh` | Passed. Its fake `gh` serves two pages: alerts on `Cargo.lock`, `go/sourceexport/go.mod`, `.github/workflows/ci.yaml` and `docs/examples/go.mod` fail the check and are listed, and three alerts under `sdk-tests/`, `sdk-scorecard/` and `examples/` are only counted. Development-only alerts alone, or none, pass; a failed request (HTTP 403) fails without printing a pass; an argument exits 2 |
+| `GITHUB_REPOSITORY={owner}/{repo} bash scripts/release-input-alerts.sh`, with the owner's `gh` login | Exit 0: `PASS: no open Dependabot alert on a release input; 0 on development-only manifests join the weekly refresh` |
+| The script's two `jq` filters over `gh api --paginate --slurp 'repos/{owner}/{repo}/dependabot/alerts?state=fixed&per_page=100'` | The 107 fixed alerts arrive in two pages. The release-input filter lists exactly the seven on `go/sourceexport/go.mod` (#25 to #31) and the development-only count is 100, matching the table above |
+
+The local runs used the owner's login, not the workflow's token, so DEP-010-A3 stays `PENDING` until the workflow reads the alerts on GitHub with `vulnerability-alerts: read`. actionlint 1.7.12 does not know that permission yet and reports it as an unknown scope; GitHub's workflow syntax reference lists it.
