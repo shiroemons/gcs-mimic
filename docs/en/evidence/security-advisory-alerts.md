@@ -2,7 +2,7 @@
 
 This record covers DEP-010. It was gathered read-only on 2026-12-02 with
 `gh api`, before and after the repository owner turned on Dependabot alerts;
-the last section was read the same way on 2026-12-06.
+the last two sections were read the same way on 2026-12-06.
 
 ## Repository setting
 
@@ -98,3 +98,14 @@ GHSA-ghv9-86vm-4v8m affects, leaves the graph.
 npm lockfiles after the update. GitHub closes an alert only once its fix
 reaches the default branch, so DEP-010-P1 stays `PENDING` until these alerts
 close there.
+
+## Alerts closed (2026-12-06)
+
+`gh api 'repos/{owner}/{repo}/dependabot/alerts?state=fixed' --paginate`, read on 2026-12-06 after the refresh merged, answered 107 fixed alerts; the same query with `open`, `dismissed` and `auto_dismissed` answered none. GitHub set `fixed_at` from 08:09:15Z to 08:09:25Z, about a minute after the refresh reached the default branch at 08:08:01Z.
+
+| Alerts | Raised | Fixed | Policy | Result |
+| --- | --- | --- | --- | --- |
+| 7 on `go/sourceexport/go.mod`, a release input | 2026-12-02T03:17:34Z | 2026-12-06T08:09:18Z | Fixed without waiting for the weekly run | Not met: they waited four days for the weekly refresh (DEP-010-P1 `FAIL`) |
+| 100 on development-only manifests | 2026-12-02T03:17:30Z to 2026-12-05T13:15:28Z | 2026-12-06, by 08:09:25Z | Fixed in the next weekly refresh | Met (DEP-010-P2 `PASS`) |
+
+Nothing in the repository reads open alerts between weekly refreshes: the weekly freshness check reads no advisory, and no workflow queries the alerts endpoint. The release-input alerts were found only when the weekly refresh read the alert list, so the policy's immediate response depends on someone noticing an alert on GitHub.

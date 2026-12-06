@@ -72634,7 +72634,7 @@
       ],
       "source_checked_at": "2026-12-02",
       "source_evidence": "RESEARCHED_PUBLIC_SOURCE",
-      "notes": "Security advisories are detected through GitHub Dependabot alerts on the default branch, which GitHub raises when a reviewed advisory enters the GitHub Advisory Database or a push changes the dependency graph, not on the weekly freshness schedule. The repository owner turned the setting on 2026-12-02; the vulnerability-alerts endpoint moved from 404 to 204, the dependency graph listed 60 manifests including every uv.lock, and no alert was open then. The first alerts were raised from 2026-12-02, on the Go, npm, uv and Bundler lockfiles of the examples, SDK suites, scorecard probes and go/sourceexport; the 2026-12-06 refresh fixes all of them. The graph lists no Dockerfile, container image or toolchain pin; those inputs rely on the weekly freshness check. See docs/en/dependency-policy.md (Security advisories) and docs/en/evidence/security-advisory-alerts.md.",
+      "notes": "Security advisories are detected through GitHub Dependabot alerts on the default branch, which GitHub raises when a reviewed advisory enters the GitHub Advisory Database or a push changes the dependency graph, not on the weekly freshness schedule. The repository owner turned the setting on 2026-12-02; the vulnerability-alerts endpoint moved from 404 to 204, the dependency graph listed 60 manifests including every uv.lock, and no alert was open then. The first 107 alerts were raised from 2026-12-02 to 2026-12-05, on the Go, npm, uv and Bundler lockfiles of the examples, SDK suites, scorecard probes and go/sourceexport; GitHub marked all of them fixed on 2026-12-06, about a minute after the refresh reached the default branch. The 100 on development-only manifests were fixed in the weekly refresh as the policy asks, but the seven on go/sourceexport, a release input, also waited four days for it. The graph lists no Dockerfile, container image or toolchain pin; those inputs rely on the weekly freshness check. See docs/en/dependency-policy.md (Security advisories) and docs/en/evidence/security-advisory-alerts.md.",
       "dependencies": [],
       "dependency_status": "RESOLVED",
       "acceptance_status": "DECOMPOSED",
@@ -72657,14 +72657,26 @@
         },
         {
           "id": "DEP-010-P1",
-          "description": "An alert on a release input is fixed without waiting for the weekly freshness run, and an alert confined to development-only manifests is fixed in the next weekly refresh.",
-          "result": "PENDING",
-          "test_ids": []
+          "description": "An alert on a release input is fixed without waiting for the weekly freshness run.",
+          "result": "FAIL",
+          "test_ids": [
+            "dependabot-release-input-alerts-fixed-at-once"
+          ]
+        },
+        {
+          "id": "DEP-010-P2",
+          "description": "An alert confined to development-only manifests is fixed in the next weekly refresh.",
+          "result": "PASS",
+          "test_ids": [
+            "dependabot-development-alerts-fixed-weekly"
+          ]
         }
       ],
       "test_ids": [
         "dependabot-alerts-enabled",
-        "dependency-graph-release-inputs"
+        "dependency-graph-release-inputs",
+        "dependabot-release-input-alerts-fixed-at-once",
+        "dependabot-development-alerts-fixed-weekly"
       ],
       "verification": [
         {
@@ -72684,15 +72696,32 @@
           "test_ids": [
             "dependency-graph-release-inputs"
           ]
+        },
+        {
+          "command": "gh api 'repos/{owner}/{repo}/dependabot/alerts?state=fixed' --paginate",
+          "result": "FAIL",
+          "verified_at": "2026-12-06",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "dependabot-release-input-alerts-fixed-at-once"
+          ]
+        },
+        {
+          "command": "gh api 'repos/{owner}/{repo}/dependabot/alerts?state=fixed' --paginate",
+          "result": "PASS",
+          "verified_at": "2026-12-06",
+          "artifact": "docs/en/evidence/security-advisory-alerts.md",
+          "test_ids": [
+            "dependabot-development-alerts-fixed-weekly"
+          ]
         }
       ],
       "sdk_evidence": [],
       "known_deviations": [
-        "The first alerts, raised from 2026-12-02 to 2026-12-05, are fixed by the 2026-12-06 refresh, but GitHub closes an alert only once its fix reaches the default branch, so DEP-010-P1 stays PENDING until the alerts close there.",
-        "The seven alerts on go/sourceexport/go.mod, a published Go module and so a release input, waited from 2026-12-02 for the 2026-12-06 weekly refresh instead of being fixed at once."
+        "The seven alerts on go/sourceexport/go.mod, a published Go module and so a release input, were raised on 2026-12-02 and waited for the 2026-12-06 weekly refresh instead of being fixed at once, so DEP-010-P1 fails. Nothing in the repository reads open alerts between weekly refreshes, and the weekly freshness check reads no advisory, so a release-input alert is fixed at once only if someone notices it on GitHub."
       ],
       "implemented_in": null,
-      "last_verified": "2026-12-02"
+      "last_verified": "2026-12-06"
     },
     {
       "id": "AUDIT-001",
