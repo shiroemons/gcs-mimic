@@ -238,7 +238,7 @@ uploaded_get=$(signed_sign GET "$signed_endpoint" uploaded.txt)
 signed_curl --fail "$uploaded_get" > "$signed_work/restarted.txt"
 cmp "$signed_work/input.txt" "$signed_work/restarted.txt"
 peer_get=$(signed_sign GET http://gcs:4443 uploaded.txt)
-peer_image=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+peer_image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 docker run --rm --read-only --network "${signed_project}_default" "$peer_image" \
   --disable --noproxy '*' --silent --show-error --fail --max-time 15 "$peer_get" \
   > "$signed_work/peer.txt"
