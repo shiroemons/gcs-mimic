@@ -41,10 +41,11 @@ image_for() {
     0.28.0) echo ghcr.io/shiroemons/gcs-mimic@sha256:278366f4eb123a96e32d0c61d4c3fb70df09cac024ca1aee49e69036e82cd251 ;;
     0.28.1) echo ghcr.io/shiroemons/gcs-mimic@sha256:ac5eb080eeaa7cb24196dd3eb585ab8627b2b98e855a09fff213b80aef58b011 ;;
     1.0.0) echo ghcr.io/shiroemons/gcs-mimic@sha256:e9e867101b97d56adf8893a4bc6354b57a074e648d3cafaa20f0a3d40e06507e ;;
+    1.0.1) echo ghcr.io/shiroemons/gcs-mimic@sha256:615c9f02fe4819b089a62339224780265184134ed44d9b47ecfb63b64108468a ;;
     *) return 1 ;;
   esac
 }
-if [[ $# == 0 ]]; then set -- 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0 0.16.0 0.17.0 0.17.1 0.18.0 0.19.0 0.19.1 0.20.0 0.20.1 0.21.0 0.22.0 0.23.0 0.24.0 0.25.0 0.26.0 0.27.0 0.28.0 0.28.1 1.0.0; fi
+if [[ $# == 0 ]]; then set -- 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0 0.16.0 0.17.0 0.17.1 0.18.0 0.19.0 0.19.1 0.20.0 0.20.1 0.21.0 0.22.0 0.23.0 0.24.0 0.25.0 0.26.0 0.27.0 0.28.0 0.28.1 1.0.0 1.0.1; fi
 for version in "$@"; do
   bash "$(dirname "$0")/release-version.sh" "$version" >/dev/null
   if ! image_for "$version" >/dev/null; then echo "No pinned image for $version" >&2; exit 2; fi
