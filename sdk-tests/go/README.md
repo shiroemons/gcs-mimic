@@ -8,7 +8,7 @@ authentication checks call CancelResumableWrite with an absent upload_id.
 `scripts/sdk-go.sh` starts separate gRPC listeners for permissive and strict
 profiles under the default `grpc_scheme=auto`, so each serves h2c and gRPC over
 TLS on one port; HTTP/HTTPS ports remain separate. Wire tests directly pin
-grpc-go v1.85.0 and protobuf v1.36.12 in the existing module graph. Storage v2
+grpc-go v1.86.0 and protobuf v1.36.12 in the existing module graph. Storage v2
 supports scoped bucket CRUD/updates/IAM/retention locking, object metadata/media/
 listing/deletion/restore, streaming and resumable writes, rewrite/compose/move and
 bidirectional ranged reads and CancelResumableWrite. `grpc_appendable_test.go`
@@ -94,11 +94,11 @@ See the [retention contract](../../docs/en/slices/sdk-retention-policy.md).
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-This module pins Go 1.27.4, `cloud.google.com/go/storage` v1.71.1 and
-`google.golang.org/api` v0.317.0, verified on 2026-11-27. `go.sum` records module
+This module pins Go 1.27.5, `cloud.google.com/go/storage` v1.71.1 and
+`google.golang.org/api` v0.318.0, verified on 2026-12-12. `go.sum` records module
 checksums; `go.mod` records the resolved graph. Go 1.21 or newer can download the
 pinned toolchain with `GOTOOLCHAIN=auto`. The `go 1.27.0` directive selects the
-language baseline and `toolchain go1.27.4` pins the verified stable patch release.
+language baseline and `toolchain go1.27.5` pins the verified stable patch release.
 Using the same patch in both directives causes Go to remove the toolchain pin.
 
 Run endpoint validation and compile the integration test without a server:

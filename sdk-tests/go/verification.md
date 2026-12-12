@@ -2,9 +2,19 @@
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
+## Go, API, gRPC, genproto and x/net update: 2026-12-12
+
+Current pins are Go 1.27.5, Storage v1.71.1, API v0.318.0, gRPC v1.86.0, OAuth2 v0.38.0 and genproto v0.0.0-20261208174415-ec42e8b014cb.
+`go get toolchain@go1.27.5 google.golang.org/api@v0.318.0 google.golang.org/genproto@v0.0.0-20261208174415-ec42e8b014cb google.golang.org/grpc@v1.86.0` and `go mod tidy` also raise cloud.google.com/go/auth to v0.24.5, github.com/googleapis/enterprise-certificate-proxy to v0.3.26 and github.com/googleapis/gax-go/v2 to v2.27.1 through the API release, github.com/envoyproxy/go-control-plane/envoy to v1.40.1-0.20261014170222-9c4befd3c419 and github.com/spiffe/go-spiffe/v2 to v2.8.2 through the gRPC release, and genproto/googleapis/api and rpc to v0.0.0-20261202194610-22e8acf14972 indirectly.
+API v0.318.0 moves `storage/v1` from Discovery revision 20261111 to 20261117, which rewords only the descriptions of the AnywhereCache and RapidCache `id` fields; the genproto revision changes no file under `googleapis/storage`, which holds the legacy v1 stubs the suite uses.
+govulncheck 1.8.0 found GO-2026-7051 reachable through the indirect golang.org/x/net v0.63.0, so `go get golang.org/x/net@v0.65.0` and `go mod tidy` raise x/net to v0.65.0, which fixes GO-2026-7051 and GO-2026-7052, and with it golang.org/x/crypto to v0.61.0, x/sys to v0.51.0 and x/text to v0.45.0 indirectly; `govulncheck -test ./...` then reports no vulnerabilities.
+`env -u GCSM_GO_TEST_RUN bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh` ran `go vet ./...` and the suite on these pins with 96 top-level tests passing and the HTTPS-only V2 signing test skipped.
+No harness migration was required.
+See the [dependency refresh evidence](../../docs/en/evidence/dependency-refresh.md#refresh-2026-12-12).
+
 ## Storage update: 2026-11-27
 
-Current pins are Go 1.27.4, Storage v1.71.1, API v0.317.0, OAuth2 v0.38.0 and genproto v0.0.0-20261123191846-1e707ab9fbc2.
+The 2026-11-27 pins were Go 1.27.4, Storage v1.71.1, API v0.317.0, OAuth2 v0.38.0 and genproto v0.0.0-20261123191846-1e707ab9fbc2.
 `go get cloud.google.com/go/storage@v1.71.1` and `go mod tidy` also raise cloud.google.com/go/monitoring to v1.31.0 and the opentelemetry-operations-go exporter/metric and internal/resourcemapping modules to v0.63.0 indirectly; the patch release contains only bug fixes.
 `just check-sdk-clients`, which runs `bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-clients`, ran `go vet ./...` and the suite with 95 top-level tests passing and the HTTPS-only V2 signing test skipped.
 No harness migration was required.
