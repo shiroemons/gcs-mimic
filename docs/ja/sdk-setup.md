@@ -99,7 +99,7 @@ Cloud Storageはこれを無視し、0.20.1以降のgcs-mimicも無視します�
 
 ## Python
 
-`google-cloud-storage` 3.17.3（[テスト（英語）](../../sdk-tests/python/README.md)）。
+`google-cloud-storage` 3.18.1（[テスト（英語）](../../sdk-tests/python/README.md)）。
 SDKがApplication Default Credentialsを探さないよう、`api_endpoint`と匿名の認証情報を渡します。
 テストでは`STORAGE_EMULATOR_HOST=http://localhost:4443`（スキーム付き）も設定しています。
 
@@ -116,7 +116,7 @@ client = storage.Client(
 
 ## PHP
 
-`google/cloud-storage` 2.7.0（[テスト（英語）](../../sdk-tests/php/README.md)）:
+`google/cloud-storage` 2.8.0（[テスト（英語）](../../sdk-tests/php/README.md)）:
 
 ```php
 use Google\Cloud\Core\AnonymousCredentials;
