@@ -129,7 +129,7 @@ Insert bodies are capped at 16 MiB; get/list/delete require no body.
 Peer-container curl uses a digest-pinned, test-only official curl image:
 
 ```sh
-peer_image=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+peer_image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 docker run --rm --read-only --network "${COMPOSE_PROJECT_NAME}_default" "$peer_image" \
   --disable --noproxy '*' --fail -H 'Content-Type: application/json' \
   --data '{"name":"peer-bucket"}' 'http://gcs:4443/storage/v1/b?project=local-project'
@@ -1062,7 +1062,7 @@ corrupt or inaccessible catalogs also prevent startup.
 
 ## Official Go SDK
 
-Install Go (the harness downloads pinned Go 1.27.4), then run against the Compose
+Install Go (the harness downloads pinned Go 1.27.5), then run against the Compose
 endpoint from the repository root:
 
 ```sh
@@ -1070,7 +1070,7 @@ endpoint from the repository root:
 ```
 
 The harness pins `cloud.google.com/go/storage` v1.71.1 and `google.golang.org/api`
-v0.317.0. It sets `STORAGE_EMULATOR_HOST`, disables credentials, metrics, proxies
+v0.318.0. It sets `STORAGE_EMULATOR_HOST`, disables credentials, metrics, proxies
 and redirects, and confines requests to the explicit emulator. It exercises
 bucket CRUD/paging and BucketHandle.Update with SetLabel/DeleteLabel, default
 class/settings, metageneration conditions and strict update denial, plus object
