@@ -928,14 +928,17 @@ async fn management_calls_past_every_slot_wait_their_turn_and_all_succeed() {
 #[tokio::test]
 async fn closing_wakes_every_management_call_waiting_for_a_slot() {
     let (_dir, catalog, admin, bucket, _) = setup().await;
-    let reads = catalog
-        .0
-        .admin
-        .reads
-        .clone()
-        .acquire_many_owned(32)
-        .await
-        .unwrap();
+    // Close waits for admitted work through its shutdown token, not for the slot itself, so the
+    // slots are held as admitted calls; bare permits would let the close finish at any moment.
+    let mut admitted = Vec::new();
+    for _ in 0..32 {
+        admitted.push(
+            catalog
+                .admit_admin(catalog.0.admin.reads.clone(), catalog.admin_deadline())
+                .await
+                .unwrap(),
+        );
+    }
     let calls = spawn_gets(&admin, &bucket);
     tokio::task::yield_now().await;
     let worker = catalog.clone();
@@ -949,7 +952,7 @@ async fn closing_wakes_every_management_call_waiting_for_a_slot() {
         assert_eq!(result.unwrap_err(), AdminError::Closed);
     }
     assert!(!close.is_finished());
-    drop(reads);
+    drop(admitted);
     close.await.unwrap().unwrap();
 }
 
