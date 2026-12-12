@@ -1883,3 +1883,146 @@ The examples keep their SDK pins (Java 2.76.0, Python 3.17.1, .NET 5.0.0, Ruby 1
 | `cargo xtask dependencies check --scope release` at `2026-12-06T07:05:04Z` | Exit 0 with 45 `CURRENT` lines |
 
 The second, third and fourth rows ran on the final source. The first row and the rows from the second `just check` down ran before the session URIs and the redirect moved to `utf8_value`, a change found in review that alters only how a value holding non-ASCII bytes is built. The container, Testcontainers, SBOM, scorecard, Active Storage and example runs were not repeated for that change; the pull request's checks build and smoke-test both container platforms and run the Testcontainers clients on the final source. The Node.js strict suites print `MaxListenersExceededWarning` for the SDK's `PassThrough` streams; a run on the previous lockfiles printed the same warning, so the update does not introduce it. Both freshness checks ran with `GITHUB_TOKEN` set, and no manifest or lockfile changed after them.
+
+## Image digest refresh: 2026-12-12T09:11:38Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| composer:2.11.3 | `sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365` | `sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f` | linux/amd64, linux/arm64 |
+| gcc:16.2.0-trixie | `sha256:05005d4d1cb504925eb8241930b9fb8c8ade4b09d031b14943781391d6086cde` | `sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2` | None on the declared platforms |
+
+## Refresh: 2026-12-12
+
+The local full check at 2026-12-12T08:56:54Z exited 1 with `UPDATE_AVAILABLE` for ten direct Rust dependencies, the `moby/buildkit:latest`, `node:24-trixie-slim`, `curlimages/curl:latest`, `composer:2.11.3` and `gcc:16.2.0-trixie` images and development-only SDK pins, and it reported both Java exceptions as `EXCEPTION_OUTDATED`: google-cloud-java v1.99.0 published google-cloud-storage 2.81.0 and google-auth-library-oauth2-http 1.60.0, and Maven resolves them. This refresh adopts every update except Python 3.15.3, which no released uv can install yet and which is recorded as an exception, and closes the two Java exceptions. The composer and gcc indexes are the [image digest refresh above](#image-digest-refresh-2026-12-12t091138z). govulncheck then found x/net advisories reachable in the four checked Go modules, which the refresh also fixes; no Dependabot alert was open.
+
+| Input | Previous | Adopted | Where |
+| --- | --- | --- | --- |
+| getrandom | 0.4.3 | 0.4.4 (published 2026-12-07, MIT OR Apache-2.0, 50,582 compressed bytes) | `Cargo.toml`, `Cargo.lock` |
+| hyper | 1.13.0 | 1.13.1 (published 2026-12-07, MIT, 177,145 compressed bytes) | `Cargo.toml`, `Cargo.lock` |
+| hyper-util | 0.1.21 | 0.1.22 (published 2026-12-09, MIT, 129,314 compressed bytes) | `Cargo.toml`, `Cargo.lock` |
+| rusqlite | 0.43.0 | 0.44.0 (published 2026-12-10, MIT, 184,928 compressed bytes), with libsqlite3-sys 0.41.0 and SQLite 3.55.0 | `Cargo.toml`, `Cargo.lock` |
+| serde | 1.0.229 | 1.0.230 (published 2026-12-08, MIT OR Apache-2.0, 83,171 compressed bytes, Rust 1.71) | `Cargo.toml`, `Cargo.lock` |
+| serde_json | 1.0.154 | 1.0.157 (published 2026-12-07, MIT OR Apache-2.0, 160,492 compressed bytes) | `Cargo.toml`, `Cargo.lock`, `sdk-scorecard/rust` |
+| socket2 | 0.6.5 | 0.6.7 (published 2026-12-11, MIT OR Apache-2.0, 61,162 compressed bytes) | `Cargo.toml`, `Cargo.lock` |
+| tokio | 1.54.1 | 1.54.2 (published 2026-12-11, MIT, 988,252 compressed bytes) | `Cargo.toml`, `Cargo.lock`, `sdk-tests/rust`, `sdk-scorecard/rust` |
+| tonic, tonic-prost, tonic-prost-build | 0.14.9 | 0.14.10 (published 2026-12-10 from revision `d58edc2d0013`, MIT, 121,226, 8,159 and 16,028 compressed bytes) | `Cargo.toml`, `src/grpc/codegen/Cargo.toml`, `Cargo.lock` |
+| moby/buildkit | v0.35.1, `sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c` | v0.35.2, `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` (released 2026-12-10) | `.github/workflows/ghcr.yaml` |
+| node | 24.23.0-trixie-slim, `sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143` | 24.24.0-trixie-slim, `sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7` (created 2026-12-09) | `scripts/strict-recipe-browser.sh` |
+| curlimages/curl | 8.23.0, `sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93` | 8.24.0, `sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c` (built 2026-12-09) | `scripts/smoke-containers.sh`, `scripts/strict-recipe-browser.sh`, the getting-started and signed URL guides |
+| Go toolchain | go1.27.4 | go1.27.5 (released 2026-12-08) | `go`, `go/sourceexport`, `sdk-tests/go`, `sdk-scorecard/go` |
+| google.golang.org/api | v0.317.0 | v0.318.0 (Go proxy 2026-12-10T21:56:06Z, revision `4d74b6ed5c02`) | `go`, `sdk-tests/go`, `sdk-scorecard/go` |
+| google.golang.org/grpc | v1.85.0 | v1.86.0 (Go proxy 2026-12-11T09:00:37Z, revision `a25e0fe9530f`) | `sdk-tests/go`, `sdk-scorecard/go` |
+| google.golang.org/genproto | v0.0.0-20261202194610-22e8acf14972 | v0.0.0-20261208174415-ec42e8b014cb (revision `ec42e8b014cb`) | `sdk-tests/go` |
+| golang.org/x/sys | v0.50.0 | v0.51.0 (revision `705e4ffdf943`) | `go/sourceexport` |
+| golang.org/x/net (indirect) | v0.63.0, and v0.58.0 in `go/sourceexport` | v0.65.0 (Go proxy 2026-12-09T17:49:23Z, revision `58ee280cb858`) | the four checked Go modules |
+| google-cloud-storage (Maven) | 2.79.0 | 2.81.0 (google-cloud-java v1.99.0 of 2026-12-11, Apache-2.0, 1,581,502 jar bytes) | `sdk-tests/java`, `sdk-scorecard/java` |
+| google-auth-library-oauth2-http | 1.58.0 | 1.60.0 (BSD-3-Clause, 410,730 jar bytes) | `sdk-scorecard/java` |
+| Maven | 3.10.2 | 3.10.3 (released 2026-12-10) | `sdk-tests/java`, `sdk-scorecard/java` |
+| .NET SDK | 11.0.100, and LTS 10.0.404 | 11.0.101 (runtime 11.0.1), and LTS 10.0.405 (runtime 10.0.16), both released 2026-12-08 | `sdk-tests/dotnet`, `sdk-scorecard/dotnet` |
+| google-auth-library (npm) | 11.3.4 | 11.4.0 (published 2026-12-08, Apache-2.0) | `sdk-tests/node`, `sdk-scorecard/node`, `sdk-tests/testcontainers/node` |
+| google-cloud-storage (PyPI) | 3.17.3 | 3.18.1 (uploaded 2026-12-10, Apache-2.0, 349,872 wheel bytes) | `sdk-tests/python`, `sdk-scorecard/python` |
+| google/cloud-storage (PHP) | 2.7.0 | 2.8.0 (published 2026-12-09, Apache-2.0, revision `e1c98bfd5f4a`) | `sdk-tests/php`, `sdk-scorecard/php` |
+| google-apis-iamcredentials_v1 | 0.29.0 | 0.30.0 (published 2026-12-06, Apache-2.0) | `sdk-tests/ruby/active_storage` |
+| Bundler | 4.1.1 | 4.1.2 (published 2026-12-09, MIT, 424,960 gem bytes) | `sdk-tests/ruby`, `sdk-tests/ruby/active_storage`, `sdk-scorecard/ruby` |
+
+### Release inputs
+
+tokio 1.54.2 fixes runtime aborts and lost driver state when a waker or a dropped panic payload panics. hyper 1.13.1 keeps the write order of a `100 Continue` after a buffered body and propagates an early HTTP/2 end of stream on body reads. hyper-util 0.1.22 makes the HTTP version detection of `server::conn::auto` honor the HTTP/1 header read timeout. serde_json 1.0.157 validates `RawValue` contents deserialized from a map and bounds nested `RawValue` recursion. serde 1.0.230 raises its declared minimum Rust from 1.56 to serde_derive's 1.71. getrandom 0.4.4 reads macOS randomness through `CCRandomGenerateBytes` in place of `getentropy`. socket2 0.6.7 adds socket options and platforms the emulator does not use. Their packaged license texts are unchanged.
+
+buildkit v0.35.2 is a security release with nine advisory fixes; it builds the published images, so it is adopted at once. Node 24.24.0 is the LTS security release of 2026-12-09 on Debian 13.8; its apt snapshot is unchanged, so the pinned Chromium of the strict recipe browser stays. curl 8.24.0, released 2026-12-09, runs on Alpine 3.25.0.
+
+### rusqlite 0.44.0
+
+rusqlite 0.44.0 bundles SQLite 3.55.0 through libsqlite3-sys 0.41.0 (MIT, 2,822,461 compressed bytes, Rust 1.88.0), and hashlink moves to 0.12.3. Two API changes need code changes:
+
+- `ToSql::to_sql` now writes the value into an `Assign` instead of returning a `ToSqlOutput`. Every catalog binding (revisions, bucket keys, project IDs, string and integer enums, opaque IDs, JSON columns, timestamps, page limits, cursors and digests) moved to `assign_int`, `assign_transient_text`, `assign_transient_blob` or the inner value's own `to_sql`. The tests that compared a `ToSqlOutput` now bind the value with `SELECT ?1` and read back what SQLite received.
+- `ffi::Error::extended_code` is now a `NonZeroI32`; `src/cause/source.rs` and five tests read it through `get()`.
+
+libsqlite3-sys is no longer optional in rusqlite, which leaves the `bundled`, `cache` and `fallible_uint` features used here unchanged. SQLite 3.55.0 adds the `SQLITE_LIMIT_CTES` limit, makes `PRAGMA integrity_check` detect surplus partial-index entries and `quick_check` out-of-order primary keys in `WITHOUT ROWID` tables, and raises the default `SQLITE_MAX_MMAP_SIZE`; the catalog uses none of the changed SQL behavior. The packaged MIT texts and the SQLite public-domain notice that the release notices copy are unchanged.
+
+### rustls 0.23.49 and TLS key exchange
+
+`cargo update` moves rustls from 0.23.48 to 0.23.49, which deprecates the builders that take the process-default crypto provider. Only the TLS protocol-version test in `tests/it_process/tls.rs` used one; it now names the ring provider like the gRPC TLS test client, under a reasoned `#[expect(deprecated)]`.
+
+rustls 0.23.49 also changes how a TLS 1.3 server chooses its key exchange group: it ranks the groups both sides support and takes the strongest, instead of the one the client sent a key share for. With the ring provider that is P-384, so a client that supports P-384 but sends only an X25519 key share gets a HelloRetryRequest and one more round trip. `openssl s_client -tls1_3` with OpenSSL 4.1.1 against a native HTTPS listener shows the change:
+
+| Client groups | Build on main (rustls 0.23.48) | This refresh (rustls 0.23.49) |
+| --- | --- | --- |
+| OpenSSL defaults | One ClientHello, X25519 | Two ClientHellos, P-384 |
+| `X25519:P-256:P-384` | One ClientHello, X25519 | Two ClientHellos, P-384 |
+| `X25519:P-256` | One ClientHello, X25519 | One ClientHello, X25519 |
+
+The handshake still succeeds and the certificate checks are unchanged; the HTTPS SDK and TLS tests below pass. Keeping X25519 first would mean restricting the offered groups, which this refresh does not do.
+
+### tonic 0.14.10 release notices
+
+tonic-prost and tonic-prost-build 0.14.10 still omit their license text, so the release notices keep supplying the repository-root `LICENSE` of the publishing revision. `distribution/notices/grpc-rust-d58edc2d/LICENSE` replaces the 0.14.9 copy; it is byte-identical to that revision's `LICENSE` and to the one tonic 0.14.10 packages, and `xtask/src/release.rs` names 0.14.10 and revision `d58edc2d0013a5a8644209555423416ce4594202`. tonic 0.14.10 requires hyper 1.13.1 and fixes request-stream handling in its codec: a cancelled request no longer ends with `END_STREAM`, a unary request must hold exactly one message, and a body that ends partway fails with `INTERNAL`. `scripts/check-grpc-codegen.sh` regenerates the committed code byte for byte with tonic-prost-build 0.14.10.
+
+### Go modules and x/net
+
+Go 1.27.5 is a security release; the MIME table and Unicode inputs that `mime.tsv` derives from are unchanged. API v0.318.0 regenerates the Discovery clients, and `storage/v1` moves from revision 20261111 to 20261117 with comment changes only; it raises cloud.google.com/go/auth to v0.24.5, enterprise-certificate-proxy to v0.3.26 and gax-go to v2.27.1 indirectly. gRPC v1.86.0 bounds request buffering in the experimental `grpc.Server.ServeHTTP`, which the suites do not use, and raises the Envoy go-control-plane pseudo-version and go-spiffe v2.8.2. The genproto regeneration leaves `googleapis/storage/v1` and `v2` unchanged.
+
+On the updated modules govulncheck reported GO-2026-7051 (IDNA Punycode CPU use) as reachable through x/net v0.63.0 in `go`, `sdk-tests/go` and `sdk-scorecard/go`, and through x/net v0.58.0 in `go/sourceexport`, which fake-gcs-server v1.56.1 requires, together with GO-2026-6603, GO-2026-6610, GO-2026-6611, GO-2026-6612 and GO-2026-6617. x/net v0.65.0, the newest release, fixes these and GO-2026-7052 and still declares `go 1.26.0`, so `go/go.mod` keeps its Go 1.26.0 floor. It raises x/crypto to v0.61.0, x/sys to v0.51.0, x/text to v0.45.0 and, in `go/sourceexport`, x/sync to v0.25.0; their LICENSE files are unchanged. govulncheck then reports no vulnerability in any of the four modules. The freshness check does not list indirect requirements, so this update comes from the vulnerability scan rather than from the check.
+
+| Module | Go proxy | Revision | Zip bytes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| golang.org/x/net v0.65.0 | 2026-12-09T17:49:23Z | `58ee280cb858adbec19a82a7ed60523faa49953b` | 1,876,996 | `b3aebf558583782a18b000993e0c0c0322fd011db5170718cc4650a4c4dab36b` |
+| golang.org/x/crypto v0.61.0 | 2026-12-09T16:39:07Z | `f33c338f61b1cad377791ecdce4b6579c668a2cc` | 2,196,105 | `65d1f92aa6115ad9e15e0e636e2ab81ec10e3975a91c648a42b63183cc2c0bc0` |
+| golang.org/x/text v0.45.0 | 2026-12-09T16:00:18Z | `346443b15d82f965be8286a70809d5659a06a55c` | 7,338,630 | `548fc71c2caac7220b40ec9df5dd11f66f75879f9e27e674804825fb008521a0` |
+| golang.org/x/sys v0.51.0 | 2026-12-02T16:01:19Z | `705e4ffdf943cc1b235b125c5665d767d9e58a57` | 2,122,536 | `10f9cb628114e11cc863455fadc93013e1b666dc99267c37eb9125dabab4b02c` |
+| golang.org/x/sync v0.25.0 | 2026-10-15T16:17:03Z | `1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105` | 26,257 | `c27da17d7e217dec0c2f8c715e5ce2b92815fa76fc08da13c41a73dd6a67dfe0` |
+
+### Java exceptions closed
+
+[googleapis/google-cloud-java#15458](https://github.com/googleapis/google-cloud-java/issues/15458), which tracked the artifacts that the v1.98.0 release left unpublished, closed on 2026-12-11, and Maven Central serves the artifacts that 2.80.0 required. The v1.99.0 release followed the same day, so the Java suite and scorecard skip 2.80.0 and adopt google-cloud-storage 2.81.0, and the scorecard auth 1.60.0, which that release resolves with google-auth-library-credentials 1.60.0. 2.80.0 omits credentials and the quota project on signed URL uploads and resolves the default host from the configured universe domain; 2.81.0 lets a read session send its first reads in the open request. Both `dependencies.lock` files are rewritten; among the transitive moves are gax 2.93.0, api-common 2.76.0, google-cloud-core 2.83.0 and Guava 33.8.0-jre, grpc-grpclb leaves the graph and opentelemetry-semconv-incubating 1.41.0-alpha joins it. `Storage.restore` still takes only a `BlobId`, so the scorecard's soft-deleted bucket restore case stays unsupported for Java with the reason naming 2.81.0. Both exception records are removed.
+
+### Other SDKs
+
+google-auth-library 11.4.0 changes only its version and a type comment in the published package. The npm locks also move gaxios 8.4.0, gcp-metadata 9.3.0, google-logging-utils 2.4.0 and the paginator, promisify and, for Storage 8, projectify, retry-request and teeny-request releases; teeny-request 11.2.0 now sets `Content-Length` for string and buffer bodies. The Testcontainers lock keeps its glob override and moves minimatch to 11.0.12.
+
+google-cloud-storage 3.18.1 for Python adds enterprise storage class constants and closes the asynchronous bidirectional write stream when opening it fails, which leaked pending tasks; `uv lock --upgrade` also moves google-api-core 2.46.1, google-auth 2.63.5, google-cloud-core 2.9.1, idna 3.22 and protobuf 7.37.0.
+
+google/cloud-storage 2.8.0 for PHP requires google/cloud-core ^1.74.3, so a full `composer update` rewrote both locks: 15 of the 26 packages move, among them Guzzle 8.7.0, guzzlehttp/psr7 3.6.1, google/auth v1.56.0, google/gax v1.52.1, grpc/grpc 1.86.0 and google/protobuf v5.37.0, still under Apache-2.0, BSD-3-Clause and MIT only. Signed URLs and POST policies now use `storage.<universeDomain>`, which is the default universe here, and `Bucket::object()` still drops `softDeleted`, as the suite's comment notes.
+
+Bundler 4.1.2 refuses an unchecksummed platform gem for a ruby-only lockfile row in frozen mode. `bundle lock --update` moves google-apis-core 1.4.4, google-apis-storage_v1 0.72.0, faraday 2.16.0, json 3.3.0 and signet 0.22.4 in the three Ruby locks, and retriable across a major version from 4.2.0 to 5.0.2, which google-apis-core 1.4.4 now allows; retriable 5 freezes `Retriable.config`, which no suite changes. google-apis-iamcredentials_v1 0.30.0 changes only its version and changelog.
+
+### Python 3.15.3 deferred
+
+python.org published Python 3.15.3 on 2026-12-08, but the Python suite and scorecard run on uv-managed CPython, and no released uv can install it: uv 0.13.6 answers `No download found for request: cpython-3.15.3-macos-aarch64-none`, and the download metadata of uv 0.13.14, the newest release, lists CPython 3.15 only through 3.15.2. uv added 3.15.3 on its main branch in [astral-sh/uv#23535](https://github.com/astral-sh/uv/pull/23535) after that release. Both `.python-version` files keep 3.15.2, and the snapshot records one exception for each with review by 2026-12-19, so the full check reports them as `DEFERRED`.
+
+### Locked Rust graphs on 2026-12-12
+
+`cargo update` resolves the application workspace, the Rust SDK suite, the scorecard probe and the example to the newest versions their requirements allow. Besides the direct dependencies above, the application lock moves libsqlite3-sys 0.41.0, hashlink 0.12.3, rustls 0.23.49, mio 1.2.6, cc 1.14.0, indexmap 2.15.0 and tracing-core 0.1.37, among others. The example keeps its `tokio = "=1.54.1"` pin, so its lock moves only within it.
+
+### Not tracked by the freshness check on 2026-12-12
+
+The examples keep their SDK and toolchain pins, which the freshness check does not track: `examples/go` stays on go1.27.4, `examples/dotnet` on SDK 11.0.100 and `examples/node` on google-auth-library 11.3.4. `examples/go` resolves x/net v0.61.0, which GO-2026-7051 and GO-2026-7052 also affect; no Dependabot alert names it, so it is left for the next refresh, like other example-only moves.
+
+### Validation performed on 2026-12-12, for the refresh
+
+| Command or check | Result |
+| --- | --- |
+| `just check` | Passed: 4265 Rust tests in 15 binaries and the doctests, 0 failed, 1 ignored; the production lint gate reported 0 new production violations and 0 ratcheted findings on the host and on `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and `x86_64-unknown-linux-musl` |
+| `just check-sdk` | Passed in 62 s: the Go suite on go1.27.5, API v0.318.0 and gRPC v1.86.0, with the HTTPS-only `TestV2RSASignedTransfers` skipped; Ruby 4.0.10 with Bundler 4.1.2; Node.js on both Storage majors with google-auth-library 11.4.0, with the HTTPS-only cases skipped; Python 3.15.2 with google-cloud-storage 3.18.1; PHP 8.5.13 with google/cloud-storage v2.8.0; Java 2.81.0; .NET on net10.0 and net11.0; Rust on Tokio 1.54.2 |
+| `just check-sdk-clients` | Passed in 64 s, including the Go facade and `go/sourceexport` on x/net v0.65.0 |
+| `just check-active-storage-strict` | Exit 0 with `10 PASS, 0 FAIL` |
+| `just check-active-storage` | Exit 1 with the documented default-authentication result, `1 PASS, 6 PASS_WITH_WORKAROUND, 1 FAIL`, where the guard refuses the request to `oauth2.googleapis.com`; its storage.yml recipe printed `11 PASS, 0 FAIL` and a passing production case |
+| `bash sdk-scorecard/run.sh --out <scratch> gcs-mimic` | Exit 0 in 659 s: gcs-mimic scores 100 and core 100, every one of the 571 supported cases passing across the nine SDKs |
+| `bash sdk-scorecard/test-score.sh`, `bash sdk-scorecard/test-tls.sh` | Both passed |
+| `bash scripts/check-grpc-codegen.sh` | Passed: the committed gRPC code matches tonic-prost-build 0.14.10 |
+| `cargo test --test it_process -- tls` and the `openssl s_client` comparison above | 37 passed; the comparison ran against native HTTPS listeners of this source and of main |
+| `govulncheck -test ./...` (govulncheck 1.8.0) in `go`, `go/sourceexport`, `sdk-tests/go` and `sdk-scorecard/go` | No vulnerabilities found in any module |
+| `go mod tidy -diff` and `go mod verify` in the four Go modules; the Go facade with `-race` and with Go 1.26.0; `go/sourceexport` and `sdk-scorecard/go` tests | Clean, all modules verified, and every test passed |
+| `npm audit --package-lock-only` in `sdk-tests/node`, `sdk-tests/node/storage-8`, `sdk-scorecard/node` and `sdk-tests/testcontainers/node` | No vulnerability in any |
+| `examples/rust/run.sh` against a local memory-backend server | Created a bucket, uploaded, listed, downloaded and deleted an object |
+| `just check-containers` | Passed in 412 s on linux/amd64 and linux/arm64, with the curl 8.24.0 peer |
+| linux/arm64 build with the pinned `moby/buildkit:v0.35.2` builder, as `.github/workflows/ghcr.yaml` runs it, then `scripts/smoke-containers.sh --image` on that image | Built in 153 s; every smoke stage passed |
+| linux/arm64 OCI build with the same builder and `--sbom generator=` the pinned scanner | The attestation manifest holds an SPDX-2.3 document created by `Tool: syft-v1.57.2` and `Tool: buildkit-v0.35.2`, with the same single `sbom` package as before, and SLSA provenance |
+| `scripts/strict-recipe-browser.sh` on that image | Passed in 73 s on `node:24.24.0-trixie-slim` with the pinned Chromium |
+| `just check-client-containers` on that image | The Java, .NET and Node.js Testcontainers clients passed |
+| `cargo xtask dependencies check` at `2026-12-12T09:40:37Z` | Exit 0 with 145 `CURRENT` lines and no updates or check errors; the Python toolchain of both Python manifests reports `DEFERRED` with review_by 2026-12-19, and fake-gcs-server v1.56.1 stays `PINNED_REFERENCE` |
+| `cargo xtask dependencies check --scope release` at `2026-12-12T09:41:38Z` | Exit 0 with 45 `CURRENT` lines |
+
+The Go, Java, .NET, Node.js, Python, PHP, Ruby and Active Storage suites also ran on their new pins while each ecosystem was updated, before the final runs above. The Active Storage rows and the govulncheck, Go module and npm audit rows ran on the final manifests but before a change to a test in `src/storage/catalog/sql.rs` and the documentation and snapshot edits; that change compiles only into tests, so the server they ran is unchanged. Both freshness checks ran with `GITHUB_TOKEN` set, and no manifest or lockfile changed after them.

@@ -176,7 +176,7 @@ Official sources checked on 2026-10-21:
 
 The local HTTPS scope adds `sdk-tests/ruby/Gemfile`, `Gemfile.lock` and
 `.ruby-version`. The verified inputs are Ruby 4.0.10, checked on 2026-11-19,
-Bundler 4.1.1, checked on 2026-11-25, and `google-cloud-storage` 1.63.0, checked on 2026-12-06. Commit the complete lockfile, including
+Bundler 4.1.2, checked on 2026-12-12, and `google-cloud-storage` 1.63.0, checked on 2026-12-06. Commit the complete lockfile, including
 checksums and `BUNDLED WITH`; do not infer the active Bundler version from the
 host default. Run the isolated client workflow from
 [`sdk-tests/ruby/README.md`](../../sdk-tests/ruby/README.md).
@@ -195,11 +195,11 @@ The supported manifest uses the official RubyGems source, exact gem pins and
 fail explicitly. Metadata failures do not report `CURRENT`.
 The checker uses the existing bounded curl path and needs no Ruby installation.
 
-Official sources checked on 2026-11-19, for Bundler on 2026-11-25 and for `google-cloud-storage` on 2026-12-06:
+Official sources checked on 2026-11-19, for Bundler on 2026-12-12 and for `google-cloud-storage` on 2026-12-06:
 
 - <https://www.ruby-lang.org/en/downloads.md>
 - <https://rubygems.org/api/v1/versions/bundler.json>
-- <https://rubygems.org/api/v2/rubygems/bundler/versions/4.1.1.json>
+- <https://rubygems.org/api/v2/rubygems/bundler/versions/4.1.2.json>
 - <https://rubygems.org/api/v1/versions/google-cloud-storage.json>
 - <https://rubygems.org/api/v2/rubygems/google-cloud-storage/versions/1.63.0.json>
 - <https://guides.rubygems.org/rubygems-org-api/>
@@ -228,7 +228,7 @@ checks listed stable releases and fails on invalid/paged metadata. Full Temurin
 release names retain hotfix build components; the shorter API openjdk_version
 field is insufficient. .NET uses the newest supported stable SDK across release
 channels. The official .NET suite targets both the newest LTS runtime and that
-SDK's own runtime (`net10.0` and `net11.0` with SDK 11.0.100), to keep proving
+SDK's own runtime (`net10.0` and `net11.0` with SDK 11.0.101), to keep proving
 the long-term-support release while also checking the newest runtime. An SDK
 installs only its own runtime, so the LTS runtime comes from the exact LTS SDK in
 `sdk-tests/dotnet/.dotnet-lts-sdk-version`, which `actions/setup-dotnet` installs
@@ -298,7 +298,7 @@ edges. An older same-named transitive package remains part of the upstream graph
 it does not make the direct package's resolution ambiguous or exempt that direct
 package from checking.
 
-Run it at every slice start and before release. Review failed runs and `compatibility/dependency-status.json` exceptions at least weekly. Update toolchain, manifests, lockfiles and snapshot together after validation. Two freshness exceptions are open, both recorded on 2026-12-06 with review by 2026-12-13: google-cloud-storage 2.80.0 in the Java suite and scorecard, and google-auth-library-oauth2-http 1.59.0 in the scorecard, wait for Maven Central to serve the gax, api-common and generated artifacts that the google-cloud-java v1.98.0 release left unpublished; see [Refresh: 2026-12-06](evidence/dependency-refresh.md#refresh-2026-12-06). The last closed one deferred Rust 1.100.1 from 2026-11-29, because Docker Hub had no `library/rust` image for it yet, and closed on 2026-12-01: the check reported `library/rust:1.100.1-slim-trixie` as `PUBLISHED`, and the toolchain pin and that build image were adopted together; see [Rust 1.100.1](evidence/dependency-refresh.md#rust-11001). The one before it, for the `node:24-trixie-slim` image of the strict-recipe browser check, was recorded and closed on 2026-11-24: its rebuild on Debian 13.8 was published for linux/amd64 first, and the check adopted it once one index under the exact tag held both linux/amd64 and linux/arm64; see [Refresh: 2026-11-24, after 0.28.0](evidence/dependency-refresh.md#refresh-2026-11-24-after-0280). Before it, the one for the Temurin toolchain of both Java manifests closed when Temurin 27.0.1.1+4 published its macOS archive and both manifests adopted it. Earlier, `rails-8-1-4-1-gcs-direct-upload-content-length-range` closed when the Rails Active Storage suite adopted activestorage and railties 8.1.4.1; see [Rails 8.1.4.1 adopted](evidence/dependency-refresh.md#rails-8141-adopted).
+Run it at every slice start and before release. Review failed runs and `compatibility/dependency-status.json` exceptions at least weekly. Update toolchain, manifests, lockfiles and snapshot together after validation. Two freshness exceptions are open, both recorded on 2026-12-12 with review by 2026-12-19: Python 3.15.3 in the Python suite and scorecard waits for a uv release that can install it; see [Refresh: 2026-12-12](evidence/dependency-refresh.md#refresh-2026-12-12). The last closed ones, recorded on 2026-12-06, deferred google-cloud-storage 2.80.0 in the Java suite and scorecard and google-auth-library-oauth2-http 1.59.0 in the scorecard, because Maven Central lacked artifacts that the google-cloud-java v1.98.0 release required; they closed on 2026-12-12, when both manifests adopted google-cloud-storage 2.81.0 and the scorecard auth 1.60.0 from the next release, which Maven resolves; see [Refresh: 2026-12-06](evidence/dependency-refresh.md#refresh-2026-12-06) and [Refresh: 2026-12-12](evidence/dependency-refresh.md#refresh-2026-12-12). The one before them deferred Rust 1.100.1 from 2026-11-29, because Docker Hub had no `library/rust` image for it yet, and closed on 2026-12-01: the check reported `library/rust:1.100.1-slim-trixie` as `PUBLISHED`, and the toolchain pin and that build image were adopted together; see [Rust 1.100.1](evidence/dependency-refresh.md#rust-11001). The one before it, for the `node:24-trixie-slim` image of the strict-recipe browser check, was recorded and closed on 2026-11-24: its rebuild on Debian 13.8 was published for linux/amd64 first, and the check adopted it once one index under the exact tag held both linux/amd64 and linux/arm64; see [Refresh: 2026-11-24, after 0.28.0](evidence/dependency-refresh.md#refresh-2026-11-24-after-0280). Before it, the one for the Temurin toolchain of both Java manifests closed when Temurin 27.0.1.1+4 published its macOS archive and both manifests adopted it. Earlier, `rails-8-1-4-1-gcs-direct-upload-content-length-range` closed when the Rails Active Storage suite adopted activestorage and railties 8.1.4.1; see [Rails 8.1.4.1 adopted](evidence/dependency-refresh.md#rails-8141-adopted).
 
 Docker platform scope: the version `tag` must match the pinned index digest exactly. A distinct moving `latest_tag` is compared only on the platforms declared in the input's `platforms` map: when every declared platform manifest matches, the moving tag is `CURRENT` and any difference on other platforms is printed as `INFO: <tag> differs only on <platforms>` without affecting the exit code; a differing declared platform is `UPDATE_AVAILABLE`, and a declared platform absent from the moving tag is an error. `platforms` is therefore the comparison scope and must equal the set the project actually runs or ships. For an input with `"release_input": true`, list every architecture the released artifacts are built for; for development-only inputs list the architectures developers and CI run. A platform missing from `platforms` is never checked for freshness. An offline check keeps them equal: it reads the shipped container architectures from the `platform:` matrix of `.github/workflows/ghcr.yaml` (the authority), requires `.github/workflows/ci.yaml`, the `check-containers` recipe in the `Justfile`, `scripts/smoke-containers.sh` and `scripts/container-mirror.sh` to name the same set, and then requires every `"release_input": true` image to declare exactly that set, naming the image and the missing or extra architecture on failure. Development-only inputs are not checked, and an empty `platforms` map on a release input is accepted only when `tag` equals `latest_tag`. The check runs first in `cargo xtask dependencies check` and in `cargo test -p xtask`, so it needs no network. An input whose `tag` and `latest_tag` are the same (for example `docker/dockerfile:1`) has its whole index compared exactly, so it needs no `platforms` scope and may leave the map empty.
 
@@ -463,14 +463,18 @@ are recorded in the [migration evidence](evidence/rusqlite-update.md).
 Its [historical freshness check](evidence/rusqlite-dependencies.txt) exited 1
 for a distroless digest update adopted later. The 2026-10-27 refresh retains
 rusqlite 0.41.0 and advances the binding to 0.39.1, bundling SQLite 3.54.1;
-see the [refresh evidence](evidence/dependency-refresh.md). The current pin is
-rusqlite 0.43.0 with libsqlite3-sys 0.40.0, verified on 2026-11-15; bundled
-SQLite remains 3.54.1. The enabled `bundled`, `cache` and `fallible_uint`
-features retain their meaning, and the SQLite source and build options are
-unchanged. 0.43.0 rejects preparing empty or comment-only SQL with
-`Error::Empty`; production code prepares only static, non-empty statements, and
-`execute_batch` still skips empty and comment-only parts. The [dependency snapshot](../../compatibility/dependency-status.json)
-and [refresh evidence](evidence/dependency-refresh.md#rusqlite-0430) record it.
+see the [refresh evidence](evidence/dependency-refresh.md). rusqlite 0.43.0
+with libsqlite3-sys 0.40.0, verified on 2026-11-15, kept SQLite 3.54.1 and
+rejects preparing empty or comment-only SQL with `Error::Empty`; production code
+prepares only static, non-empty statements, and `execute_batch` still skips
+empty and comment-only parts. The current pin is rusqlite 0.44.0 with
+libsqlite3-sys 0.41.0, verified on 2026-12-12, which bundles SQLite 3.55.0.
+`ToSql` now writes a value into an `Assign` instead of returning a
+`ToSqlOutput`, and an SQLite error carries its extended code as a `NonZeroI32`,
+so the catalog's parameter bindings moved to the new trait. The enabled
+`bundled`, `cache` and `fallible_uint` features retain their meaning, and the
+build options are unchanged. The [dependency snapshot](../../compatibility/dependency-status.json)
+and [refresh evidence](evidence/dependency-refresh.md#rusqlite-0440) record it.
 Tests also enable `trace` to count statements executed by a catalog operation.
 On 2026-10-29 rusqlite also enables its `cache` feature so request paths reuse
 prepared statements through `prepare_cached`; the connection cache holds at most
@@ -520,7 +524,10 @@ ring 0.17.14. Rustls 0.23.48 deprecates its ring provider, because ring has no
 post-quantum key exchange, and puts P-384 ahead of X25519 among the provider's
 default groups. The emulator keeps ring: `src/tls.rs` names the provider under a
 reasoned `#[expect(deprecated)]`, so its TLS listeners offer classical key
-exchange only. Moving to the AWS-LC provider, which prefers `X25519MLKEM768`,
+exchange only. Since Rustls 0.23.49 a TLS 1.3 server picks the strongest group
+both sides support instead of the one the client sent a key share for, so a
+client that offers P-384 but sends only an X25519 share gets a HelloRetryRequest
+and negotiates P-384. Moving to the AWS-LC provider, which prefers `X25519MLKEM768`,
 would add AWS-LC's C build to every release target and is a separate decision.
 PEM parsing reuses the re-exported pki-types implementation.
 Certificate generation is an explicit test-fixture OpenSSL command rather
