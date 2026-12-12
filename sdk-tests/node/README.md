@@ -13,12 +13,12 @@ compatibility.
 
 The suite pins Node.js 24 or newer (`engines`) and two exact direct npm
 dependencies, verified against the official npm registry on 2026-10-30
-(`google-auth-library` 11.3.4 on 2026-11-10):
+(`google-auth-library` 11.4.0 on 2026-12-12):
 
 | Package | Version | License | Published | Notes |
 | --- | --- | --- | --- | --- |
 | `@google-cloud/storage` | 9.0.0 | Apache-2.0 | 2026-11-12 | `latest` dist-tag; Google-maintained (`googleapis/google-cloud-node`); 1,633,490 bytes unpacked; declares Node.js >=22 |
-| `google-auth-library` | 11.3.4 | Apache-2.0 | 2026-11-09 | `latest` dist-tag; Google-maintained (`googleapis/google-cloud-node`); 785,192 bytes unpacked; declares Node.js >=22 |
+| `google-auth-library` | 11.4.0 | Apache-2.0 | 2026-12-08 | `latest` dist-tag; Google-maintained (`googleapis/google-cloud-node`); 785,438 bytes unpacked; declares Node.js >=22 |
 
 `google-auth-library` was already in the SDK's resolved graph; the direct edge
 exists so the strict run can construct the documented `OAuth2Client` holding a

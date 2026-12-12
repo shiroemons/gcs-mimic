@@ -15,9 +15,9 @@ value. Expiry uses injected-clock wire tests, without sleeping. See the
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-This scoped local HTTP/HTTPS journey pins Ruby 4.0.10, Bundler 4.1.1 and
+This scoped local HTTP/HTTPS journey pins Ruby 4.0.10, Bundler 4.1.2 and
 `google-cloud-storage` 1.63.0, verified against official release metadata on
-2026-11-19 and, for Bundler, 2026-11-25 and, for the SDK, 2026-12-06. The SDK uses Apache-2.0; Bundler uses MIT. `Gemfile.lock` pins the
+2026-11-19 and, for the SDK, 2026-12-06 and, for Bundler, 2026-12-12. The SDK uses Apache-2.0; Bundler uses MIT. `Gemfile.lock` pins the
 complete dependency graph and RubyGems checksums. The SDK's generated storage
 client and Faraday transport are locked transitively; no additional direct gem
 is needed. The historical runner name remains `https.rb`. This covers the basic
@@ -32,7 +32,7 @@ Install the pinned Ruby and Bundler using your preferred version manager, then:
 
 ```sh
 cd sdk-tests/ruby
-gem install bundler -v 4.1.0 --no-document
+gem install bundler -v 4.1.2 --no-document
 BUNDLE_FROZEN=true bundle install
 bundle exec ruby https.rb --self-check
 ```
