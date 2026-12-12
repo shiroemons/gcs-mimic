@@ -283,7 +283,7 @@ uploads wait behind the reset meanwhile. The reset then answers 503 and changes 
 
 Older catalogs migrate automatically, one way and in order, to the current schema 59;
 the log names the versions. A binary supporting only schema 57 cannot open a directory
-migrated to 58 or 59. Versions 0.28.0, 0.28.1 and 1.0.0 use schema 59, 0.26.0 and
+migrated to 58 or 59. Versions 0.28.0, 0.28.1, 1.0.0 and 1.0.1 use schema 59, 0.26.0 and
 0.27.0 used schema 57, 0.25.0 schema 54, 0.8.0 schema 48 and 0.7.0 schema 35. Back up
 the stopped data directory before upgrading, and restore it with its matching
 executable to roll back.
