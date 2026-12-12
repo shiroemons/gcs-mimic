@@ -24,7 +24,7 @@ export COMPOSE_FILE=compose.yaml:compose.http.yaml
 # Each platform runs the peer by its own manifest digest from this index. Kiri keeps one platform
 # per image reference, so the amd64 and arm64 workers of `just check-containers` would otherwise
 # replace each other's copy of the shared index reference while the other still uses it.
-peer_index=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+peer_index=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 
 container=
 project=
