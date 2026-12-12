@@ -195,8 +195,8 @@ impl fmt::Display for JournalFailure {
 }
 
 impl rusqlite::ToSql for JournalFailure {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(rusqlite::types::ToSqlOutput::from(self.as_str()))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_text(self.as_str())
     }
 }
 

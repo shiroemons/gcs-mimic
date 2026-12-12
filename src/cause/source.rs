@@ -99,7 +99,7 @@ impl<'a> Link<'a> {
     /// SQLite's extended result code, if this link is an SQLite failure.
     pub(crate) fn sqlite_extended_code(self) -> Option<std::ffi::c_int> {
         if let Self::Sqlite(rusqlite::Error::SqliteFailure(failure, _)) = self {
-            Some(failure.extended_code)
+            Some(failure.extended_code.get())
         } else {
             None
         }

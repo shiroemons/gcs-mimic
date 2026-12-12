@@ -3,7 +3,7 @@
 
 use crate::bucket::CatalogError;
 use crate::storage::catalog::{UnixMillis, sql, unavailable, unix_micros};
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, Type, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Type, ValueRef};
 use std::time::{Duration, SystemTime};
 
 /// Adds the microseconds past `xml_multipart_uploads.created` and `xml_multipart_parts.updated`.
@@ -34,8 +34,8 @@ impl FromSql for SubMilliMicros {
 }
 
 impl ToSql for SubMilliMicros {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, a: Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(a)
     }
 }
 

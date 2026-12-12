@@ -384,8 +384,8 @@ impl TryFrom<SystemTime> for UnixMicros {
 }
 
 impl rusqlite::ToSql for UnixMicros {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(a)
     }
 }
 
@@ -427,8 +427,8 @@ impl TryFrom<SystemTime> for UnixMillis {
 }
 
 impl rusqlite::ToSql for UnixMillis {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(a)
     }
 }
 

@@ -370,10 +370,8 @@ fn insert_row(
 pub(super) struct Cors<'a>(pub(super) &'a [crate::bucket::CorsRule]);
 
 impl rusqlite::ToSql for Cors<'_> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(rusqlite::types::ToSqlOutput::from(
-            cors_value(self.0).to_string(),
-        ))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_text(cors_value(self.0).to_string())
     }
 }
 

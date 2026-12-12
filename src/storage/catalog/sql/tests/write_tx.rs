@@ -54,7 +54,7 @@ fn a_failed_commit_rolls_back_the_transaction() {
     assert!(matches!(
         transaction.commit(),
         Err(Error::SqliteFailure(error, _))
-            if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
+            if error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
     ));
     assert_eq!(rollbacks.load(Ordering::Relaxed), 1);
     assert!(connection.is_autocommit());
@@ -80,7 +80,7 @@ fn an_automatic_sqlite_rollback_needs_no_drop_rollback() {
     assert!(matches!(
         exec(&transaction, "INSERT OR ROLLBACK INTO entries VALUES (1)", []),
         Err(Error::SqliteFailure(error, _))
-            if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+            if error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
     ));
     assert!(transaction.is_autocommit());
     assert!(transaction.commit().is_err());
@@ -178,7 +178,7 @@ fn deferred_commit_failure_and_drop_each_roll_back() {
     assert!(matches!(
         transaction.commit(),
         Err(Error::SqliteFailure(error, _))
-            if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
+            if error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
     ));
     assert!(connection.is_autocommit());
     assert_eq!(rollbacks.load(Ordering::Relaxed), 1);

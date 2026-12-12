@@ -23,7 +23,7 @@ use crate::{
 };
 use rusqlite::{
     OptionalExtension, params,
-    types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef},
+    types::{Assign, FromSql, FromSqlResult, ToSql, ValueRef},
 };
 use std::{num::NonZeroU64, sync::Arc};
 
@@ -61,8 +61,8 @@ impl EntryDigest {
 }
 
 impl ToSql for EntryDigest {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(ToSqlOutput::Borrowed(ValueRef::Blob(&self.0)))
+    fn to_sql(&self, a: Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_blob(self.0)
     }
 }
 
@@ -88,8 +88,8 @@ impl MemberBits {
 }
 
 impl ToSql for MemberBits {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, a: Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(a)
     }
 }
 

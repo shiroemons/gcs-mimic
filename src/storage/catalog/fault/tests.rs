@@ -111,7 +111,7 @@ fn a_rollback_ends_the_open_transaction_and_fails_with_an_io_error() {
         matches!(
             failure,
             Err(Injected::Sqlite(rusqlite::Error::SqliteFailure(ref error, _)))
-                if error.extended_code == rusqlite::ffi::SQLITE_IOERR
+                if error.extended_code.get() == rusqlite::ffi::SQLITE_IOERR
         ),
         "{failure:?}"
     );
