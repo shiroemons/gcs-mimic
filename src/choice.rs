@@ -163,8 +163,8 @@ macro_rules! string_enum {
     };
     (sql $name:ty, $invalid:literal, $parse:expr) => {
         impl rusqlite::ToSql for $name {
-            fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-                Ok(rusqlite::types::ToSqlOutput::Borrowed(self.as_str().into()))
+            fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+                a.assign_transient_text(self.as_str())
             }
         }
         impl rusqlite::types::FromSql for $name {

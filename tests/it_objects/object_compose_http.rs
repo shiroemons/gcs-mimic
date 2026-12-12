@@ -735,7 +735,7 @@ fn compose_source_generation_change_never_deletes_the_replacement() {
         .execute_batch("PRAGMA foreign_keys = ON; SAVEPOINT generation_only;")
         .unwrap();
     let error = connection.execute("UPDATE objects SET generation = generation + 1 WHERE bucket = 'test-bucket' AND name = 'a'", []).unwrap_err();
-    assert_matches!(&error, rusqlite::Error::SqliteFailure(cause, _) if cause.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY,
+    assert_matches!(&error, rusqlite::Error::SqliteFailure(cause, _) if cause.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY,
         "{error}"
     );
     connection

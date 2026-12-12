@@ -11,8 +11,8 @@ macro_rules! revision_integer {
     ($($revision:ty),+ $(,)?) => {
         $(
             impl rusqlite::ToSql for $revision {
-                fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-                    Ok(rusqlite::types::ToSqlOutput::Owned(self.get().into()))
+                fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+                    a.assign_int(self.get())
                 }
             }
 
@@ -34,25 +34,30 @@ revision_integer!(
 );
 
 impl<S: AsRef<str>> rusqlite::ToSql for BucketKey<S> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(rusqlite::types::ToSqlOutput::Borrowed(self.as_str().into()))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_text(self.as_str())
     }
+}
+
+/// The value SQLite receives when `value` is bound as a statement parameter. rusqlite's `ToSql`
+/// writes straight into a statement, so the binding is observed by reading it back.
+#[cfg(test)]
+pub(super) fn bound_value(value: impl rusqlite::ToSql) -> rusqlite::types::Value {
+    let connection = Connection::open_in_memory().unwrap();
+    scalar(&connection, "SELECT ?1", [value]).unwrap()
 }
 
 #[cfg(test)]
 #[test]
 fn bucket_keys_bind_the_original_text() {
-    use rusqlite::{
-        ToSql,
-        types::{ToSqlOutput, ValueRef},
-    };
+    use rusqlite::types::Value;
 
     for raw in ["legacy_bucket#42", "a%z", "aé"] {
         let owned = BucketKey::from_unchecked(raw.to_owned());
         let borrowed = owned.as_key();
-        let expected = ToSqlOutput::Borrowed(ValueRef::Text(raw.as_bytes()));
-        assert_eq!(owned.to_sql().unwrap(), expected);
-        assert_eq!(borrowed.to_sql().unwrap(), expected);
+        let expected = Value::Text(raw.to_owned());
+        assert_eq!(bound_value(&owned), expected);
+        assert_eq!(bound_value(borrowed), expected);
     }
 }
 
@@ -60,23 +65,14 @@ fn bucket_keys_bind_the_original_text() {
 #[test]
 fn revision_columns_keep_integer_bytes_and_reject_nonpositive_values() {
     use crate::object::generation::{Generation, Metageneration};
-    use rusqlite::{
-        ToSql,
-        types::{FromSqlError, ToSqlOutput, Value, ValueRef},
-    };
+    use rusqlite::types::{FromSqlError, Value, ValueRef};
 
     for raw in [1, i64::MAX] {
         let value = ValueRef::Integer(raw);
         let generation = Generation::column_result(value).unwrap();
         let metageneration = Metageneration::column_result(value).unwrap();
-        assert_eq!(
-            generation.to_sql().unwrap(),
-            ToSqlOutput::Owned(Value::Integer(raw))
-        );
-        assert_eq!(
-            metageneration.to_sql().unwrap(),
-            ToSqlOutput::Owned(Value::Integer(raw))
-        );
+        assert_eq!(bound_value(generation), Value::Integer(raw));
+        assert_eq!(bound_value(metageneration), Value::Integer(raw));
     }
     for raw in [i64::MIN, -1, 0] {
         let value = ValueRef::Integer(raw);
@@ -92,8 +88,8 @@ fn revision_columns_keep_integer_bytes_and_reject_nonpositive_values() {
 }
 
 impl rusqlite::ToSql for crate::object::CustomTime {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(rusqlite::types::ToSqlOutput::Borrowed(self.as_str().into()))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_text(self.as_str())
     }
 }
 
@@ -116,9 +112,8 @@ pub(super) fn keep_plans_across_bindings(connection: &Connection) -> rusqlite::R
 macro_rules! integer_enum {
     ($name:ty, { $($variant:ident => $value:literal),+ $(,)? }) => {
         impl rusqlite::ToSql for $name {
-            fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-                let value: i64 = match self { $(Self::$variant => $value),+ };
-                Ok(rusqlite::types::ToSqlOutput::Owned(value.into()))
+            fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+                a.assign_int(match self { $(Self::$variant => $value),+ })
             }
         }
         impl rusqlite::types::FromSql for $name {
@@ -239,10 +234,8 @@ integer_enum!(crate::auth::PublicAccess, { Allowed => 0, Prevented => 1 });
 // Binding only: stored project columns may predate the identifier rules, so rows decode as
 // `String`.
 impl rusqlite::ToSql for crate::auth::ProjectId {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(rusqlite::types::ToSqlOutput::Borrowed(
-            rusqlite::types::ValueRef::Text(self.as_str().as_bytes()),
-        ))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        a.assign_transient_text(self.as_str())
     }
 }
 
@@ -268,10 +261,10 @@ impl<T: serde::de::DeserializeOwned> FromSql for Json<T> {
 }
 
 impl<T: serde::Serialize> rusqlite::ToSql for Json<T> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        serde_json::to_string(&self.0)
-            .map(rusqlite::types::ToSqlOutput::from)
-            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        let text = serde_json::to_string(&self.0)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+        a.assign_transient_text(text)
     }
 }
 

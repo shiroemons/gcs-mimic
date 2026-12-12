@@ -44,10 +44,10 @@ fn sql_enum_spellings_are_stable() {
         rejected: &str,
         message: &str,
     ) {
-        use rusqlite::types::{FromSqlError, ToSqlOutput, ValueRef};
+        use rusqlite::types::{FromSqlError, Value, ValueRef};
         for (choice, spelling) in choices {
             let text = ValueRef::Text(spelling.as_bytes());
-            assert_eq!(choice.to_sql().unwrap(), ToSqlOutput::Borrowed(text));
+            assert_eq!(bound_value(choice), Value::Text((*spelling).to_owned()));
             assert_eq!(&T::column_result(text).unwrap(), choice);
         }
         let error = T::column_result(ValueRef::Text(rejected.as_bytes())).unwrap_err();

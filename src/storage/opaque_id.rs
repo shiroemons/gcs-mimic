@@ -89,8 +89,8 @@ macro_rules! opaque_id {
     };
     (@column $name:ident, $len:literal, text) => {
         impl ::rusqlite::ToSql for $name {
-            fn to_sql(&self) -> ::rusqlite::Result<::rusqlite::types::ToSqlOutput<'_>> {
-                Ok(::rusqlite::types::ToSqlOutput::Owned(self.to_hex().into()))
+            fn to_sql(&self, a: ::rusqlite::types::Assign<'_>) -> ::rusqlite::Result<()> {
+                a.assign_transient_text(self.to_hex())
             }
         }
 
@@ -107,10 +107,8 @@ macro_rules! opaque_id {
     };
     (@column $name:ident, $len:literal, blob) => {
         impl ::rusqlite::ToSql for $name {
-            fn to_sql(&self) -> ::rusqlite::Result<::rusqlite::types::ToSqlOutput<'_>> {
-                Ok(::rusqlite::types::ToSqlOutput::Borrowed(
-                    ::rusqlite::types::ValueRef::Blob(&self.0),
-                ))
+            fn to_sql(&self, a: ::rusqlite::types::Assign<'_>) -> ::rusqlite::Result<()> {
+                a.assign_transient_blob(self.0)
             }
         }
 

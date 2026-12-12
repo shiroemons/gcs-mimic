@@ -887,6 +887,11 @@ fn tls_stream(
     tokio_rustls::rustls::StreamOwned::new(connection, socket)
 }
 
+#[expect(
+    deprecated,
+    reason = "the client uses the same ring provider as the server; rustls 0.23.48 deprecates it \
+              for lacking post-quantum key exchange"
+)]
 fn trusted_version(
     server: &Server,
     ca: &Path,
@@ -900,9 +905,13 @@ fn trusted_version(
     for cert in CertificateDer::pem_slice_iter(&fs::read(ca).unwrap()) {
         roots.add(cert.unwrap()).unwrap();
     }
-    let config = rustls::ClientConfig::builder_with_protocol_versions(&[version])
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_protocol_versions(&[version])
+    .unwrap()
+    .with_root_certificates(roots)
+    .with_no_client_auth();
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let stream = tokio::net::TcpStream::connect(&server.address).await.unwrap();

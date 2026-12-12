@@ -55,12 +55,10 @@ pub(super) enum After<K> {
 macro_rules! text_cursor {
     ($($key:ty),+ $(,)?) => {$(
         impl rusqlite::ToSql for After<$key> {
-            fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
+            fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
                 match self {
-                    Self::Start => Ok(rusqlite::types::ToSqlOutput::Borrowed(
-                        rusqlite::types::ValueRef::Text(b""),
-                    )),
-                    Self::Key(key) => key.to_sql(),
+                    Self::Start => a.assign_transient_text(""),
+                    Self::Key(key) => key.to_sql(a),
                 }
             }
         }
@@ -97,8 +95,8 @@ impl<const MAX: usize> TryFrom<usize> for PageLimit<MAX> {
 
 /// Binds the page size as an INTEGER (`LIMIT ?`), through rusqlite's fallible `NonZeroUsize`.
 impl<const MAX: usize> rusqlite::ToSql for PageLimit<MAX> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(a)
     }
 }
 
