@@ -47,10 +47,10 @@ origin, no redirects, the scorecard CA.
 
 | SDK | `bucket.soft_delete_restore` reason |
 | --- | --- |
-| Go | `cloud.google.com/go/storage v1.70.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)` |
-| Java | `google-cloud-storage 2.81.0 has no public API for restoring a soft-deleted bucket (Storage.restore takes only a BlobId)` |
-| Rust | `google-cloud-storage 1.22.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)` |
-| C++ | `google-cloud-cpp 3.14.2 has no public API for restoring a soft-deleted bucket (Client has RestoreObject only)` |
+| Go | `cloud.google.com/go/storage v1.72.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)` |
+| Java | `google-cloud-storage 2.82.0 has no public API for restoring a soft-deleted bucket (Storage.restore takes only a BlobId)` |
+| Rust | `google-cloud-storage 1.23.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)` |
+| C++ | `google-cloud-cpp 3.15.0 has no public API for restoring a soft-deleted bucket (Client has RestoreObject only)` |
 
 Each reason was checked against the pinned release: `go doc` of
 `BucketHandle`, `javap` of `Storage` and its option classes, and the sources

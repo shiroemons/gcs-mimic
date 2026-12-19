@@ -113,15 +113,15 @@ Go, Java and C++ (`bucket.soft_delete_restore`), Ruby (`object.list_offsets`),
 
 | Input | Version |
 | --- | --- |
-| Go SDK | `cloud.google.com/go/storage` v1.71.1 (`go/go.mod`, same graph as `sdk-tests/go`) |
-| Ruby SDK | `google-cloud-storage` 1.63.0 (`ruby/Gemfile.lock`, same graph as `sdk-tests/ruby`) |
-| Node.js SDK | `@google-cloud/storage` 9.0.0 and `google-auth-library` 11.4.0 for its anonymous `PassThroughClient` (`node/package-lock.json`); requires Node.js 24+. The probe signs with a separate client, because 9.x would exchange a signing key at Google OAuth before every request |
-| PHP SDK | `google/cloud-storage` 2.8.0 (`php/composer.lock`); official Composer 2.11.3 / PHP 8.5.13 image, digest pinned in `run.sh` |
-| Python SDK | `google-cloud-storage` 3.18.1, `cryptography` 51.0.1 for offline RSA signing (`python/uv.lock`); Python 3.15.2 |
-| Java SDK | `com.google.cloud:google-cloud-storage` 2.81.0 and `google-auth-library-oauth2-http` 1.60.0 for offline signing (`java/pom.xml`, graph in `java/dependencies.lock`); JDK and Maven pinned in `java/.java-version` and `java/.maven-version` |
+| Go SDK | `cloud.google.com/go/storage` v1.72.0 (`go/go.mod`, same graph as `sdk-tests/go`) |
+| Ruby SDK | `google-cloud-storage` 1.63.1 (`ruby/Gemfile.lock`, same graph as `sdk-tests/ruby`) |
+| Node.js SDK | `@google-cloud/storage` 9.1.0 and `google-auth-library` 11.4.1 for its anonymous `PassThroughClient` (`node/package-lock.json`); requires Node.js 24+. The probe signs with a separate client, because 9.x would exchange a signing key at Google OAuth before every request |
+| PHP SDK | `google/cloud-storage` 2.8.1 (`php/composer.lock`); official Composer 2.11.4 / PHP 8.5.14 image, digest pinned in `run.sh` |
+| Python SDK | `google-cloud-storage` 3.18.2, `cryptography` 51.0.1 for offline RSA signing (`python/uv.lock`); Python 3.15.3 |
+| Java SDK | `com.google.cloud:google-cloud-storage` 2.82.0 and `google-auth-library-oauth2-http` 1.61.0 for offline signing (`java/pom.xml`, graph in `java/dependencies.lock`); JDK and Maven pinned in `java/.java-version` and `java/.maven-version` |
 | .NET SDK | `Google.Cloud.Storage.V1` 5.1.0 (`dotnet/Probe.csproj`, hashes in `dotnet/packages.lock.json`); exact .NET SDK in `dotnet/global.json` |
-| Rust SDK | `google-cloud-storage` 1.22.0 with `google-cloud-auth` 1.19.0 (`rust/Cargo.toml`, `rust/Cargo.lock`); built and run in the official `rust:1.100.1-slim-trixie` image, digest pinned in `run.sh`; socat for its loopback forwarder is installed by `install-socat.sh` from a fixed snapshot.debian.org archive (version and snapshot recorded in the dependency snapshot) |
-| C++ SDK | `google-cloud-cpp` 3.14.2, storage library over JSON/REST, with Abseil 20260817.0, nlohmann/json 3.12.0, the opentelemetry-cpp 1.30.0 API headers and CMake 4.5.1, each a checksum-pinned archive in `cpp/Dockerfile`; built and run in the official `gcc:16.2.0-trixie` image (digest pinned there), whose libcurl and OpenSSL it uses; socat from `install-socat.sh` as for Rust |
+| Rust SDK | `google-cloud-storage` 1.23.0 with `google-cloud-auth` 1.20.0 (`rust/Cargo.toml`, `rust/Cargo.lock`); built and run in the official `rust:1.100.1-slim-trixie` image, digest pinned in `run.sh`; socat for its loopback forwarder is installed by `install-socat.sh` from a fixed snapshot.debian.org archive (version and snapshot recorded in the dependency snapshot) |
+| C++ SDK | `google-cloud-cpp` 3.15.0, storage library over JSON/REST, with Abseil 20260817.0, nlohmann/json 3.12.0, the opentelemetry-cpp 1.30.0 API headers and CMake 4.5.2, each a checksum-pinned archive in `cpp/Dockerfile`; built and run in the official `gcc:16.2.0-trixie` image (digest pinned there), whose libcurl and OpenSSL it uses; socat from `install-socat.sh` as for Rust |
 | gcs-mimic | Release build of the checked-out source; the commit is recorded in `*.meta.json` |
 | fake-gcs-server | `fsouza/fake-gcs-server:1.56.1` |
 | gcp-storage-emulator | `oittaa/gcp-storage-emulator:v2026.07.19` |
@@ -199,7 +199,7 @@ checksum-specific response. HTTP/2 uses its normal stream handling. Signed
 cases run in permissive profiles and do not establish server-side signature
 verification; the C++ probe's signatures were separately verified against
 `--signed-urls verify --signed-host-port exact` (see
-[its slice](../docs/en/slices/sdk-scorecard-cpp.md#signature-verification)). The V4 canonical host of `@google-cloud/storage` 8.4.0 and 9.0.0 drops a nondefault port; strict
+[its slice](../docs/en/slices/sdk-scorecard-cpp.md#signature-verification)). The V4 canonical host of `@google-cloud/storage` 8.4.0 and 9.1.0 drops a nondefault port; strict
 use at this origin remains unsupported. See the transport contract for limits.
 
 Ordinary SDK headers and query values are preserved. A failure during setup
@@ -212,9 +212,9 @@ browser behavior.
 
 ## Running
 
-Requires Bash, Rust, Go, Ruby 4.0.10 with Bundler, Node.js 24+ with npm, uv,
+Requires Bash, Rust, Go, Ruby 4.0.10 with Bundler, Node.js 24+ with npm, uv 0.13.15+,
 the JDK and Maven pinned in `java/`, the .NET SDK pinned in `dotnet/global.json`,
-Docker, curl and jq. uv selects Python 3.15.2; PHP and Composer run in Docker,
+Docker, curl and jq. uv selects Python 3.15.3; PHP and Composer run in Docker,
 and so do the Rust and C++ probes (see Limitations).
 
 ```sh

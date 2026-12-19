@@ -2026,3 +2026,68 @@ The examples keep their SDK and toolchain pins, which the freshness check does n
 | `cargo xtask dependencies check --scope release` at `2026-12-12T09:41:38Z` | Exit 0 with 45 `CURRENT` lines |
 
 The Go, Java, .NET, Node.js, Python, PHP, Ruby and Active Storage suites also ran on their new pins while each ecosystem was updated, before the final runs above. The Active Storage rows and the govulncheck, Go module and npm audit rows ran on the final manifests but before a change to a test in `src/storage/catalog/sql.rs` and the documentation and snapshot edits; that change compiles only into tests, so the server they ran is unchanged. Both freshness checks ran with `GITHUB_TOKEN` set, and no manifest or lockfile changed after them.
+
+## Image digest refresh: 2026-12-19T13:47:25Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| node:24.24.0-trixie-slim | `sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7` | `sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6` | linux/amd64, linux/arm64 |
+| rust:1.100.1-slim-trixie | `sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578` | `sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819` | linux/amd64, linux/arm64 |
+| gcc:16.2.0-trixie | `sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2` | `sha256:ac62156e769ef6745079f7d0accc378a151e7cdd408af62df38d557ca3aa79b1` | linux/amd64 |
+| Debian snapshot for socat | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
+| Debian snapshot for musl | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
+| Debian snapshot for chromium | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
+
+## Refresh: 2026-12-19
+
+The [weekly run](https://github.com/shiroemons/gcs-mimic/actions/runs/50469371273) found a newer protoc and package and image updates. The local check at 13:46:14 UTC found 46 update lines and two Python deferrals. The Rust and GCC indexes changed again after the weekly run. The image table above records the digests used here.
+
+| Input | Previous | Adopted |
+| --- | --- | --- |
+| httpdate | 1.0.3 | 1.0.4 |
+| tonic, tonic-prost, tonic-build and tonic-prost-build | 0.14.10 | 0.14.11 |
+| protoc | 36.2 | [37.1](https://github.com/protocolbuffers/protobuf/releases/tag/v37.1) |
+| Go Storage, API and scorecard IAM | v1.71.1, v0.318.0, v1.15.1 | v1.72.0, v0.319.0, v1.16.0 |
+| Go genproto revision | `ec42e8b014cb` | `5f09e1c32006` |
+| Rust SDK Storage, Auth and object_store | 1.22.0, 1.19.0, 0.14.2 | 1.23.0, 1.20.0, 0.14.3 |
+| Rust scorecard GAX, IAM v1 and WKT | 1.15.0, 1.13.0, 1.11.0 | 1.16.0, 1.14.0, 1.12.0 |
+| Java Storage and scorecard Auth | 2.81.0, 1.60.0 | 2.82.0, 1.61.0 |
+| C++ Storage and CMake | 3.14.2, 4.5.1 | 3.15.0, 4.5.2 |
+| Node.js Storage, Auth and Testcontainers | 9.0.0, 11.4.0, 12.2.2 | 9.1.0, 11.4.1, 12.2.3 |
+| CPython and Python Storage | 3.15.2, 3.18.1 | 3.15.3, 3.18.2 |
+| PHP Storage, Composer and PHP | 2.8.0, 2.11.3, 8.5.13 | 2.8.1, 2.11.4, 8.5.14 |
+| Ruby Storage, including Rails Active Storage | 1.63.0 | 1.63.1 |
+
+The [snapshot](../../../compatibility/dependency-status.json) records sizes, hashes and revisions. The application lock also updates autocfg, block-buffer, cc, smallvec and tracing. The tonic crate and the [publishing revision's LICENSE](https://github.com/grpc/grpc-rust/blob/d993440cf0f035a86931e6f7dfaae35fbfe2eaa3/LICENSE) both match the notice supplied for tonic-prost and tonic-prost-build. Regenerating with protoc 37.1 adds only `clippy::double_must_use` to the three generated service modules. The vendored protobuf definitions stay unchanged.
+
+[uv 0.13.15](https://github.com/astral-sh/uv/releases/tag/0.13.15) added managed CPython 3.15.3 downloads. Both Python manifests now require at least that version. uv 0.14.0 installed 3.15.3 on macOS arm64, closing both exceptions. Testcontainers 12.2.3 dropped archiver, removing the need for the glob override. Both PHP locks update Guzzle 8.7.0 to 8.8.1 for [GHSA-jxpx-53gf-mvvw](https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw) and guzzlehttp/psr7 to 3.7.0.
+
+### Verification on 2026-12-19
+
+| Check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at 13:57:14 UTC | Exit 0, 147 `CURRENT`, fake-gcs-server v1.56.1 `PINNED_REFERENCE`, no updates or deferrals |
+| `cargo xtask dependencies check --scope release` at 13:58:04 UTC | Exit 0, 45 `CURRENT` |
+| Rust checks in `just check` | Host and cross-target lint passed. The 15 test binaries passed 4,265 tests and ignored one opt-in Pub/Sub emulator test. All four doctests passed. |
+| `cargo check --workspace --all-targets --locked` and `bash scripts/check-grpc-codegen.sh` | Passed, including the proto checksums and byte-for-byte regeneration |
+| `go mod verify` | Passed in go, sdk-tests/go and sdk-scorecard/go |
+| `composer audit --locked` | No advisories in either PHP lock |
+| `govulncheck -test ./...` with 1.8.0 | No vulnerabilities reported in go, go/sourceexport, sdk-tests/go or sdk-scorecard/go |
+| npm audit | No vulnerabilities reported in the three updated locks |
+| `go -C go test -race -count=1 ./cmd/sdk-guard` | Passed, including the session URL and foreign origin checks |
+| `GOTOOLCHAIN=go1.26.0 go -C go test -count=1 ./cmd/sdk-guard` | Passed on the minimum supported Go version |
+| `bash scripts/sdk-go.sh --with-rust` | 96 Go tests passed and the HTTPS-only V2 signing test skipped. Official Rust passed with 5 HTTP and 4 gRPC calls. Arrow passed with 6 HTTP and 5 gRPC calls. Neither client had a blocked request. |
+| `scripts/sdk-go.sh --with-ruby --with-node --with-python --with-php --with-clients` | The Go facade and source adapter, Ruby, Node.js on both majors, Python, PHP, Java and .NET on both frameworks passed. The HTTP run skipped HTTPS-only cases. The Rust stage failed before the guard change described below and passed in the separate run above. |
+| `GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby --with-node --with-python --with-php` | Passed, including Go V2 signing and the Node.js strict HTTPS cases |
+| `just check-active-storage-strict` | 10 passed, 0 failed |
+| `scripts/smoke-containers.sh --image <image> linux/arm64` and `just check-client-containers <image>` | The arm64 smoke test and Java, .NET and Node.js Testcontainers scenarios passed on the same image |
+| `just check-container linux/amd64` | Build and smoke test passed |
+| `scripts/strict-recipe-browser.sh` | Passed on the rebuilt Node image with the pinned Chromium |
+| `bash sdk-scorecard/test-score.sh` | Passed, including the case catalog, scoring and rejection of invalid evidence |
+| `bash sdk-scorecard/test-tls.sh` | All 32 TLS checks passed |
+| `bash sdk-scorecard/run.sh --out <scratch> gcs-mimic` | All 571 scored cases passed across nine SDKs. Ten cases lacked a public SDK API and were excluded. Both the core and full scores were 100. |
+| `bash scripts/test-grpc-codegen.sh` | Accepted matching sources and rejected changed inputs, stale code and leftover files |
+
+Rust Storage 1.23.0 validates the session URL against the SDK endpoint. The HTTP backend and the test guard listen on different loopback ports, so the original forced resumable upload failed with `ValidateUrlError(UnexpectedOrigin)`. The guard now checks the backend origin before returning the session under its own origin. The SDK still validates the URL and transfers the payload through the guard. No emulator listener or public URL behavior changed.

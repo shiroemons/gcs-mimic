@@ -1,7 +1,7 @@
 {
   "sdks": ["go", "ruby", "node", "php", "python", "java", "dotnet", "rust", "cpp"],
   "notes": {
-    "rust": "Bucket operations, object metadata updates and deletes, listings, rewrites and composes go through the StorageControl gRPC client (UpdateBucket and UpdateObject with field masks, never PATCH), because google-cloud-storage 1.22.0 has no JSON metadata API; uploads, downloads and signed requests use JSON and XML. A 412, 404 or 403 may therefore arrive as the matching gRPC status."
+    "rust": "Bucket operations, object metadata updates and deletes, listings, rewrites and composes go through the StorageControl gRPC client (UpdateBucket and UpdateObject with field masks, never PATCH), because google-cloud-storage 1.23.0 has no JSON metadata API; uploads, downloads and signed requests use JSON and XML. A 412, 404 or 403 may therefore arrive as the matching gRPC status."
   },
   "cases": [
     {"id": "bucket.create_get_delete", "area": "bucket", "sdks": "all",
@@ -39,7 +39,7 @@
      "variants": {"go": "Sets the policy when creating the bucket instead of updating it afterwards."}},
     {"id": "bucket.soft_delete_restore", "area": "bucket", "sdks": "all",
      "checks": ["a bucket created with a 604800-second soft-delete policy and then deleted returns 404 on a normal get", "a soft-deleted lookup finds it with the generation it had before deletion", "restoring that generation makes a normal get return it again"],
-     "unsupported": {"go": "cloud.google.com/go/storage v1.70.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)", "java": "google-cloud-storage 2.81.0 has no public API for restoring a soft-deleted bucket (Storage.restore takes only a BlobId)", "rust": "google-cloud-storage 1.22.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)", "cpp": "google-cloud-cpp 3.14.2 has no public API for restoring a soft-deleted bucket (Client has RestoreObject only)"},
+     "unsupported": {"go": "cloud.google.com/go/storage v1.72.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)", "java": "google-cloud-storage 2.82.0 has no public API for restoring a soft-deleted bucket (Storage.restore takes only a BlobId)", "rust": "google-cloud-storage 1.23.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)", "cpp": "google-cloud-cpp 3.15.0 has no public API for restoring a soft-deleted bucket (Client has RestoreObject only)"},
      "variants": {"node": "Finds the deleted bucket and its generation with storage.getBuckets({softDeleted: true, prefix}), because getMetadata takes neither softDeleted nor generation and Bucket ignores the ones BucketOptions declares."}},
     {"id": "bucket.autoclass", "area": "bucket", "sdks": "all",
      "checks": ["a bucket created with autoclass reads back with autoclass enabled"]},
@@ -51,13 +51,13 @@
      "variants": {"go": "Sets the one entry with DefaultObjectACL().Set, a PUT of that entry.", "python": "Saves the whole default object ACL list with a PATCH.", "ruby": "Inserts the entry with a POST.", "node": "Inserts the entry with acl.add, a POST.", "php": "Inserts the entry with Acl::add, a POST.", "java": "Saves the whole default object ACL list with Storage.update and setDefaultAcl, a PATCH.", "dotnet": "Saves the whole default object ACL list with PatchBucketAsync, a PATCH.", "rust": "Reads the default object ACL list, appends the entry and saves the whole list with UpdateBucket; the SDK has no ACL API.", "cpp": "Inserts the entry with CreateDefaultObjectAcl, a POST."}},
     {"id": "bucket.notifications", "area": "bucket", "sdks": "all",
      "checks": ["a created notification configuration is listed", "it can then be deleted"],
-     "unsupported": {"rust": "google-cloud-storage 1.22.0 has no public API for bucket notification configurations"}},
+     "unsupported": {"rust": "google-cloud-storage 1.23.0 has no public API for bucket notification configurations"}},
     {"id": "project.hmac_keys", "area": "bucket", "sdks": "all",
      "checks": ["creating a key returns an access ID and a non-empty secret", "the key can be set INACTIVE and then deleted"],
-     "unsupported": {"rust": "google-cloud-storage 1.22.0 has no public API for HMAC keys"}},
+     "unsupported": {"rust": "google-cloud-storage 1.23.0 has no public API for HMAC keys"}},
     {"id": "project.service_account", "area": "bucket", "sdks": "all",
      "checks": ["the project's service account email contains @"],
-     "unsupported": {"rust": "google-cloud-storage 1.22.0 has no public API for the project service account"}},
+     "unsupported": {"rust": "google-cloud-storage 1.23.0 has no public API for the project service account"}},
     {"id": "object.write_read_small", "area": "object", "sdks": "all",
      "checks": ["an object named dir/日本語 +%?.txt reads back its exact bytes"],
      "variants": {"cpp": "Uses InsertObject, a single request, because WriteObject is always resumable."}},
@@ -94,7 +94,7 @@
      "variants": {"cpp": "No public reader exposes object pages, so the probe counts them from the SDK's own rpc log; the counted items must add up to the listing."}},
     {"id": "object.list_offsets", "area": "object", "sdks": "all",
      "checks": ["over a, b, c and d, startOffset b and endOffset d list exactly b and c"],
-     "unsupported": {"ruby": "google-cloud-storage 1.63.0 has no public API for listing with start or end offsets (Bucket#files takes neither)"}},
+     "unsupported": {"ruby": "google-cloud-storage 1.63.1 has no public API for listing with start or end offsets (Bucket#files takes neither)"}},
     {"id": "object.list_match_glob", "area": "object", "sdks": "all",
      "checks": ["over x/a.txt, x/b.csv and y/c.txt, the glob **/*.txt lists exactly x/a.txt and y/c.txt"]},
     {"id": "object.copy_with_metadata", "area": "object", "sdks": "all",
@@ -147,7 +147,7 @@
      "variants": {"php": "Signed as for signed.v4_get, with the responseDisposition and responseType options."}},
     {"id": "signed.v2_get", "area": "signed", "sdks": "all",
      "checks": ["a V2 signed GET URL, sent unchanged, returns 200 and the object's bytes"],
-     "unsupported": {"rust": "google-cloud-storage 1.22.0 has no public API for V2 signed URLs"},
+     "unsupported": {"rust": "google-cloud-storage 1.23.0 has no public API for V2 signed URLs"},
      "variants": {"ruby": "Also asserts the URL authority.", "php": "Passes origin/bucket as bucketBoundHostname, which yields the path-style URL, and verifies the signature locally."}},
     {"id": "signed.post_policy_v4", "area": "signed", "sdks": "all",
      "checks": ["a form posted with the fields of a V4 POST policy returns 2xx", "the object then reads back the posted bytes"]},

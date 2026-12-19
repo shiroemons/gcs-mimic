@@ -27,7 +27,7 @@
 
 ## Go
 
-`cloud.google.com/go/storage` v1.71.1（[テスト（英語）](../../sdk-tests/go/README.md)）。
+`cloud.google.com/go/storage` v1.72.0（[テスト（英語）](../../sdk-tests/go/README.md)）。
 `STORAGE_EMULATOR_HOST=localhost:4443`があれば、通常の`storage.NewClient(ctx)`が認証を省いてエミュレーターに接続します。
 fake-gcs-serverでの設定がそのまま使えます。コードで指定する場合は次のとおりです。
 
@@ -49,7 +49,7 @@ TLSで接続する場合や、strictモードのトークンをSDKの認証情�
 
 ## Ruby
 
-`google-cloud-storage` 1.63.0（[テスト（英語）](../../sdk-tests/ruby/README.md)）:
+`google-cloud-storage` 1.63.1（[テスト（英語）](../../sdk-tests/ruby/README.md)）:
 
 ```ruby
 require "google/cloud/storage"
@@ -70,7 +70,7 @@ bucket = storage.create_bucket "demo-bucket"
 
 ## Node.js
 
-Node.js 24以降で`@google-cloud/storage` 9.0.0と8.4.0、および`google-auth-library`（[テスト（英語）](../../sdk-tests/node/README.md)）:
+Node.js 24以降で`@google-cloud/storage` 9.1.0と8.4.0、および`google-auth-library`（[テスト（英語）](../../sdk-tests/node/README.md)）:
 
 ```js
 import {Storage} from '@google-cloud/storage';
@@ -91,15 +91,15 @@ const storage = new Storage({
 Application Default Credentialsがある環境では、
 Googleから本物のアクセストークンを取得してエミュレータに送ります。
 
-9.0.0は`File#delete`と`Bucket#getFiles`に、それらのメソッドが宣言していない
+9.1.0は`File#delete`と`Bucket#getFiles`に、それらのメソッドが宣言していない
 クエリパラメータ（`responseType`、`validateStatus`、`autoPaginate`）を付けて送ります。
 Cloud Storageはこれを無視し、0.20.1以降のgcs-mimicも無視します。0.20.0は400を返します。
-また9.0.0は、`storage.bucket()`に渡した`userProject`を`getFiles`で送らなくなりました。
+また9.1.0は、`storage.bucket()`に渡した`userProject`を`getFiles`で送りません。
 呼び出しに直接渡してください。
 
 ## Python
 
-`google-cloud-storage` 3.18.1（[テスト（英語）](../../sdk-tests/python/README.md)）。
+`google-cloud-storage` 3.18.2（[テスト（英語）](../../sdk-tests/python/README.md)）。
 SDKがApplication Default Credentialsを探さないよう、`api_endpoint`と匿名の認証情報を渡します。
 テストでは`STORAGE_EMULATOR_HOST=http://localhost:4443`（スキーム付き）も設定しています。
 
@@ -116,7 +116,7 @@ client = storage.Client(
 
 ## PHP
 
-`google/cloud-storage` 2.8.0（[テスト（英語）](../../sdk-tests/php/README.md)）:
+`google/cloud-storage` 2.8.1（[テスト（英語）](../../sdk-tests/php/README.md)）:
 
 ```php
 use Google\Cloud\Core\AnonymousCredentials;
