@@ -3,15 +3,15 @@
 # context: docker build -f sdk-scorecard/cpp/Dockerfile sdk-scorecard
 # The official gcc image already carries the libcurl and OpenSSL development packages, so the
 # only OS package pinned here is socat; every library is a checksum-verified source archive.
-FROM gcc:16.2.0-trixie@sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2
+FROM gcc:16.2.0-trixie@sha256:ac62156e769ef6745079f7d0accc378a151e7cdd408af62df38d557ca3aa79b1
 ARG TARGETARCH
 # GCC 16 defaults to C++20; the SDK documents and tests C++17.
 ARG CXX_STD=17
 
 # Both archives are verified even though only the build architecture's one is unpacked, so a
 # changed upstream file fails every build instead of only the other architecture's.
-ADD --checksum=sha256:3bec208f11ed96c173032eeaf97937c54dd246acefee22acd7794a6b4e70d536 https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-aarch64.tar.gz /dl/cmake-arm64.tar.gz
-ADD --checksum=sha256:83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-x86_64.tar.gz /dl/cmake-amd64.tar.gz
+ADD --checksum=sha256:293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553 https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-aarch64.tar.gz /dl/cmake-arm64.tar.gz
+ADD --checksum=sha256:0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz /dl/cmake-amd64.tar.gz
 RUN mkdir -p /opt/cmake \
  && tar -xzf "/dl/cmake-${TARGETARCH}.tar.gz" -C /opt/cmake --strip-components=1 \
  && rm /dl/cmake-*.tar.gz
@@ -31,7 +31,7 @@ RUN mkdir /src && tar -xJf /dl/nlohmann-json.tar.xz -C /src --strip-components=1
  && cmake --build /build && cmake --install /build \
  && rm -rf /src /build /dl/nlohmann-json.tar.xz
 
-# google_cloud_cpp_common 3.14.2 includes <opentelemetry/...> headers unconditionally, even with
+# google_cloud_cpp_common 3.15.0 includes <opentelemetry/...> headers unconditionally, even with
 # the opentelemetry feature disabled; the header-only API satisfies them without the SDK.
 ADD --checksum=sha256:85aae7a42d7b71d17e510ddebc85db622d9078cc6d29cf9fb7373014b063859f https://github.com/open-telemetry/opentelemetry-cpp/archive/refs/tags/v1.30.0.tar.gz /dl/opentelemetry-cpp.tar.gz
 RUN mkdir /src && tar -xzf /dl/opentelemetry-cpp.tar.gz -C /src --strip-components=1 \
@@ -42,7 +42,7 @@ RUN mkdir /src && tar -xzf /dl/opentelemetry-cpp.tar.gz -C /src --strip-componen
 
 # "storage" alone also enables monitoring, trace, opentelemetry and universe_domain
 # (cmake/GoogleCloudCppFeatures.cmake), which require gRPC and Protobuf; the REST client does not.
-ADD --checksum=sha256:156895c3d3c11c78eac4881454715fef01837889bb2d19226b94d66545f53519 https://github.com/googleapis/google-cloud-cpp/archive/refs/tags/v3.14.2.tar.gz /dl/google-cloud-cpp.tar.gz
+ADD --checksum=sha256:b15f1a71a0e0083c353322cf4702299867ecbc0495e844be187b391ce17f049c https://github.com/googleapis/google-cloud-cpp/archive/refs/tags/v3.15.0.tar.gz /dl/google-cloud-cpp.tar.gz
 RUN mkdir /src && tar -xzf /dl/google-cloud-cpp.tar.gz -C /src --strip-components=1 \
  && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${CXX_STD} \
       -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
