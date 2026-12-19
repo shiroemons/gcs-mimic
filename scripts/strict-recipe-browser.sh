@@ -73,7 +73,7 @@ export GCSM_IMAGE=${GCSM_IMAGE:-gcs-mimic:local}
 export GCSM_PORT=0
 # Below the Linux ephemeral range, which Docker uses for the published port.
 export FRONTEND_PORT=${FRONTEND_PORT:-$((20000 + RANDOM % 12000))}
-browser_image=node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7
+browser_image=node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 peer_image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 project=gcs-mimic-strict-browser-$$
 container=$project-browser

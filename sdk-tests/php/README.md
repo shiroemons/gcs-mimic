@@ -3,7 +3,7 @@
 <!-- markdownlint-configure-file {"MD013": false} -->
 
 This suite drives gcs-mimic through the official PHP client,
-`google/cloud-storage` 2.8.0, over HTTP and HTTPS. It mirrors the
+`google/cloud-storage` 2.8.1, over HTTP and HTTPS. It mirrors the
 [Ruby suite](../ruby/README.md) journeys where the PHP SDK exposes them and
 records where it cannot. It covers the basic API milestone and local transport,
 not full PHP compatibility; the broader ledger rows stay `PARTIAL`.
@@ -12,16 +12,16 @@ not full PHP compatibility; the broader ledger rows stay `PARTIAL`.
 
 | Input | Pin |
 | --- | --- |
-| PHP SDK | `google/cloud-storage` 2.8.0 (source `e1c98bfd5f4af3bee8e3d7d20b7bdd1f55b25c27`), exact pin in `composer.json` |
+| PHP SDK | `google/cloud-storage` 2.8.1 (source `47930f711a77736884064e99ae2bd4d223bb5e06`), exact pin in `composer.json` |
 | Dependency graph | `composer.lock`, the same 26-package graph as `sdk-scorecard/php/composer.lock` (only the content hash differs) |
-| Runtime | Official `composer:2.11.3` image (PHP 8.5.13), pinned by manifest index digest `sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f` in `run.sh` |
+| Runtime | Official `composer:2.11.4` image (PHP 8.5.14), pinned by manifest index digest `sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` in `run.sh` |
 
 PHP is not required on the host: Composer and PHP run only in that container.
 The pin is identical to the one in `sdk-scorecard/run.sh`, whose digest the
 dependency freshness check already tracks.
 
-Verified on 2026-12-12 from official metadata: Packagist lists 2.8.0
-(2026-12-09) as the newest stable release, Apache-2.0, requiring PHP `^8.2`.
+Verified on 2026-12-19 from official metadata: Packagist lists 2.8.1
+(2026-12-16) as the newest stable release, Apache-2.0, requiring PHP `^8.2`.
 The package is Google-maintained and published from the active
 `googleapis/google-cloud-php` monorepo through the
 `googleapis/google-cloud-php-storage` split (not archived). The locked graph is
@@ -159,7 +159,7 @@ signer; signing never requests a token, and no bearer header is attached.
 - The V2 signer always emits `https://`. Against an HTTP endpoint the suite
   asserts that URL and does not send it (the case says so); V2 requests run
   only in the HTTPS profile. URLs are never rewritten after signing.
-- `Bucket::object()` documents a `softDeleted` option but 2.8.0 drops it; the
+- `Bucket::object()` documents a `softDeleted` option but 2.8.1 drops it; the
   suite passes `softDeleted` to `StorageObject::info()` instead.
 - `Lifecycle::clearRules()` leaves an empty PHP array that the SDK sends as
   `"lifecycle": []`. The native profile accepts it and leaves the rules

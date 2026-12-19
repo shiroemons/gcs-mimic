@@ -12,7 +12,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-snapshot=20261123T000000Z
+snapshot=20261218T000000Z
 chromium_version=156.0.8078.79-1~deb13u1
 
 install_from() {
