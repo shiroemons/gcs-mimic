@@ -1,0 +1,157 @@
+{
+  "buckets": {
+    "items": [
+      {
+        "etag": "CAE=",
+        "generation": "1797695523874695085",
+        "iamConfiguration": {
+          "bucketPolicyOnly": {
+            "enabled": false
+          },
+          "publicAccessPrevention": "inherited",
+          "uniformBucketLevelAccess": {
+            "enabled": false
+          }
+        },
+        "id": "plain",
+        "kind": "storage#bucket",
+        "location": "US",
+        "locationType": "multi-region",
+        "metageneration": "1",
+        "name": "plain",
+        "projectNumber": "930125985357",
+        "rpo": "DEFAULT",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/plain",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.874Z",
+        "updated": "2026-12-19T15:52:03.874Z"
+      },
+      {
+        "etag": "CAE=",
+        "generation": "1797695523856741126",
+        "iamConfiguration": {
+          "bucketPolicyOnly": {
+            "enabled": false
+          },
+          "publicAccessPrevention": "inherited",
+          "uniformBucketLevelAccess": {
+            "enabled": false
+          }
+        },
+        "id": "released",
+        "kind": "storage#bucket",
+        "location": "US",
+        "locationType": "multi-region",
+        "metageneration": "1",
+        "name": "released",
+        "projectNumber": "930125985357",
+        "rpo": "DEFAULT",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/released",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.856Z",
+        "updated": "2026-12-19T15:52:03.856Z",
+        "versioning": {
+          "enabled": true
+        }
+      }
+    ],
+    "kind": "storage#buckets"
+  },
+  "image": "ghcr.io/shiroemons/gcs-mimic@sha256:be92de0faed7c8e8528ee479dd882e1cae4c0f101936b45239c1ddf06ddc615f",
+  "plain": {
+    "items": [
+      {
+        "bucket": "plain",
+        "contentType": "application/octet-stream",
+        "crc32c": "xtIFFg==",
+        "etag": "CMHl+tjp35gDEAE=",
+        "generation": "1797695523959489",
+        "id": "plain/a.bin/1797695523959489",
+        "kind": "storage#object",
+        "md5Hash": "M2PsPK1l2X05YWz4bf8w5A==",
+        "mediaLink": "http://127.0.0.1:14480/download/storage/v1/b/plain/o/a.bin?generation=1797695523959489&alt=media",
+        "metageneration": "1",
+        "name": "a.bin",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/plain/o/a.bin",
+        "size": "11",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.959Z",
+        "timeFinalized": "2026-12-19T15:52:03.959Z",
+        "timeStorageClassUpdated": "2026-12-19T15:52:03.959Z",
+        "updated": "2026-12-19T15:52:03.959Z"
+      }
+    ],
+    "kind": "storage#objects"
+  },
+  "released": {
+    "items": [
+      {
+        "bucket": "released",
+        "contentType": "text/plain",
+        "crc32c": "PsIpqA==",
+        "etag": "CKz99tjp35gDEAE=",
+        "generation": "1797695523897004",
+        "id": "released/dir/hello.txt/1797695523897004",
+        "kind": "storage#object",
+        "md5Hash": "gL0NorkpUON0M6xJ6qdRMQ==",
+        "mediaLink": "http://127.0.0.1:14480/download/storage/v1/b/released/o/dir%2Fhello.txt?generation=1797695523897004&alt=media",
+        "metageneration": "1",
+        "name": "dir/hello.txt",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/released/o/dir%2Fhello.txt",
+        "size": "16",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.897Z",
+        "timeDeleted": "2026-12-19T15:52:03.915Z",
+        "timeFinalized": "2026-12-19T15:52:03.897Z",
+        "timeStorageClassUpdated": "2026-12-19T15:52:03.897Z",
+        "updated": "2026-12-19T15:52:03.897Z"
+      },
+      {
+        "bucket": "released",
+        "cacheControl": "no-cache",
+        "contentType": "text/plain",
+        "crc32c": "tZgLSQ==",
+        "etag": "COmK+Njp35gDEAI=",
+        "generation": "1797695523915113",
+        "id": "released/dir/hello.txt/1797695523915113",
+        "kind": "storage#object",
+        "md5Hash": "hbALb+mwTXt4RohkK4UvFA==",
+        "mediaLink": "http://127.0.0.1:14480/download/storage/v1/b/released/o/dir%2Fhello.txt?generation=1797695523915113&alt=media",
+        "metadata": {
+          "origin": "released"
+        },
+        "metageneration": "2",
+        "name": "dir/hello.txt",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/released/o/dir%2Fhello.txt",
+        "size": "17",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.915Z",
+        "timeFinalized": "2026-12-19T15:52:03.915Z",
+        "timeStorageClassUpdated": "2026-12-19T15:52:03.915Z",
+        "updated": "2026-12-19T15:52:03.927Z"
+      },
+      {
+        "bucket": "released",
+        "contentType": "text/plain",
+        "crc32c": "XFLi/A==",
+        "etag": "CNvo+djp35gDEAE=",
+        "generation": "1797695523943515",
+        "id": "released/日本語 file.txt/1797695523943515",
+        "kind": "storage#object",
+        "md5Hash": "9V0KLL4FP5PUmjgF7l7T2w==",
+        "mediaLink": "http://127.0.0.1:14480/download/storage/v1/b/released/o/%E6%97%A5%E6%9C%AC%E8%AA%9E%20file.txt?generation=1797695523943515&alt=media",
+        "metageneration": "1",
+        "name": "日本語 file.txt",
+        "selfLink": "http://127.0.0.1:14480/storage/v1/b/released/o/%E6%97%A5%E6%9C%AC%E8%AA%9E%20file.txt",
+        "size": "12",
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-12-19T15:52:03.943Z",
+        "timeFinalized": "2026-12-19T15:52:03.943Z",
+        "timeStorageClassUpdated": "2026-12-19T15:52:03.943Z",
+        "updated": "2026-12-19T15:52:03.943Z"
+      }
+    ],
+    "kind": "storage#objects"
+  },
+  "version": "1.0.2"
+}
