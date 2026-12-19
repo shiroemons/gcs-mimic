@@ -40,14 +40,14 @@ struct SuppliedLicense {
 }
 
 const SUPPLIED_LICENSES: [SuppliedLicense; 3] = [
-    // tonic 0.14.10 packages the same repository-root LICENSE verbatim.
+    // tonic 0.14.11 packages the same repository-root LICENSE verbatim.
     SuppliedLicense {
         crates: &["tonic-prost", "tonic-prost-build"],
-        version: "0.14.10",
+        version: "0.14.11",
         repository: "grpc/grpc-rust",
-        revision: "d58edc2d0013a5a8644209555423416ce4594202",
+        revision: "d993440cf0f035a86931e6f7dfaae35fbfe2eaa3",
         upstream_file: "LICENSE",
-        path: "distribution/notices/grpc-rust-d58edc2d/LICENSE",
+        path: "distribution/notices/grpc-rust-d993440c/LICENSE",
     },
     // The revision is the one the crate's .cargo_vcs_info.json names.
     SuppliedLicense {
