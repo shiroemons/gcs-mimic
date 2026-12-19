@@ -11,7 +11,7 @@
 ## 準備
 
 macOSまたはLinuxで、Bash、just 1.56.0以降、rustup、Go、jq、curl、
-Node.js 24以降（npm付き）、uv 0.13.6以降を使います。
+Node.js 24以降（npm付き）、uv 0.13.15以降を使います。
 Ruby・Bundler・gemは[SDKテストの指定バージョン](../../sdk-tests/ruby/README.md)を
 揃えてください。PythonはuvがPython SDKテスト用の指定バージョンを用意するので、
 別途インストールする必要はありません。PHP SDKテストはDocker上で動くので、PHPも不要です。
@@ -116,8 +116,8 @@ protocの固定値は`src/grpc/codegen/protoc.json`で管理し、週次検査�
 依存はprost・prost-types・tonic・tonic-prostだけです。手書きの`Cargo.toml`と`lib.rs`以外は生成物なので、
 比較ではこの2つを除きます。protobufのmapはすべて`BTreeMap`で生成するため、エンコード結果のエントリはキー順に並びます。
 ローカルでは`bash scripts/test-grpc-codegen.sh`でハッシュ不一致・生成物のずれの拒否を確認し、
-protoc 36.2を用意して`CARGO_BUILD_JOBS=4 bash scripts/check-grpc-codegen.sh`で実際に再生成します。
-固定版と配布アーカイブのSHA-256は2026-11-04に公式リリースで確認しています。
+protoc 37.1を用意して`CARGO_BUILD_JOBS=4 bash scripts/check-grpc-codegen.sh`で実際に再生成します。
+固定版と配布アーカイブのSHA-256は2026-12-19に公式リリースで確認しています。
 
 ## コンテナ検証だけ実行する
 

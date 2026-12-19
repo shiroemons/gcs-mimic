@@ -38,7 +38,9 @@ and selected HTTP backend are accepted as HTTP origins; relative h2c requests
 must match the frontdoor authority and use the fixed gRPC backend. Eight active
 requests and bounded copy buffers limit forwarding. CONNECT, foreign origins
 and metadata destinations are rejected, and the wrapper fails on guard bypass.
-Eleven Go guard tests plus two subcases pass with the race detector. This is a
+For resumable uploads through the frontdoor, the guard requires the HTTP
+backend's origin in the successful initiation response and presents the same
+session under the frontdoor origin, as Rust Storage 1.23.0 requires. This is a
 client-harness boundary, not an OS network sandbox or a combined product
 listener. The product's JSON and gRPC listeners remain separate; the frontdoor
 reaches the gRPC backend in plaintext.

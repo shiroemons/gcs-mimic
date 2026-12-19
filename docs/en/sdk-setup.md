@@ -30,7 +30,7 @@ The versions are those pinned by the repository's SDK tests and the
 
 ## Go
 
-`cloud.google.com/go/storage` v1.71.1 ([tests](../../sdk-tests/go/README.md)).
+`cloud.google.com/go/storage` v1.72.0 ([tests](../../sdk-tests/go/README.md)).
 With `STORAGE_EMULATOR_HOST=localhost:4443`, a plain `storage.NewClient(ctx)`
 skips authentication and uses the emulator, so a fake-gcs-server setup works
 unchanged. To configure it in code:
@@ -55,7 +55,7 @@ credentials, see [gRPC over TLS](slices/grpc-tls.md#go).
 
 ## Ruby
 
-`google-cloud-storage` 1.63.0 ([tests](../../sdk-tests/ruby/README.md)):
+`google-cloud-storage` 1.63.1 ([tests](../../sdk-tests/ruby/README.md)):
 
 ```ruby
 require "google/cloud/storage"
@@ -78,7 +78,7 @@ setup, Rails in containers, CI and what is verified.
 
 ## Node.js
 
-`@google-cloud/storage` 9.0.0 and 8.4.0 on Node.js 24 or later
+`@google-cloud/storage` 9.1.0 and 8.4.0 on Node.js 24 or later
 ([tests](../../sdk-tests/node/README.md)), with `google-auth-library`:
 
 ```js
@@ -99,16 +99,16 @@ client: without `authClient` it fails with `Could not load the default
 credentials`, or, where Application Default Credentials exist, fetches a real
 access token from Google and sends it to the emulator.
 
-9.0.0 sends `File#delete` and `Bucket#getFiles` with query parameters those
+9.1.0 sends `File#delete` and `Bucket#getFiles` with query parameters those
 methods do not declare (`responseType`, `validateStatus`, `autoPaginate`).
 Cloud Storage ignores them, and so does gcs-mimic since 0.20.1; 0.20.0 answers
-400. 9.0.0 also stopped sending a `userProject` given to `storage.bucket()` on
+400. 9.1.0 also omits a `userProject` given to `storage.bucket()` on
 `getFiles`; gcs-mimic ignores `userProject` on every request, so this changes
 nothing locally.
 
 ## Python
 
-`google-cloud-storage` 3.18.1 ([tests](../../sdk-tests/python/README.md)).
+`google-cloud-storage` 3.18.2 ([tests](../../sdk-tests/python/README.md)).
 Pass `api_endpoint` and anonymous credentials, so that the SDK does not look
 for Application Default Credentials. The tests also set
 `STORAGE_EMULATOR_HOST=http://localhost:4443`, with the scheme.
@@ -126,7 +126,7 @@ client = storage.Client(
 
 ## PHP
 
-`google/cloud-storage` 2.8.0 ([tests](../../sdk-tests/php/README.md)):
+`google/cloud-storage` 2.8.1 ([tests](../../sdk-tests/php/README.md)):
 
 ```php
 use Google\Cloud\Core\AnonymousCredentials;
@@ -141,16 +141,16 @@ $storage = new StorageClient([
 
 ## Java, .NET and Rust
 
-The scorecard also runs Java `google-cloud-storage` 2.81.0 (Java 17 or newer),
+The scorecard also runs Java `google-cloud-storage` 2.82.0 (Java 17 or newer),
 .NET `Google.Cloud.Storage.V1` 5.1.0 (.NET SDK 11.0.101, `net11.0`), and Rust
-`google-cloud-storage` 1.22.0 with Apache Arrow's `object_store` 0.14.2. Their
+`google-cloud-storage` 1.23.0 with Apache Arrow's `object_store` 0.14.3. Their
 client settings are in the [Java](../../sdk-tests/java/README.md),
 [.NET](../../sdk-tests/dotnet/README.md) and [Rust](../../sdk-tests/rust/README.md)
 test READMEs.
 
 ## C++
 
-The scorecard runs google-cloud-cpp 3.14.2, built from source with GCC 16.2.0
+The scorecard runs google-cloud-cpp 3.15.0, built from source with GCC 16.2.0
 for its REST transport only, so no gRPC listener is needed. The
 [C++ example](../../examples/cpp/README.md) builds the same SDK in Docker and
 shows the client options; `CLOUD_STORAGE_EMULATOR_ENDPOINT`, when set,
