@@ -2,7 +2,7 @@
 # Builds the C++ example with the official Cloud Storage SDK. The SDK has no binary package, so
 # it is built here from checksum-verified source archives, with the versions and steps of
 # sdk-scorecard/cpp/Dockerfile; identical steps share Docker's build cache with the scorecard.
-FROM gcc:16.2.0-trixie@sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2
+FROM gcc:16.2.0-trixie@sha256:5fa3bd5cc4862b6dc4c9ed6903ed81affc054a9626eb6d84bbf81b9e25a43d6c
 ARG TARGETARCH
 # GCC 16 defaults to C++20; the SDK documents and tests C++17.
 ARG CXX_STD=17

@@ -254,7 +254,7 @@
     "apt_packages": [
       {
         "name": "socat", "release_input": false, "suite": "trixie", "version": "1.8.0.3-1+deb13u1",
-        "snapshot": "20261123T000000Z",
+        "snapshot": "20261218T000000Z",
         "script": "sdk-scorecard/install-socat.sh",
         "callers": ["sdk-scorecard/run.sh", "sdk-scorecard/test-tls.sh", "sdk-scorecard/cpp/Dockerfile"],
         "purpose": "Development-only loopback forwarder inside the digest-pinned Rust and gcc images, so the Rust and C++ scorecard probes keep loopback URLs, Host headers and signatures. run.sh and test-tls.sh run the script in the Rust image; sdk-scorecard/cpp/Dockerfile runs it from a read-only bind mount at the same /app path while building the C++ probe image and installs no package itself. apt reads the snapshot.debian.org archive for the timestamp the Rust image itself was built from, so socat and its dependencies are identical on every run. On 2026-11-15 that was also the Debian base of the pinned gcc image (debian.sh epoch 1793827419, 20261104T212339Z, on both platforms); from 2026-11-24 the Rust image names 20261123T000000Z while the gcc image stays on its 20261104T212339Z base; the freshness check compares the version with Debian trixie and verifies the script records the same pin.",
@@ -262,7 +262,7 @@
       },
       {
         "name": "musl", "release_input": true, "suite": "trixie", "version": "1.2.5-3.1~deb13u1",
-        "snapshot": "20261123T000000Z",
+        "snapshot": "20261218T000000Z",
         "script": "scripts/install-musl-tools.sh",
         "callers": ["Dockerfile"],
         "purpose": "Release build input: musl-tools, musl-dev and musl from the Debian musl source package give the Dockerfile's build stage musl-gcc, which compiles the C dependencies and links the static container binary. The Dockerfile bind-mounts the script read-only at /app; apt reads the snapshot.debian.org archive for the timestamp the Rust image itself was built from, and the freshness check compares the version with Debian trixie.",
@@ -270,7 +270,7 @@
       },
       {
         "name": "chromium", "release_input": false, "suite": "trixie", "version": "156.0.8078.79-1~deb13u1",
-        "snapshot": "20261123T000000Z",
+        "snapshot": "20261218T000000Z",
         "script": "scripts/install-chromium.sh",
         "callers": ["scripts/strict-recipe-browser.sh"],
         "purpose": "Development-only browser for the strict local recipe check, inside the digest-pinned Node image. The snapshot's trixie suite carries this version; builds only in trixie-security are not compared.",
@@ -281,10 +281,10 @@
       {
         "repository": "library/node", "reference": "node:24.24.0-trixie-slim", "release_input": false,
         "tag": "24.24.0-trixie-slim", "latest_tag": "24-trixie-slim",
-        "digest": "sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7",
+        "digest": "sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6",
         "platforms": {
-          "linux/amd64": "sha256:ab7098609c8cae66ca95e00e2c3b535cf5993d3e0755da2ff62a7c08b1e24183",
-          "linux/arm64": "sha256:454ef1d375b05551f9bab6f58e15374378520f8deb378ecfd25ec3c4d384acfc"
+          "linux/amd64": "sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb",
+          "linux/arm64": "sha256:9f7e96684f3146f7232caa302555b8a53d7ae7354f041d5425ca62fcbe47e1ed"
         },
         "source_url": "https://github.com/nodejs/docker-node",
         "purpose": "Test-only Node and Debian base for the browser in scripts/strict-recipe-browser.sh; not shipped in the runtime image.",
@@ -309,13 +309,13 @@
         "tag": "1.100.1-slim-trixie", "latest_tag": "slim-trixie", "stable_codename": "trixie",
         "stable_source_url": "https://deb.debian.org/debian/dists/stable/Release",
         "stable_codename_note": "The scratch runtime has no Debian base, so this build image carries the Debian stable codename check: a newer stable generation is detected even though the slim-trixie alias stays on Debian 13.",
-        "digest": "sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578",
-        "latest_verified_digest": "sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578",
+        "digest": "sha256:2dcae5f6b8f712a0701afecfd47bffbfed808e1ed79010ef8b0df4e8dd8ee3e7",
+        "latest_verified_digest": "sha256:2dcae5f6b8f712a0701afecfd47bffbfed808e1ed79010ef8b0df4e8dd8ee3e7",
         "verification_status": "ADOPTED",
         "update_scope": "Registry inspection on 2026-12-01 at 02:07Z found the 1.100.1-slim-trixie index rebuilt under its unchanged tag to add a linux/riscv64 image; the linux/amd64 and linux/arm64 platform digests below and every other platform manifest are unchanged, slim-trixie names the same index, and the Debian snapshot stays 20261123T000000Z. See docs/en/evidence/dependency-refresh.md#image-digest-refresh-2026-12-01t020726z. Earlier that day: registry inspection found rust:1.100.1-slim-trixie, published 2026-11-30T22:46Z, whose linux/amd64 and linux/arm64 images are also those of slim-trixie, and both report rustc 1.100.1 (20ddd0171 2026-11-25). The index has no linux/riscv64 image yet, a platform the project does not declare. Both platform images still record the Debian snapshot 20261123T000000Z, so the musl, socat and chromium pins are unchanged. Rust 1.100.1 builds its musl targets with musl 1.2.5, as 1.100.0 did, so the bundled musl notice and source archive stay the same. See docs/en/evidence/dependency-refresh.md#rust-11001. Earlier: registry inspection on 2026-11-24 found the 1.100.0-slim-trixie index rebuilt on Debian 13.8: its new linux/amd64 and linux/arm64 images, created at 05:04Z and 05:19Z, still carry Rust 1.100.0 and record the Debian snapshot 20261123T000000Z, so the musl, socat and chromium snapshot timestamps advance to it. That snapshot keeps musl 1.2.5-3.1~deb13u1 and socat 1.8.0.3-1+deb13u1, and its trixie suite carries chromium 156.0.8078.79-1~deb13u1, which the browser check adopts. See docs/en/evidence/dependency-refresh.md#refresh-2026-11-24-after-0280. Earlier: registry inspection on 2026-11-18 found the 1.100.0-slim-trixie index rebuilt to add a linux/riscv64 image and its attestation; the linux/amd64 and linux/arm64 platform digests below and every other platform manifest are unchanged, so the musl and socat snapshot timestamps stay the same. See docs/en/evidence/dependency-refresh.md#refresh-2026-11-18-before-0260. Earlier: registry inspection on 2026-11-13 found rust:1.100.0-slim-trixie, whose linux/amd64 and linux/arm64 images are also those of slim-trixie, and both report rustc 1.100.0 (0ef1bc386 2026-11-09). Both platform images still record the Debian snapshot 20261104T212339Z, so the musl and socat pins are unchanged. Rust 1.100.0 builds its musl targets with musl 1.2.5, as 1.99.1 did, so the bundled musl notice and source archive stay the same. See docs/en/evidence/dependency-refresh.md#rust-11000. Earlier: registry inspection on 2026-11-06 found the 1.99.1-slim-trixie and slim-trixie index rebuilt with new linux/amd64 and linux/arm64 platform digests (images created 2026-11-05). Rust stays 1.99.1; both platform images record the Debian snapshot 20261104T212339Z, so the musl and socat snapshot timestamps advance to it while the package versions stay the same. See docs/en/evidence/dependency-refresh.md#refresh-2026-11-06. Earlier: registry inspection on 2026-11-05 found the 1.99.1-slim-trixie and slim-trixie index rebuilt again with only the linux/riscv64 image and its attestation changed; the linux/amd64 and linux/arm64 platform digests below are unchanged, so the musl and socat snapshot timestamps stay the same. See docs/en/evidence/dependency-refresh.md#refresh-2026-11-05. Earlier: registry inspection on 2026-11-04 found a rebuilt index for both 1.99.1-slim-trixie and slim-trixie (created 2026-11-03, docker-rust revision f6c59bee4a6e34a154c2122895ecd7833507f705) with new linux/amd64 and linux/arm64 platform digests. Rust stays 1.99.1 and both platform images still record the Debian snapshot 20261027T000000Z, so the socat snapshot timestamp is unchanged. The Foundation checks container jobs build and smoke-test both platforms from this digest.",
         "platforms": {
-          "linux/amd64": "sha256:6a8589f7477584a6dc4e8a573a3469fd8ce973e6c8124089da5bf37820d1c780",
-          "linux/arm64": "sha256:4e4881bdd28ccff20817061dbc2a2d40c1086887ef3a28f9255020012b9a241c"
+          "linux/amd64": "sha256:997d77b94b731f0a9fb2ece9f9f7619dd524f7239b141e6d5d6b39ef1b218a1b",
+          "linux/arm64": "sha256:de6997d7496093a3ba5a241f4d79b61a444dce2095d81c90695c8fe866da29e7"
         },
         "source_url": "https://hub.docker.com/v2/repositories/library/rust/tags/1.100.1-slim-trixie"
       },
@@ -334,7 +334,7 @@
       {
         "repository": "library/gcc", "reference": "gcc:16.2.0-trixie", "release_input": false,
         "tag": "16.2.0-trixie", "latest_tag": "trixie",
-        "digest": "sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2",
+        "digest": "sha256:5fa3bd5cc4862b6dc4c9ed6903ed81affc054a9626eb6d84bbf81b9e25a43d6c",
         "platforms": {
           "linux/amd64": "sha256:e39ae7249417fb9ffc7a0dde6c830297a69184af2fe02994a57bf3c292ec57e2",
           "linux/arm64": "sha256:a6e104c70d8e4cdde9b517261fc864ccd7ea924393a88da95666e36e7a4fc207"

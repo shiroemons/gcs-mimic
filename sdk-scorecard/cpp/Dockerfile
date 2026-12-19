@@ -3,7 +3,7 @@
 # context: docker build -f sdk-scorecard/cpp/Dockerfile sdk-scorecard
 # The official gcc image already carries the libcurl and OpenSSL development packages, so the
 # only OS package pinned here is socat; every library is a checksum-verified source archive.
-FROM gcc:16.2.0-trixie@sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2
+FROM gcc:16.2.0-trixie@sha256:5fa3bd5cc4862b6dc4c9ed6903ed81affc054a9626eb6d84bbf81b9e25a43d6c
 ARG TARGETARCH
 # GCC 16 defaults to C++20; the SDK documents and tests C++17.
 ARG CXX_STD=17

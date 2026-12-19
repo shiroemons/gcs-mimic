@@ -2,7 +2,7 @@
 # Each stage copies an input just before the first step that reads it, least frequently changed
 # first. A server edit reuses the toolchain, the downloaded crates and the compiled dependencies,
 # and the server and its notices build in separate stages, so neither invalidates the other.
-FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS deps
+FROM rust:1.100.1-slim-trixie@sha256:2dcae5f6b8f712a0701afecfd47bffbfed808e1ed79010ef8b0df4e8dd8ee3e7 AS deps
 WORKDIR /build
 RUN --mount=type=bind,source=scripts/install-musl-tools.sh,target=/app/scripts/install-musl-tools.sh \
     /app/scripts/install-musl-tools.sh

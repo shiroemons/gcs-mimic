@@ -2026,3 +2026,16 @@ The examples keep their SDK and toolchain pins, which the freshness check does n
 | `cargo xtask dependencies check --scope release` at `2026-12-12T09:41:38Z` | Exit 0 with 45 `CURRENT` lines |
 
 The Go, Java, .NET, Node.js, Python, PHP, Ruby and Active Storage suites also ran on their new pins while each ecosystem was updated, before the final runs above. The Active Storage rows and the govulncheck, Go module and npm audit rows ran on the final manifests but before a change to a test in `src/storage/catalog/sql.rs` and the documentation and snapshot edits; that change compiles only into tests, so the server they ran is unchanged. Both freshness checks ran with `GITHUB_TOKEN` set, and no manifest or lockfile changed after them.
+
+## Image digest refresh: 2026-12-19T09:13:02Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| node:24.24.0-trixie-slim | `sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7` | `sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6` | linux/amd64, linux/arm64 |
+| rust:1.100.1-slim-trixie | `sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578` | `sha256:2dcae5f6b8f712a0701afecfd47bffbfed808e1ed79010ef8b0df4e8dd8ee3e7` | linux/amd64, linux/arm64 |
+| gcc:16.2.0-trixie | `sha256:ddbf0b2335b96f448abc6cbeec972da9b02a6ea9015b81445596d86bde4dcea2` | `sha256:5fa3bd5cc4862b6dc4c9ed6903ed81affc054a9626eb6d84bbf81b9e25a43d6c` | None on the declared platforms |
+| Debian snapshot for socat | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
+| Debian snapshot for musl | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
+| Debian snapshot for chromium | `20261123T000000Z` | `20261218T000000Z` | Read from the new image |
