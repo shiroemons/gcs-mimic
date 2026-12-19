@@ -80,7 +80,8 @@ On 2026-11-18, `cargo test --locked --offline --lib grpc::` passed 255 tests, th
 
 Verified 2026-10-27: [Storage v2 proto](https://github.com/googleapis/googleapis/blob/933dd1be8180a22bca2dc473b53d4f4297ee3b0c/google/storage/v2/storage.proto), googleapis commit `933dd1be8180a22bca2dc473b53d4f4297ee3b0c`, Storage SHA-256 `a0df6132967b97a89be248f1f24d277ee8df8f8d885db1d4af6249469ff0c1cf`. Every google/api, google/iam/v1, google/rpc and google/type import is from that same commit. Googleapis does not vendor the well-known google/protobuf files; those use [protobuf v36.2](https://github.com/protocolbuffers/protobuf/tree/2c74169b34066ceb8ddb6b882fcb3fb32d737a55), commit `2c74169b34066ceb8ddb6b882fcb3fb32d737a55`, matching the regeneration compiler `libprotoc 36.2`. All 21 proto digests are in `src/grpc/proto/SHA256SUMS`; upstream licenses are alongside them. `compatibility/upstream/source-manifest.json` connects these pins to the committed generated sources.
 
-From the repository root, with protoc 36.2 installed only for regeneration:
+For regeneration, use the [currently pinned protoc](../development.md#protobuf-generation-checks)
+with the vendored definitions above. Run these commands from the repository root.
 
 ```sh
 shasum -a 256 -c src/grpc/proto/SHA256SUMS
