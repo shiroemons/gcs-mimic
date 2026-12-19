@@ -358,14 +358,15 @@ gcs-mimic、fake-gcs-server、gcp-storage-emulatorはCloud Storageだけをエ�
 
 | | gcs-mimic | fake-gcs-server | gcp-storage-emulator | floci-gcp |
 | --- | --- | --- | --- | --- |
-| イメージ（圧縮、linux/amd64） | 8.3 MB | 25.4 MB | 48.8 MB | 70.6 MB |
-| メモリ（待機時→1,000オブジェクト読み取り後） | 10.4→34.7 MiB | 33.9→59.6 MiB | 27.3→32.0 MiB | 111.3→317.7 MiB |
-| メモリ上限512 MiBのコンテナへの1 GiB・4 GiBのアップロード | 保存できた（RSSは最大19.5 MiB） | メモリ不足で強制終了 | メモリ不足で強制終了 | 拒否または失敗 |
+| バージョン | 1.0.2 | 1.56.1 | v2026.07.19 | 0.16.0 |
+| イメージ（圧縮、linux/amd64） | 8.3 MB | 25.4 MB | 48.8 MB | 77.2 MB |
+| メモリ（待機時→1,000オブジェクト読み取り後） | 10.3→35.5 MiB | 33.9→59.6 MiB | 27.3→32.0 MiB | 123.2→329.7 MiB |
+| メモリ上限512 MiBのコンテナへの1 GiB・4 GiBのアップロード | 保存できた（最大RSS 17.7 MiB） | メモリ不足で強制終了 | メモリ不足で強制終了 | 拒否または失敗 |
 
-2026-12-01に1.0.0、1.56.1、v2026.07.19、0.14.0をApple siliconのMac 1台のDocker上で測定しました。最新のイメージサイズは冒頭のバッジで確認できます。
-メモリの行では、各サーバーのオブジェクトは1,000個までです。floci-gcpは`hybrid`モードで動かしました。オブジェクトをメモリに持ってバックグラウンドでディスクへ書き出すため、メモリは保存量に応じて増えます。メモリはプロセスのRSSで、3回の中央値です。
-アップロードの行では、各ファイルを1リクエストで送る方法と、16 MiBずつresumableで送る方法を試しました。gcs-mimicは、メモリ上限128 MiBのコンテナでも4 GiBを保存できました。floci-gcpは512 MiBを超える本文を拒否し、resumableでは途中で失敗するか強制終了しました。
-[測定条件と全結果（英語）](../en/evidence/product-comparison-1.0.0.md)を参照してください。
+[2026-12-19の測定（英語）](../en/evidence/product-comparison-1.0.2.md)ではgcs-mimicとfloci-gcpを対象にしました。バージョンが変わっていない2製品は[2026-12-01の測定結果（英語）](../en/evidence/product-comparison-1.0.0.md)を使っています。
+いずれもApple siliconのMacでDockerを使い、100 KiBのオブジェクト1,000個を対象にプロセスのRSSを3回測定して中央値を取りました。floci-gcpはオブジェクトをメモリに保持し、バックグラウンドでディスクへ書き出す`hybrid`モードで動かしました。
+
+各ファイルを1リクエストで送る方法と、16 MiBずつ分割して送る方法を試しました。gcs-mimicはメモリ上限128 MiBでも両方式で4 GiBを保存できました。floci-gcpは一括送信ではどちらも413を返し、分割送信ではそれぞれ192 MiB、224 MiBを受け取った後に失敗しました。
 
 ### 機能の比較
 
@@ -382,7 +383,7 @@ gcs-mimic、fake-gcs-server、gcp-storage-emulatorはCloud Storageだけをエ�
 | APIで保存した本体を再起動後も保持 | ✅ | ✅ ファイル方式 | ✅ ディスク方式 | ✅ hybridモード |
 | APIの保存内容をバケット・ファイルとして見る | ❌ 不透明な保存 | ✅ ファイル方式 | ✅ ディスク方式 | ❌ |
 | バケット・オブジェクトの初期ファイル読込 | ✅ 起動時、稼働中の監視、または明示的なreseed | ✅ 起動・reseed | ❌ | ◐ 起動時フックのスクリプト |
-| JSON APIの既定CORS | ✅ | ✅ | ❌ | ❌ |
+| JSON APIの既定CORS | ✅ | ✅ | ❌ | ✅ |
 | バケットごとのXML CORSを強制 | ✅ | ❌ | ❌ | ✅ |
 | 署名URLでのアップロード・ダウンロード | ✅ | ✅ | ✅ | ✅ |
 | V4 RSA署名と期限を検証 | ✅ | ❌ | ❌ | ◐ 期限のみ |
@@ -391,13 +392,15 @@ gcs-mimic、fake-gcs-server、gcp-storage-emulatorはCloud Storageだけをエ�
 | 比較対象の旧Storage v1 gRPC RPC | ✅ | ◐ 最初のアップロードメッセージのみ | ❌ | ❌ |
 | 公開Dockerイメージ | ✅ GHCR・Docker Hub | ✅ | ✅ | ✅ Docker Hub |
 
-比較対象はfake-gcs-server`v1.56.1`、gcp-storage-emulator`v2026.07.19`、floci-gcp`0.13.0`です。
-gRPCの行は一部のRPCが対象です。
-[機能比較](feature-comparison.md)、[floci-gcpの確認結果（英語）](../en/evidence/floci-gcp-comparison.md)、[詳細な機能表](feature-matrix.md)を参照してください。
+今回は[gcs-mimic 1.0.2とfloci-gcp 0.16.0の動作を確認](../en/evidence/product-comparison-1.0.2.md#feature-comparison)しました。
+fake-gcs-server v1.56.1とgcp-storage-emulator v2026.07.19は[前回の比較結果](feature-comparison.md)を使っています。
+gRPCの行は一部のRPCが対象です。[詳細な機能表](feature-matrix.md)も参照してください。
 
 ### SDKスコアカード
 
-公式SDKごとに、同じ操作を4つのエミュレーターで実行します（[詳細（英語）](../../sdk-scorecard/README.md)）。
+各列で[検証する操作と採点方法（英語）](../../sdk-scorecard/README.md)は共通です。
+[2026-12-19の測定](../../sdk-scorecard/results/2026-12-19/summary.md)では新しいSDKでgcs-mimic 1.0.2とfloci-gcp 0.16.0を検証しました。
+fake-gcs-serverとgcp-storage-emulatorはバージョンが変わっていないため、[2026-12-01の結果](../../sdk-scorecard/results/2026-12-01/summary.md)を使っています。
 
 | SDK | gcs-mimic | fake-gcs-server | gcp-storage-emulator | floci-gcp |
 | --- | --- | --- | --- | --- |
@@ -409,10 +412,9 @@ gRPCの行は一部のRPCが対象です。
 | Java | 79/79（1 n/a） | 36/79（1 n/a） | 35/79（1 n/a） | 58/79（1 n/a） |
 | .NET | 72/72（1 n/a） | 33/72（1 n/a） | 31/72（1 n/a） | 55/72（1 n/a） |
 | Rust | 54/54（5 n/a） | 0/54（5 n/a） | 0/54（5 n/a） | 34/54（5 n/a） |
-| C++ | 61/61（1 n/a） | 27/61（1 n/a） | 25/61（1 n/a） | 50/61（1 n/a） |
-| スコア（/100） | 100 | 39.4 | 35.7 | 76.5 |
+| C++ | 61/61（1 n/a） | 27/61（1 n/a） | 25/61（1 n/a） | 51/61（1 n/a） |
+| スコア（/100） | 100 | 39.4 | 35.7 | 76.7 |
 
-2026-12-01に、1.0.0のソースとfloci-gcp 0.14.0で記録しました（[結果](../../sdk-scorecard/results/2026-12-01/summary.md)）。
 ケースの通過は通常のSDKの操作が動くことを示すもので、APIの完成を意味しません。
 n/aはSDKに公開APIがないケースで、そのSDKの分母から除きます。
 gcs-mimicは9つのSDKの全ケースを通過します。

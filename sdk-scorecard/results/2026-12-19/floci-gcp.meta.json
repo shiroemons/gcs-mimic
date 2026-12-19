@@ -1,0 +1,61 @@
+{
+  "emulator": "floci-gcp",
+  "version": "floci/floci-gcp:0.16.0",
+  "measured_at": "2026-12-19T16:26:43Z",
+  "source_dirty": true,
+  "sdks": {
+    "go": {
+      "version": "1.72.0",
+      "runtime": "go version go1.27.5 darwin/arm64",
+      "cases": 67
+    },
+    "ruby": {
+      "version": "1.63.1",
+      "runtime": "ruby 4.0.10 (2026-11-19 revision a704b7cd95) +PRISM [arm64-darwin25]",
+      "cases": 58
+    },
+    "node": {
+      "version": "9.1.0",
+      "runtime": "v26.15.1",
+      "cases": 59
+    },
+    "php": {
+      "version": "2.8.1",
+      "runtime": "PHP 8.5.14 (cli) (built: Dec 17 2026 14:57:30) (NTS)",
+      "image": "composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646",
+      "cases": 60
+    },
+    "python": {
+      "version": "3.18.2",
+      "runtime": "Python 3.15.3",
+      "cases": 63
+    },
+    "java": {
+      "version": "2.82.0",
+      "runtime": "openjdk version \"27.0.1.1\" 2026-11-17",
+      "cases": 80
+    },
+    "dotnet": {
+      "version": "5.1.0",
+      "runtime": "dotnet SDK 11.0.101",
+      "cases": 73
+    },
+    "rust": {
+      "version": "1.23.0",
+      "runtime": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "image": "rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819",
+      "cases": 59
+    },
+    "cpp": {
+      "version": "3.15.0",
+      "runtime": "g++ (GCC) 16.2.0",
+      "image": "gcc:16.2.0-trixie@sha256:ac62156e769ef6745079f7d0accc378a151e7cdd408af62df38d557ca3aa79b1",
+      "cases": 62
+    }
+  },
+  "transport": {
+    "scheme": "https",
+    "frontend": "go-stdlib",
+    "ca_sha256": "35b4ec75b7e98ec00b9cf89fb78a3ebf3f61515273e8d65c35e1b1df88ad42c2"
+  }
+}

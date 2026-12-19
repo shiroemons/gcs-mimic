@@ -425,20 +425,22 @@ so consider it when your tests need several of them at once.
 
 | | gcs-mimic | fake-gcs-server | gcp-storage-emulator | floci-gcp |
 | --- | --- | --- | --- | --- |
-| Image, compressed (linux/amd64) | 8.3 MB | 25.4 MB | 48.8 MB | 70.6 MB |
-| Memory: idle, then after reading 1,000 objects | 10.4, then 34.7 MiB | 33.9, then 59.6 MiB | 27.3, then 32.0 MiB | 111.3, then 317.7 MiB |
-| Uploads of 1 GiB and 4 GiB into a container limited to 512 MiB | Stored, at most 19.5 MiB RSS | Killed for memory | Killed for memory | Refused or failed |
+| Version | 1.0.2 | 1.56.1 | v2026.07.19 | 0.16.0 |
+| Image, compressed (linux/amd64) | 8.3 MB | 25.4 MB | 48.8 MB | 77.2 MB |
+| Memory: idle, then after reading 1,000 objects | 10.3, then 35.5 MiB | 33.9, then 59.6 MiB | 27.3, then 32.0 MiB | 123.2, then 329.7 MiB |
+| Uploads of 1 GiB and 4 GiB into a container limited to 512 MiB | Stored, peak RSS 17.7 MiB | Killed for memory | Killed for memory | Refused or failed |
 
-Measured on 2026-12-01 with 1.0.0, 1.56.1, v2026.07.19 and 0.14.0 on one
-Apple-silicon Mac under Docker; the badge at the top shows the current image
-size. For the memory row each server held up to 1,000 objects. floci-gcp ran in
-its `hybrid` mode, which keeps objects in memory and writes them to disk in the
-background, so its memory grows with the stored objects. Memory is process RSS,
-the median of three runs. The upload row sent each file in one request and in
-resumable chunks of 16 MiB. gcs-mimic also stored 4 GiB in a container limited
-to 128 MiB. floci-gcp refuses a request body over 512 MiB, and its resumable
-uploads failed or were killed partway. See the
-[conditions and full results](docs/en/evidence/product-comparison-1.0.0.md).
+The [2026-12-19 run](docs/en/evidence/product-comparison-1.0.2.md) covers
+gcs-mimic and floci-gcp. The two unchanged releases keep their
+[2026-12-01 results](docs/en/evidence/product-comparison-1.0.0.md).
+Both runs used Docker on Apple silicon. Memory is median process RSS over
+three runs with 1,000 objects of 100 KiB each. floci-gcp ran in `hybrid` mode,
+which keeps objects in memory and writes them to disk in the background.
+
+Each file went up once in a single request and once in resumable chunks of
+16 MiB. gcs-mimic also stored 4 GiB both ways with a 128 MiB limit.
+floci-gcp returned 413 for both single requests. Its resumable uploads
+failed after 192 MiB and 224 MiB.
 
 ### Feature comparison
 
@@ -456,7 +458,7 @@ full Google API compatibility.
 | Keep API-created bytes across restart | ✅ | ✅ Filesystem | ✅ Disk | ✅ Hybrid mode |
 | API writes visible as bucket/object files | ❌ Opaque storage | ✅ Filesystem | ✅ Disk | ❌ |
 | Load bucket/object seed bytes | ✅ Startup, a watch while running, or opt-in reseed | ✅ Startup or reseed | ❌ | ◐ Startup hook script |
-| Default CORS for JSON API requests | ✅ | ✅ | ❌ | ❌ |
+| Default CORS for JSON API requests | ✅ | ✅ | ❌ | ✅ |
 | Enforce bucket-specific XML CORS rules | ✅ | ❌ | ❌ | ✅ |
 | Upload/download with signed URLs | ✅ | ✅ | ✅ | ✅ |
 | Verify V4 RSA signatures and expiry | ✅ | ❌ | ❌ | ◐ Expiry only |
@@ -465,16 +467,20 @@ full Google API compatibility.
 | gRPC legacy Storage v1 reference RPCs | ✅ | ◐ First upload message | ❌ | ❌ |
 | Published Docker image | ✅ GHCR and Docker Hub | ✅ | ✅ | ✅ Docker Hub |
 
-Compared with fake-gcs-server `v1.56.1`, gcp-storage-emulator `v2026.07.19` and
-floci-gcp `0.13.0`. The gRPC rows cover a subset of RPCs. See the
-[detailed comparison](docs/en/feature-comparison.md), the
-[floci-gcp checks](docs/en/evidence/floci-gcp-comparison.md) and the
+The [workflow checks](docs/en/evidence/product-comparison-1.0.2.md#feature-comparison)
+cover gcs-mimic 1.0.2 and floci-gcp 0.16.0. The results for fake-gcs-server
+v1.56.1 and gcp-storage-emulator v2026.07.19 carry over from the
+[detailed comparison](docs/en/feature-comparison.md). The gRPC rows cover a
+subset of RPCs. See the
 [feature matrix](docs/en/feature-matrix.md).
 
 ### SDK scorecard
 
-Each official SDK runs the same workflows against all four emulators
-([details](sdk-scorecard/README.md)):
+Each column uses the same [workflows and scoring rules](sdk-scorecard/README.md).
+The [2026-12-19 run](sdk-scorecard/results/2026-12-19/summary.md) tested
+gcs-mimic 1.0.2 and floci-gcp 0.16.0 with newer SDKs. The unchanged
+fake-gcs-server and gcp-storage-emulator columns use the
+[2026-12-01 run](sdk-scorecard/results/2026-12-01/summary.md).
 
 | SDK | gcs-mimic | fake-gcs-server | gcp-storage-emulator | floci-gcp |
 | --- | --- | --- | --- | --- |
@@ -486,13 +492,11 @@ Each official SDK runs the same workflows against all four emulators
 | Java | 79/79 (1 n/a) | 36/79 (1 n/a) | 35/79 (1 n/a) | 58/79 (1 n/a) |
 | .NET | 72/72 (1 n/a) | 33/72 (1 n/a) | 31/72 (1 n/a) | 55/72 (1 n/a) |
 | Rust | 54/54 (5 n/a) | 0/54 (5 n/a) | 0/54 (5 n/a) | 34/54 (5 n/a) |
-| C++ | 61/61 (1 n/a) | 27/61 (1 n/a) | 25/61 (1 n/a) | 50/61 (1 n/a) |
-| Score (/100) | 100 | 39.4 | 35.7 | 76.5 |
+| C++ | 61/61 (1 n/a) | 27/61 (1 n/a) | 25/61 (1 n/a) | 51/61 (1 n/a) |
+| Score (/100) | 100 | 39.4 | 35.7 | 76.7 |
 
-Recorded on 2026-12-01 with the 1.0.0 source and floci-gcp 0.14.0
-([results](sdk-scorecard/results/2026-12-01/summary.md)). A passing case
-means an ordinary SDK workflow works, not that the API is complete. n/a marks a
-case the SDK has no public API for; it is excluded from that SDK's denominator.
+A pass covers the tested SDK workflow. Cases marked n/a have no public SDK
+API and are excluded from that SDK's denominator.
 gcs-mimic passes every case for all nine SDKs. It also passed them on the 1.0.0
 release commit
 ([record](docs/en/evidence/local-release-gates.md#local-gates-on-the-100-source)),

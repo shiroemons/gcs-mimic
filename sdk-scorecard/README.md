@@ -125,7 +125,7 @@ Go, Java and C++ (`bucket.soft_delete_restore`), Ruby (`object.list_offsets`),
 | gcs-mimic | Release build of the checked-out source; the commit is recorded in `*.meta.json` |
 | fake-gcs-server | `fsouza/fake-gcs-server:1.56.1` |
 | gcp-storage-emulator | `oittaa/gcp-storage-emulator:v2026.07.19` |
-| floci-gcp | `floci/floci-gcp:0.14.0` |
+| floci-gcp | `floci/floci-gcp:0.16.0` |
 
 Update the pins in `run.sh` and the module files deliberately; record the
 change in the next results directory rather than rewriting old results.
@@ -235,7 +235,21 @@ SCORECARD_ENDPOINT=http://127.0.0.1:4443 SCORECARD_RUN=object.compose go run .
 
 ## Results
 
-The [2026-12-01 comparison](results/2026-12-01/summary.md) is the latest. It
+The [2026-12-19 comparison](results/2026-12-19/summary.md) covers the two
+emulators with new releases. Run `bash sdk-scorecard/run.sh gcs-mimic floci-gcp`
+to repeat it. The [recorded SDK versions](results/2026-12-19/gcs-mimic.meta.json)
+changed for all nine clients since December 1. The cases and denominators stayed
+the same. The run used `798a24cdd`, whose server and probes match `v1.0.2`.
+The metadata records `source_dirty: true` because the floci-gcp image pin and
+this README's input table had been updated locally.
+
+gcs-mimic 1.0.2 passed all 571 scored cases (**100**, Core **100**).
+floci-gcp 0.16.0 passed 438 (**76.7**, Core **76.6**). Its C++
+`sdk.resumable_cancel` case now passes, the only change in either product's
+outcomes. Each product had ten n/a cases. The README keeps the December 1
+results for fake-gcs-server and gcp-storage-emulator at their unchanged releases.
+
+The [2026-12-01 comparison](results/2026-12-01/summary.md) is the latest four-product run. It
 runs the same 2,324 cases on the 1.0.0 source at `6149c714d`, whose server code
 differs from the `v1.0.0` tag only in a unit test, with no uncommitted change,
 in 21 min 52 s. Besides the gcs-mimic release, these inputs differ from the
