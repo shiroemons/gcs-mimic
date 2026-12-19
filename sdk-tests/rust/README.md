@@ -1,7 +1,7 @@
 # Two independent Rust client contracts
 
-This standalone package checks Google's official `google-cloud-storage` 1.22.0
-and Apache Arrow's `object_store` 0.14.2 separately. Neither is added to the
+This standalone package checks Google's official `google-cloud-storage` 1.23.0
+and Apache Arrow's `object_store` 0.14.3 separately. Neither is added to the
 emulator's workspace or production dependency graph. `Cargo.lock` is committed.
 
 ```sh
@@ -25,8 +25,12 @@ fixed gRPC backend. This adapter does not add a combined production listener.
 The guard replaces proxy variables, clears ambient credential discovery settings
 and rejects foreign hosts/ports, metadata requests, userinfo and CONNECT.
 Absolute HTTP proxy requests can target only the frontdoor or the selected HTTP
-backend, retaining guarded resumable session URLs. Relative requests require the
-exact frontdoor Host. Upstream transports never chain through ambient proxies.
+backend. The official SDK checks that a resumable session uses the configured
+origin. For a successful initiation through the frontdoor, the guard accepts
+only a `Location` from the fixed HTTP backend and replaces that origin with the
+frontdoor origin. It preserves the escaped path, query and upload ID. Relative
+requests require the exact frontdoor Host. Upstream transports never chain
+through ambient proxies.
 HTTP bodies and gRPC frames/trailers stream through bounded buffers, with eight
 active requests, sixteen client connections and a two-minute child budget.
 The wrapper fails on a blocked request or when no HTTP/gRPC request traverses it.
