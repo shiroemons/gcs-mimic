@@ -104,15 +104,19 @@ fn snapshots_reject_missing_duplicate_and_changed_dependencies() {
 
 #[test]
 fn maven_reads_actual_dependency_and_plugin_pins_and_rejects_properties() {
+    const STORAGE_VERSION: &str = "2.82.0";
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let source = read(root, "sdk-tests/java/pom.xml").unwrap();
     let (packages, plugins) = maven_pins(&source).unwrap();
-    assert_eq!(packages["com.google.cloud:google-cloud-storage"], "2.81.0");
+    assert_eq!(
+        packages["com.google.cloud:google-cloud-storage"],
+        STORAGE_VERSION
+    );
     assert_eq!(packages.len(), 2);
     assert_eq!(plugins.len(), 3);
     for changed in [
-        source.replace("2.81.0", "${storage.version}"),
-        source.replace("2.81.0", "2.81.0-rc1"),
+        source.replace(STORAGE_VERSION, "${storage.version}"),
+        source.replace(STORAGE_VERSION, &format!("{STORAGE_VERSION}-rc1")),
         source.replace("</dependency>", ""),
         source.replace(
             "<groupId>com.google.cloud</groupId>",

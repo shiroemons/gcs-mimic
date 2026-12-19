@@ -35,7 +35,7 @@ GEM
       base64 (~> 0.2)
       faraday (>= 1.0, < 3.a)
     google-cloud-errors (1.7.1)
-    google-cloud-storage (1.63.0)
+    google-cloud-storage (1.63.1)
       addressable (~> 2.8)
       digest-crc (~> 0.4)
       google-apis-core (>= 0.18, < 2)
@@ -87,7 +87,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
-  google-cloud-storage (= 1.63.0)
+  google-cloud-storage (= 1.63.1)
 
 CHECKSUMS
   addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
@@ -104,7 +104,7 @@ CHECKSUMS
   google-cloud-core (1.9.1) sha256=6590e393cbeadf018e6880038e19348d2ccfc83000625c569a9b21ab3b450af0
   google-cloud-env (2.4.3) sha256=e135d0701a6c9b8622e966a2ac98c55907819ef7be5196aa192e1836bf2d699a
   google-cloud-errors (1.7.1) sha256=818bcf30998d10f28f30532a2595b49438cb7abf42f6ac495843078839987207
-  google-cloud-storage (1.63.0) sha256=e5a2819f26c31fc1dec12033f9383c614250712fde5597cd169ebaaea85342d8
+  google-cloud-storage (1.63.1) sha256=b62d5c5a68b3884bca78e2c2e4e00b85ff312d81b15225bc6aa5de9333a15995
   google-logging-utils (0.2.2) sha256=ad2436ef22e918e2b1c3ad2bbaf5949f42f5389d49fd37e41b43bbdd3068e27c
   googleauth (1.17.10) sha256=c5b546ae7de156e32d6bc7830505c4fa7ccdad11c65ecf078d617f6c30f047b9
   json (3.3.0) sha256=94cf56d788d6c3f7728e8e8d8d1a33f6423f8497a65239c0710dd6a3320f4a0a

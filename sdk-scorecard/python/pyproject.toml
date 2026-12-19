@@ -2,9 +2,9 @@
 name = "gcs-mimic-sdk-scorecard"
 version = "0.0.0"
 requires-python = ">=3.15"
-dependencies = ["google-cloud-storage[grpc]==3.18.1", "cryptography==51.0.1"]
+dependencies = ["google-cloud-storage[grpc]==3.18.2", "cryptography==51.0.1"]
 
 [tool.uv]
-# 0.13.6 is the first uv release that can install the pinned CPython 3.15.2; older uv
+# 0.13.15 is the first uv release that can install the pinned CPython 3.15.3; older uv
 # stops here with this requirement instead of failing to find the interpreter.
-required-version = ">=0.13.6"
+required-version = ">=0.13.15"

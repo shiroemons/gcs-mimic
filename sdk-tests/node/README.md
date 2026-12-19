@@ -12,13 +12,12 @@ compatibility.
 ## Pins and dependency review
 
 The suite pins Node.js 24 or newer (`engines`) and two exact direct npm
-dependencies, verified against the official npm registry on 2026-10-30
-(`google-auth-library` 11.4.0 on 2026-12-12):
+dependencies, verified against the official npm registry on 2026-12-19.
 
 | Package | Version | License | Published | Notes |
 | --- | --- | --- | --- | --- |
-| `@google-cloud/storage` | 9.0.0 | Apache-2.0 | 2026-11-12 | `latest` dist-tag; Google-maintained (`googleapis/google-cloud-node`); 1,633,490 bytes unpacked; declares Node.js >=22 |
-| `google-auth-library` | 11.4.0 | Apache-2.0 | 2026-12-08 | `latest` dist-tag; Google-maintained (`googleapis/google-cloud-node`); 785,438 bytes unpacked; declares Node.js >=22 |
+| `@google-cloud/storage` | 9.1.0 | Apache-2.0 | 2026-12-14 | Google-maintained (`googleapis/google-cloud-node`), 1,684,786 bytes unpacked, Node.js >=22 |
+| `google-auth-library` | 11.4.1 | Apache-2.0 | 2026-12-14 | Google-maintained (`googleapis/google-cloud-node`), 804,203 bytes unpacked, Node.js >=22 |
 
 `google-auth-library` was already in the SDK's resolved graph; the direct edge
 exists so the strict run can construct the documented `OAuth2Client` holding a
@@ -56,7 +55,7 @@ GCSM_ENDPOINT=http://127.0.0.1:4443 \
 
 `run.sh` installs both lines with `npm ci --ignore-scripts --no-audit --no-fund`
 (offline when the npm cache already holds the locked packages), then runs four
-`node --test` stages with the spec reporter, one line per case, first with 9.0.0
+`node --test` stages with the spec reporter, one line per case, first with 9.1.0
 and then with `GCSM_NODE_STORAGE=8`, which loads 8.4.0 from `storage-8/`. The
 harness checks the major version it loaded.
 
@@ -130,20 +129,20 @@ Any failing case makes `run.sh` exit nonzero, which fails the runner.
 
 ## SDK limitations
 
-These are properties of `@google-cloud/storage` 8.4.0 and 9.0.0 observed by
+These are properties of `@google-cloud/storage` 8.4.0 and 9.1.0 observed by
 this suite, unless an item names one line:
 
-- **9.0.0 sends undeclared query parameters.** `File#delete` adds
+- **9.1.0 sends undeclared query parameters.** `File#delete` adds
   `responseType=text` and the source of its `validateStatus` function, and
   `Bucket#getFiles` adds `autoPaginate`. Cloud Storage ignored them on a
   recorded objects.delete and objects.list (cases
   `obj-delete-undeclared-query` and `obj-list-undeclared-query`), and
   gcs-mimic does too since 0.20.1; 0.20.0 answers 400.
-- **9.0.0 drops a bucket-level `userProject` on `getFiles`.** A `userProject`
+- **9.1.0 drops a bucket-level `userProject` on `getFiles`.** A `userProject`
   given to `storage.bucket()` is no longer sent on the listing; observed against
   Cloud Storage too. gcs-mimic ignores `userProject` either way, so no journey
   depends on it.
-- **9.0.0 returns the HTTP response as the third `getFiles` value**, with the
+- **9.1.0 returns the HTTP response as the third `getFiles` value**, with the
   listing body under `data`; 8.x returned the body itself.
 
 - **No bucket or object PUT.** `setMetadata` is always PATCH. The Ruby

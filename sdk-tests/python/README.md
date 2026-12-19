@@ -12,12 +12,12 @@ milestone and local transport, rather than full Python compatibility.
 
 | Input | Pin | License | Verified source |
 | --- | --- | --- | --- |
-| Python | 3.15.2 (`.python-version`, selected by uv) | PSF-2.0 | python.org release API: published 2026-10-25; 3.15.3 (2026-12-08) waits until a released uv can install it |
-| `google-cloud-storage` | 3.18.1 | Apache-2.0 | PyPI: latest, not yanked, uploaded 2026-12-10 |
+| Python | 3.15.3 (`.python-version`, selected by uv) | PSF-2.0 | Published 2026-12-08 and available through uv 0.13.15 or newer |
+| `google-cloud-storage` | 3.18.2 | Apache-2.0 | PyPI: latest, not yanked, uploaded 2026-12-17 |
 | `cryptography` | 51.0.1 | Apache-2.0 OR BSD-3-Clause | PyPI: latest, not yanked, uploaded 2026-12-04 |
 
 Both direct dependencies were checked against official PyPI metadata on
-2026-10-30. The SDK is maintained by Google in the active
+2026-12-19. The SDK is maintained by Google in the active
 `googleapis/google-cloud-python` monorepo (`packages/google-cloud-storage`);
 the former `googleapis/python-storage` repository is archived. `cryptography`
 is maintained by the Python Cryptographic Authority (`pyca/cryptography`), and

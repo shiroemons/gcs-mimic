@@ -3,6 +3,5 @@
   "private": true,
   "type": "module",
   "engines": {"node": ">=24"},
-  "dependencies": {"@google-cloud/storage": "9.0.0", "google-auth-library": "11.4.0", "testcontainers": "12.2.2"},
-  "overrides": {"archiver-utils": {"glob": "15.0.0"}}
+  "dependencies": {"@google-cloud/storage": "9.1.0", "google-auth-library": "11.4.1", "testcontainers": "12.2.3"}
 }
