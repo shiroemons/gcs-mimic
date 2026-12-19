@@ -91,7 +91,25 @@ func (p *originProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "local emulator unavailable", http.StatusBadGateway)
 		},
 	}
+	if p.front != nil && r.Host == p.front.Host && r.Method == http.MethodPost &&
+		strings.HasPrefix(r.URL.Path, "/upload/storage/v1/") && r.URL.Query().Get("uploadType") == "resumable" {
+		proxy.ModifyResponse = p.sessionLocation
+	}
 	proxy.ServeHTTP(w, r)
+}
+
+// The Rust SDK validates the session origin against its configured endpoint.
+// Keep the backend's escaped path and query intact, including the upload ID.
+func (p *originProxy) sessionLocation(response *http.Response) error {
+	if response.StatusCode != http.StatusOK {
+		return nil
+	}
+	path, ok := strings.CutPrefix(response.Header.Get("Location"), p.origin.String()+"/")
+	if !ok {
+		return errors.New("unexpected resumable session origin")
+	}
+	response.Header.Set("Location", p.front.String()+"/"+path)
+	return nil
 }
 
 func guardedEnvironment(origin, proxy string) []string {

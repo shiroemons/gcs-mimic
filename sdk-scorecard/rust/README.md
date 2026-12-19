@@ -2,7 +2,7 @@
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-Probes the official `google-cloud-storage` 1.22.0 crate against an emulator.
+Probes the official `google-cloud-storage` 1.23.0 crate against an emulator.
 It emits one JSONL line per case: the 56 shared bucket, object and signed
 cases, in the same IDs and order as the Python probe, plus the `grpc` area's
 `grpc.multi_range_read` and two cases in the `sdk` area:
@@ -54,11 +54,11 @@ excluded from the Rust denominator.
 
 | Case | Reason |
 | --- | --- |
-| `bucket.soft_delete_restore` | 1.22.0 has no public API for restoring a soft-deleted bucket: `StorageControl` has `restore_object` only. |
-| `bucket.notifications` | 1.22.0 has no public API for bucket notification configurations. |
-| `project.hmac_keys` | 1.22.0 has no public API for HMAC keys. |
-| `project.service_account` | 1.22.0 has no public API for the project service account. |
-| `signed.v2_get` | 1.22.0 has no public API for V2 signed URLs. |
+| `bucket.soft_delete_restore` | 1.23.0 has no public API for restoring a soft-deleted bucket: `StorageControl` has `restore_object` only. |
+| `bucket.notifications` | 1.23.0 has no public API for bucket notification configurations. |
+| `project.hmac_keys` | 1.23.0 has no public API for HMAC keys. |
+| `project.service_account` | 1.23.0 has no public API for the project service account. |
+| `signed.v2_get` | 1.23.0 has no public API for V2 signed URLs. |
 
 ## ACL reads need a read mask
 

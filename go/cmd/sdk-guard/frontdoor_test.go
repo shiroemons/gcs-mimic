@@ -95,6 +95,42 @@ func TestFrontdoorPreservesHTTP1AndBackendSessionURLs(t *testing.T) {
 	}
 }
 
+func TestFrontdoorResumableLocation(t *testing.T) {
+	const session = "/upload/storage/v1/b/bucket/o?name=a%2Fb%2B%3F&upload_id=opaque%2Fid"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "http://"+r.Host+r.Header.Get("X-Test-Suffix")+session)
+	}))
+	defer backend.Close()
+	origin, err := localOrigin(backend.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	front, err := localOrigin("http://127.0.0.1:4443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := &originProxy{origin: origin, front: front, client: fixedTransport(origin), slots: make(chan struct{}, 1)}
+	defer guard.client.CloseIdleConnections()
+	for _, tc := range []struct {
+		target, suffix string
+		status         int
+		want           string
+	}{
+		{front.String(), "", http.StatusOK, front.String() + session},
+		{backend.URL, "", http.StatusOK, backend.URL + session},
+		{front.String(), "@example.invalid", http.StatusBadGateway, ""},
+		{front.String(), "0", http.StatusBadGateway, ""},
+	} {
+		request := httptest.NewRequest(http.MethodPost, tc.target+"/upload/storage/v1/b/bucket/o?uploadType=resumable", nil)
+		request.Header.Set("X-Test-Suffix", tc.suffix)
+		recorder := httptest.NewRecorder()
+		guard.ServeHTTP(recorder, request)
+		if recorder.Code != tc.status || recorder.Header().Get("Location") != tc.want {
+			t.Errorf("target %s suffix %q: got %d Location %q", tc.target, tc.suffix, recorder.Code, recorder.Header().Get("Location"))
+		}
+	}
+}
+
 func TestFrontdoorStreamsHTTP2AndPreservesTrailers(t *testing.T) {
 	guard, server := frontdoor(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ProtoMajor != 2 || r.URL.Path != rpcPath {

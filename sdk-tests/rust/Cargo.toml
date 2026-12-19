@@ -9,9 +9,9 @@ publish = false
 
 [dependencies]
 bytes = "=1.12.2"
-google-cloud-storage = "=1.22.0"
-google-cloud-auth = "=1.19.0"
-object_store = { version = "=0.14.2", default-features = false, features = ["gcp-base", "reqwest", "ring"] }
+google-cloud-storage = "=1.23.0"
+google-cloud-auth = "=1.20.0"
+object_store = { version = "=0.14.3", default-features = false, features = ["gcp-base", "reqwest", "ring"] }
 futures-util = "=0.3.34"
 tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
 url = "=2.5.9"

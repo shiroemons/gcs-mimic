@@ -66,7 +66,7 @@ pub(crate) const CASES: &[(&str, Case)] = &[
     (
         "bucket.soft_delete_restore",
         Case::Unsupported(
-            "google-cloud-storage 1.22.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)",
+            "google-cloud-storage 1.23.0 has no public API for restoring a soft-deleted bucket (StorageControl has restore_object only)",
         ),
     ),
     ("bucket.autoclass", run!(bucket::autoclass)),
@@ -78,17 +78,17 @@ pub(crate) const CASES: &[(&str, Case)] = &[
     (
         "bucket.notifications",
         Case::Unsupported(
-            "google-cloud-storage 1.22.0 has no public API for bucket notification configurations",
+            "google-cloud-storage 1.23.0 has no public API for bucket notification configurations",
         ),
     ),
     (
         "project.hmac_keys",
-        Case::Unsupported("google-cloud-storage 1.22.0 has no public API for HMAC keys"),
+        Case::Unsupported("google-cloud-storage 1.23.0 has no public API for HMAC keys"),
     ),
     (
         "project.service_account",
         Case::Unsupported(
-            "google-cloud-storage 1.22.0 has no public API for the project service account",
+            "google-cloud-storage 1.23.0 has no public API for the project service account",
         ),
     ),
     ("object.write_read_small", run!(object::write_read_small)),
@@ -159,7 +159,7 @@ pub(crate) const CASES: &[(&str, Case)] = &[
     ),
     (
         "signed.v2_get",
-        Case::Unsupported("google-cloud-storage 1.22.0 has no public API for V2 signed URLs"),
+        Case::Unsupported("google-cloud-storage 1.23.0 has no public API for V2 signed URLs"),
     ),
     ("signed.post_policy_v4", run!(signed::post_policy_v4)),
     ("grpc.multi_range_read", run!(grpc::multi_range_read)),
