@@ -313,6 +313,8 @@ connections and socket cleanup independently.
 `cmd/sdk-guard` normally restricts the HTTP origin. Its explicit `--grpc-endpoint`
 mode provides one local HTTP/1 and h2c frontdoor for the standalone Rust SDK,
 with fixed loopback JSON and gRPC backends, eight active requests and bounded
-copy buffers. Foreign hosts/ports, metadata requests and CONNECT are rejected;
+copy buffers. A resumable session started through the frontdoor must point
+to the HTTP backend. The guard returns it under the frontdoor origin so the
+Rust client can validate the URL. Foreign hosts/ports, metadata requests and CONNECT are rejected;
 the wrapper fails if either client bypasses the guard. This test adapter does
 not unify the product listeners or provide an OS network sandbox.

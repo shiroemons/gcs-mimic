@@ -575,7 +575,7 @@ func cases() []testCase {
 			return nil
 		}},
 		{"bucket.soft_delete_restore", "bucket", func(p *probe) error {
-			return unsupported("cloud.google.com/go/storage v1.70.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)")
+			return unsupported("cloud.google.com/go/storage v1.72.0 has no public API for soft-deleted buckets (BucketHandle has no SoftDeleted or Restore)")
 		}},
 		{"bucket.autoclass", "bucket", func(p *probe) error {
 			b, err := p.bucket(&storage.BucketAttrs{Autoclass: &storage.Autoclass{Enabled: true}})
