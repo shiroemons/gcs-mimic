@@ -212,7 +212,7 @@ browser behavior.
 
 ## Running
 
-Requires Bash, Rust, Go, Ruby 4.0.10 with Bundler, Node.js 24+ with npm, uv 0.13.15+,
+Requires Bash, Rust, Go, Ruby 4.1.0 with Bundler 4.1.4, Node.js 24+ with npm, uv 0.13.15+,
 the JDK and Maven pinned in `java/`, the .NET SDK pinned in `dotnet/global.json`,
 Docker, curl and jq. uv selects Python 3.15.3; PHP and Composer run in Docker,
 and so do the Rust and C++ probes (see Limitations).
