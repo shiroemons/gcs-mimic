@@ -15,8 +15,8 @@ value. Expiry uses injected-clock wire tests, without sleeping. See the
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
-The local HTTP/HTTPS suite pins Ruby 4.0.10, Bundler 4.1.2 and
-`google-cloud-storage` 1.63.1. The 2026-12-19 freshness check verified all
+The local HTTP/HTTPS suite pins Ruby 4.1.0, Bundler 4.1.4 and
+`google-cloud-storage` 1.63.1. The 2026-12-26 freshness check verified all
 three against official release metadata. The SDK uses Apache-2.0 and
 Bundler uses MIT. `Gemfile.lock` pins the
 complete dependency graph and RubyGems checksums. The SDK's generated storage
@@ -33,7 +33,7 @@ Install the pinned Ruby and Bundler using your preferred version manager, then:
 
 ```sh
 cd sdk-tests/ruby
-gem install bundler -v 4.1.2 --no-document
+gem install bundler -v 4.1.4 --no-document
 BUNDLE_FROZEN=true bundle install
 bundle exec ruby https.rb --self-check
 ```

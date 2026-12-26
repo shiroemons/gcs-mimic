@@ -3,13 +3,13 @@
 <!-- markdownlint-configure-file {"MD013": false} -->
 
 対象はDESIGN-084、状態はPARTIALです。専用のGemfileでActive Storageとrailties
-8.1.4.1、sqlite3 2.10.2、google-cloud-storage 1.63.1を固定しています。
+8.1.4.1、sqlite3 2.11.0、google-cloud-storage 1.63.1を固定しています。
 Rails全体や外部DB、画像変換ツールは追加していません。
 製品のV2署名対応は[別スライス](sdk-active-storage-v2-signing.md)に記録しています。
 
 ## 実行方法
 
-Ruby 4.0.10とBundler 4.1.2を用意し、専用の依存をインストールします。
+Ruby 4.1.0とBundler 4.1.4を用意し、専用の依存をインストールします。
 Rust、Go、jq、justも必要です。Goは既存の空きポート取得プログラムで使います。
 
 ```sh

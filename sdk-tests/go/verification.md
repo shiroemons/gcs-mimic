@@ -2,6 +2,11 @@
 
 <!-- markdownlint-configure-file {"MD013": false} -->
 
+## Genproto update on 2026-12-26
+
+The SDK suite uses genproto v0.0.0-20261221170044-6871568f69e5. The module graph also advances IAM to v1.16.0 and the genproto API and RPC modules to v0.0.0-20261214173527-5f09e1c32006.
+The [dependency refresh](../../docs/en/evidence/dependency-refresh.md#verification-on-2026-12-26) covers module verification, govulncheck and the HTTP and HTTPS suites.
+
 ## Storage, API and genproto update on 2026-12-19
 
 The suite pins Go 1.27.5, Storage v1.72.0, API v0.319.0, gRPC v1.86.0, OAuth2 v0.38.0 and genproto v0.0.0-20261214173527-5f09e1c32006.
