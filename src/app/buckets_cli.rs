@@ -350,7 +350,8 @@ fn parse(args: &[String]) -> Result<Request, Diagnostics> {
             "--name" => {
                 let name = value(&mut args, flag)?;
                 buckets.push(
-                    Bucket::try_from(name).map_err(|error| failure(flag, error.to_string()))?,
+                    name.parse::<Bucket>()
+                        .map_err(|error| failure(flag, error.to_string()))?,
                 );
             }
             "--format" => {

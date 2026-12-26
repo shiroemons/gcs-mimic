@@ -1,7 +1,7 @@
 //! The permissions that roles grant and the project grants that hold them.
 
 use super::*;
-use std::fmt;
+use std::{fmt, str::FromStr};
 
 // `untestable` excludes a permission from bucket testIamPermissions, not authorization.
 macro_rules! permissions {
@@ -32,10 +32,10 @@ macro_rules! permissions {
             }
         }
 
-        impl TryFrom<&str> for Permission {
-            type Error = UnsupportedPermission;
+        impl FromStr for Permission {
+            type Err = UnsupportedPermission;
 
-            fn try_from(value: &str) -> Result<Self, Self::Error> {
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
                 Self::parse_testable(value).ok_or(UnsupportedPermission)
             }
         }

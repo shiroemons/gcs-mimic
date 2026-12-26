@@ -21,7 +21,7 @@ impl Names {
             .map(str::trim)
             .filter(|name| !name.is_empty())
         {
-            if let Err(error) = Bucket::try_from(name) {
+            if let Err(error) = name.parse::<Bucket>() {
                 return Err(NameError::Invalid {
                     name: name.to_owned(),
                     error,

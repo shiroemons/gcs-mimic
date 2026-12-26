@@ -846,6 +846,216 @@ pub enum CatalogError {
     Unavailable(BackendCause),
 }
 
+impl fmt::Display for CatalogError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AlreadyExists => formatter.write_str("bucket already exists"),
+            Self::NotFound => formatter.write_str("bucket not found"),
+            Self::NotEmpty => formatter.write_str("bucket is not empty"),
+            Self::RestoreConflict => formatter
+                .write_str("a bucket with this name exists, so the soft-deleted one cannot be restored"),
+            Self::PreconditionFailed => formatter.write_str("precondition failed"),
+            Self::NotModified => formatter.write_str("not modified"),
+            Self::PublicAccessPrevention => {
+                formatter.write_str("public access prevention is enforced")
+            }
+            Self::Denied(denied) => denied.fmt(formatter),
+            Self::Forbidden => formatter.write_str("forbidden"),
+            Self::RetentionPolicyLocked(period) => write!(
+                formatter,
+                "Bucket retention policy is locked and cannot be removed or shortened; keep retentionPeriod at least {period} seconds or extend it, for example {{\"retentionPolicy\":{{\"retentionPeriod\":\"{}\"}}}}",
+                period.saturating_add(1).min(RetentionPeriod::LIMIT_SECONDS - 1)
+            ),
+            Self::RetentionPolicyNotSet => formatter.write_str("No retention policy to lock; set retentionPolicy.retentionPeriod first, for example 3600"),
+            Self::Io(kind) => write!(formatter, "catalog I/O: {kind}"),
+            Self::Corrupt(reason) => write!(formatter, "catalog corrupt: {reason}"),
+            Self::NewerSchema { version, supported } => write!(
+                formatter,
+                "unsupported catalog schema version {version}; this release supports schema {supported} and older"
+            ),
+            Self::Metadata(error) => error.fmt(formatter),
+            Self::InvalidMetadata(reason) | Self::UnsupportedMetadata(reason) => {
+                formatter.write_str(reason)
+            }
+            Self::Unavailable(reason) => write!(formatter, "catalog unavailable: {reason}"),
+        }
+    }
+}
+
+impl CatalogError {
+    /// An authorization refusal, whether or not it names a Cloud Storage permission. A
+    /// caller that turns a refusal into a hidden result tests this, so it cannot handle one
+    /// kind and let the other escape as an error.
+    pub(crate) fn is_refusal(&self) -> bool {
+        matches!(self, Self::Denied(_) | Self::Forbidden)
+    }
+}
+
+// Startup and shutdown report catalog operations as Other even when the underlying I/O
+// has a more specific kind. Changing it would change the operator diagnostic.
+impl crate::diagnostics::RuntimeFailure for CatalogError {
+    fn kind(&self) -> std::io::ErrorKind {
+        std::io::ErrorKind::Other
+    }
+}
+
+impl std::error::Error for CatalogError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.typed_source().map(Link::as_error)
+    }
+}
+
+impl TypedSource for CatalogError {
+    fn typed_source(&self) -> Option<Link<'_>> {
+        match self {
+            Self::Io(cause) => cause.typed_source(),
+            Self::Corrupt(cause) | Self::Unavailable(cause) => cause.typed_source(),
+            Self::Metadata(error) => Link::Leaf(error).source(),
+            Self::AlreadyExists
+            | Self::NotFound
+            | Self::NotEmpty
+            | Self::RestoreConflict
+            | Self::PreconditionFailed
+            | Self::NotModified
+            | Self::PublicAccessPrevention
+            | Self::Denied(_)
+            | Self::Forbidden
+            | Self::RetentionPolicyLocked(_)
+            | Self::RetentionPolicyNotSet
+            | Self::InvalidMetadata(_)
+            | Self::UnsupportedMetadata(_)
+            | Self::NewerSchema { .. } => None,
+        }
+    }
+}
+
+/// Optional metageneration preconditions for a bucket request, separate from
+/// [`crate::object::ObjectConditions`]. The default carries no condition.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct BucketConditions {
+    pub(crate) if_metageneration_match: Option<i64>,
+    pub(crate) if_metageneration_not_match: Option<i64>,
+}
+
+impl BucketConditions {
+    /// Return `true` when both optional preconditions hold for `metageneration`.
+    /// Callers answering a matching `if_metageneration_not_match` with 304 rather than 412
+    /// read the fields instead.
+    pub(crate) fn hold(self, metageneration: i64) -> bool {
+        self.check(metageneration).is_ok()
+    }
+
+    /// Compares both optional preconditions with `metageneration`. A failing match is a failed
+    /// precondition even beside a failing not-match; a not-match that alone fails, naming
+    /// `metageneration`, is [`CatalogError::NotModified`].
+    pub(crate) fn check(self, metageneration: i64) -> Result<(), CatalogError> {
+        if self
+            .if_metageneration_match
+            .is_some_and(|value| value != metageneration)
+        {
+            return Err(CatalogError::PreconditionFailed);
+        }
+        if self.if_metageneration_not_match == Some(metageneration) {
+            return Err(CatalogError::NotModified);
+        }
+        Ok(())
+    }
+}
+
+/// The adapter's bucket authorization, re-validated by the catalog inside the same transaction
+/// that reads or mutates the bucket.
+///
+/// Authorization resolves the owning project in an earlier catalog call. The bucket can be
+/// deleted and recreated under another project before the operation runs, so the operation
+/// itself must confirm that the project it observes is one the caller was authorized for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BucketAccess {
+    /// Permissive profile: no authorization applies and overwrites are allowed.
+    Permissive,
+    Admin(AdminGrant),
+    /// Re-evaluate effective grants against the policy selected by the operation transaction.
+    Policy {
+        identity: Option<crate::auth::Identity>,
+        permission: crate::auth::Permission,
+        project: Option<String>,
+    },
+}
+
+impl BucketAccess {
+    /// The caller and optional observed project to check inside the catalog snapshot.
+    pub(crate) fn for_caller(
+        caller: Option<crate::auth::Caller<'_>>,
+        permission: crate::auth::Permission,
+        project: Option<&str>,
+    ) -> Self {
+        match caller {
+            None => Self::Permissive,
+            Some(caller) => Self::Policy {
+                identity: match caller {
+                    crate::auth::Caller::Principal(identity) => Some(identity.clone()),
+                    crate::auth::Caller::Anonymous => None,
+                },
+                permission,
+                project: project.map(str::to_owned),
+            },
+        }
+    }
+
+    /// This access re-scoped to `permission`: a policy access checks `permission` for the same
+    /// principal and observed project, while permissive and administrative access stay as they
+    /// are, because no Cloud Storage permission applies to them.
+    pub(crate) fn with_permission(&self, permission: crate::auth::Permission) -> Self {
+        match self {
+            Self::Policy {
+                identity, project, ..
+            } => Self::Policy {
+                identity: identity.clone(),
+                permission,
+                project: project.clone(),
+            },
+            Self::Permissive | Self::Admin(_) => self.clone(),
+        }
+    }
+
+    /// A strict-profile caller without credentials. Permissive and administrative access are
+    /// not anonymous: they bypass authorization instead of lacking an identity.
+    pub(crate) fn is_anonymous(&self) -> bool {
+        match self {
+            Self::Policy { identity, .. } => identity.is_none(),
+            Self::Permissive | Self::Admin(_) => false,
+        }
+    }
+}
+
+#[cfg(test)]
+impl BucketAccess {
+    /// The refusal of this access's own permission in `bucket`.
+    #[track_caller]
+    pub(crate) fn denied(&self, bucket: &str) -> Box<crate::auth::Denied> {
+        let Self::Policy { permission, .. } = self else {
+            panic!("only a policy access names a refused permission: {self:?}");
+        };
+        self.denied_for(*permission, bucket)
+    }
+
+    /// The refusal of `permission` in `bucket` for this access's principal.
+    #[track_caller]
+    pub(crate) fn denied_for(
+        &self,
+        permission: crate::auth::Permission,
+        bucket: &str,
+    ) -> Box<crate::auth::Denied> {
+        let Self::Policy { identity, .. } = self else {
+            panic!("only a policy access names a refused permission: {self:?}");
+        };
+        crate::auth::Denied::new(
+            identity.as_ref(),
+            permission,
+            crate::auth::denied::Resource::in_bucket(permission, bucket),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1124,215 +1334,5 @@ mod tests {
                 "{class}"
             );
         }
-    }
-}
-
-impl fmt::Display for CatalogError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AlreadyExists => formatter.write_str("bucket already exists"),
-            Self::NotFound => formatter.write_str("bucket not found"),
-            Self::NotEmpty => formatter.write_str("bucket is not empty"),
-            Self::RestoreConflict => formatter
-                .write_str("a bucket with this name exists, so the soft-deleted one cannot be restored"),
-            Self::PreconditionFailed => formatter.write_str("precondition failed"),
-            Self::NotModified => formatter.write_str("not modified"),
-            Self::PublicAccessPrevention => {
-                formatter.write_str("public access prevention is enforced")
-            }
-            Self::Denied(denied) => denied.fmt(formatter),
-            Self::Forbidden => formatter.write_str("forbidden"),
-            Self::RetentionPolicyLocked(period) => write!(
-                formatter,
-                "Bucket retention policy is locked and cannot be removed or shortened; keep retentionPeriod at least {period} seconds or extend it, for example {{\"retentionPolicy\":{{\"retentionPeriod\":\"{}\"}}}}",
-                period.saturating_add(1).min(RetentionPeriod::LIMIT_SECONDS - 1)
-            ),
-            Self::RetentionPolicyNotSet => formatter.write_str("No retention policy to lock; set retentionPolicy.retentionPeriod first, for example 3600"),
-            Self::Io(kind) => write!(formatter, "catalog I/O: {kind}"),
-            Self::Corrupt(reason) => write!(formatter, "catalog corrupt: {reason}"),
-            Self::NewerSchema { version, supported } => write!(
-                formatter,
-                "unsupported catalog schema version {version}; this release supports schema {supported} and older"
-            ),
-            Self::Metadata(error) => error.fmt(formatter),
-            Self::InvalidMetadata(reason) | Self::UnsupportedMetadata(reason) => {
-                formatter.write_str(reason)
-            }
-            Self::Unavailable(reason) => write!(formatter, "catalog unavailable: {reason}"),
-        }
-    }
-}
-
-impl CatalogError {
-    /// An authorization refusal, whether or not it names a Cloud Storage permission. A
-    /// caller that turns a refusal into a hidden result tests this, so it cannot handle one
-    /// kind and let the other escape as an error.
-    pub(crate) fn is_refusal(&self) -> bool {
-        matches!(self, Self::Denied(_) | Self::Forbidden)
-    }
-}
-
-// Startup and shutdown report catalog operations as Other even when the underlying I/O
-// has a more specific kind. Changing it would change the operator diagnostic.
-impl crate::diagnostics::RuntimeFailure for CatalogError {
-    fn kind(&self) -> std::io::ErrorKind {
-        std::io::ErrorKind::Other
-    }
-}
-
-impl std::error::Error for CatalogError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.typed_source().map(Link::as_error)
-    }
-}
-
-impl TypedSource for CatalogError {
-    fn typed_source(&self) -> Option<Link<'_>> {
-        match self {
-            Self::Io(cause) => cause.typed_source(),
-            Self::Corrupt(cause) | Self::Unavailable(cause) => cause.typed_source(),
-            Self::Metadata(error) => Link::Leaf(error).source(),
-            Self::AlreadyExists
-            | Self::NotFound
-            | Self::NotEmpty
-            | Self::RestoreConflict
-            | Self::PreconditionFailed
-            | Self::NotModified
-            | Self::PublicAccessPrevention
-            | Self::Denied(_)
-            | Self::Forbidden
-            | Self::RetentionPolicyLocked(_)
-            | Self::RetentionPolicyNotSet
-            | Self::InvalidMetadata(_)
-            | Self::UnsupportedMetadata(_)
-            | Self::NewerSchema { .. } => None,
-        }
-    }
-}
-
-/// Optional metageneration preconditions for a bucket request, separate from
-/// [`crate::object::ObjectConditions`]. The default carries no condition.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct BucketConditions {
-    pub(crate) if_metageneration_match: Option<i64>,
-    pub(crate) if_metageneration_not_match: Option<i64>,
-}
-
-impl BucketConditions {
-    /// Return `true` when both optional preconditions hold for `metageneration`.
-    /// Callers answering a matching `if_metageneration_not_match` with 304 rather than 412
-    /// read the fields instead.
-    pub(crate) fn hold(self, metageneration: i64) -> bool {
-        self.check(metageneration).is_ok()
-    }
-
-    /// Compares both optional preconditions with `metageneration`. A failing match is a failed
-    /// precondition even beside a failing not-match; a not-match that alone fails, naming
-    /// `metageneration`, is [`CatalogError::NotModified`].
-    pub(crate) fn check(self, metageneration: i64) -> Result<(), CatalogError> {
-        if self
-            .if_metageneration_match
-            .is_some_and(|value| value != metageneration)
-        {
-            return Err(CatalogError::PreconditionFailed);
-        }
-        if self.if_metageneration_not_match == Some(metageneration) {
-            return Err(CatalogError::NotModified);
-        }
-        Ok(())
-    }
-}
-
-/// The adapter's bucket authorization, re-validated by the catalog inside the same transaction
-/// that reads or mutates the bucket.
-///
-/// Authorization resolves the owning project in an earlier catalog call. The bucket can be
-/// deleted and recreated under another project before the operation runs, so the operation
-/// itself must confirm that the project it observes is one the caller was authorized for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum BucketAccess {
-    /// Permissive profile: no authorization applies and overwrites are allowed.
-    Permissive,
-    Admin(AdminGrant),
-    /// Re-evaluate effective grants against the policy selected by the operation transaction.
-    Policy {
-        identity: Option<crate::auth::Identity>,
-        permission: crate::auth::Permission,
-        project: Option<String>,
-    },
-}
-
-impl BucketAccess {
-    /// The caller and optional observed project to check inside the catalog snapshot.
-    pub(crate) fn for_caller(
-        caller: Option<crate::auth::Caller<'_>>,
-        permission: crate::auth::Permission,
-        project: Option<&str>,
-    ) -> Self {
-        match caller {
-            None => Self::Permissive,
-            Some(caller) => Self::Policy {
-                identity: match caller {
-                    crate::auth::Caller::Principal(identity) => Some(identity.clone()),
-                    crate::auth::Caller::Anonymous => None,
-                },
-                permission,
-                project: project.map(str::to_owned),
-            },
-        }
-    }
-
-    /// This access re-scoped to `permission`: a policy access checks `permission` for the same
-    /// principal and observed project, while permissive and administrative access stay as they
-    /// are, because no Cloud Storage permission applies to them.
-    pub(crate) fn with_permission(&self, permission: crate::auth::Permission) -> Self {
-        match self {
-            Self::Policy {
-                identity, project, ..
-            } => Self::Policy {
-                identity: identity.clone(),
-                permission,
-                project: project.clone(),
-            },
-            Self::Permissive | Self::Admin(_) => self.clone(),
-        }
-    }
-
-    /// A strict-profile caller without credentials. Permissive and administrative access are
-    /// not anonymous: they bypass authorization instead of lacking an identity.
-    pub(crate) fn is_anonymous(&self) -> bool {
-        match self {
-            Self::Policy { identity, .. } => identity.is_none(),
-            Self::Permissive | Self::Admin(_) => false,
-        }
-    }
-}
-
-#[cfg(test)]
-impl BucketAccess {
-    /// The refusal of this access's own permission in `bucket`.
-    #[track_caller]
-    pub(crate) fn denied(&self, bucket: &str) -> Box<crate::auth::Denied> {
-        let Self::Policy { permission, .. } = self else {
-            panic!("only a policy access names a refused permission: {self:?}");
-        };
-        self.denied_for(*permission, bucket)
-    }
-
-    /// The refusal of `permission` in `bucket` for this access's principal.
-    #[track_caller]
-    pub(crate) fn denied_for(
-        &self,
-        permission: crate::auth::Permission,
-        bucket: &str,
-    ) -> Box<crate::auth::Denied> {
-        let Self::Policy { identity, .. } = self else {
-            panic!("only a policy access names a refused permission: {self:?}");
-        };
-        crate::auth::Denied::new(
-            identity.as_ref(),
-            permission,
-            crate::auth::denied::Resource::in_bucket(permission, bucket),
-        )
     }
 }
