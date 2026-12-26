@@ -85,17 +85,18 @@ edge disables default features and adds no feature or package to the locked
 graph. The [dependency snapshot](../../compatibility/dependency-status.json)
 records the registry checksum, license and compressed size.
 
-Typed validation errors use `thiserror` 2.0.21 to derive their diagnostic
+Typed validation errors use `thiserror` 2.0.24 to derive their diagnostic
 text and cause chains. Storage errors whose causes drive classification keep
 their explicit conversions. The [dependency check and package review](evidence/dependency-refresh.md#typed-errors-on-2026-11-26)
 cover the library and its matching procedural macro.
 
-Builds for musl link `mimalloc` 0.1.52 and `libmimalloc-sys` 0.1.49 as the global allocator, because
+Builds for musl link `mimalloc` 3.7.3 and `libmimalloc-sys` 3.7.3 as the global allocator, because
 musl's own allocator takes one global lock and made the container slower as threads were added.
 Other targets keep their C library's allocator and do not resolve these packages. This replaces an
 [earlier decision](evidence/scratch-runtime.md#throughput) against an allocator dependency; the
-[dependency evidence](evidence/dependency-refresh.md#musl-allocator) records the license, package
-digests, sizes and why that decision no longer holds.
+[original review](evidence/dependency-refresh.md#musl-allocator) explains the decision.
+The [3.7.3 review](evidence/dependency-refresh.md#refresh-2026-12-26) covers the move to
+Microsoft's Rust bindings and the license texts included in release artifacts.
 
 `gcs-mimic buckets new` asks its questions with `inquire` 0.9.5, built with only its `crossterm`
 backend; arrow-key lists need raw terminal input, which std does not offer. It adds 21 locked
@@ -175,8 +176,8 @@ Official sources checked on 2026-10-21:
 ## Official Ruby SDK example dependencies
 
 The local HTTPS scope adds `sdk-tests/ruby/Gemfile`, `Gemfile.lock` and
-`.ruby-version`. The verified inputs are Ruby 4.0.10, checked on 2026-11-19,
-Bundler 4.1.2, checked on 2026-12-12, and `google-cloud-storage` 1.63.1, checked on 2026-12-19. Commit the complete lockfile, including
+`.ruby-version`. The verified inputs are Ruby 4.1.0, checked on 2026-12-26,
+Bundler 4.1.4, checked on 2026-12-26, and `google-cloud-storage` 1.63.1, checked on 2026-12-19. Commit the complete lockfile, including
 checksums and `BUNDLED WITH`; do not infer the active Bundler version from the
 host default. Run the isolated client workflow from
 [`sdk-tests/ruby/README.md`](../../sdk-tests/ruby/README.md).
@@ -195,11 +196,11 @@ The supported manifest uses the official RubyGems source, exact gem pins and
 fail explicitly. Metadata failures do not report `CURRENT`.
 The checker uses the existing bounded curl path and needs no Ruby installation.
 
-Official sources checked on 2026-11-19, for Bundler on 2026-12-12 and for `google-cloud-storage` on 2026-12-19:
+Official sources checked for Ruby and Bundler on 2026-12-26 and for `google-cloud-storage` on 2026-12-19:
 
 - <https://www.ruby-lang.org/en/downloads.md>
 - <https://rubygems.org/api/v1/versions/bundler.json>
-- <https://rubygems.org/api/v2/rubygems/bundler/versions/4.1.2.json>
+- <https://rubygems.org/api/v2/rubygems/bundler/versions/4.1.4.json>
 - <https://rubygems.org/api/v1/versions/google-cloud-storage.json>
 - <https://rubygems.org/api/v2/rubygems/google-cloud-storage/versions/1.63.1.json>
 - <https://guides.rubygems.org/rubygems-org-api/>
@@ -298,7 +299,7 @@ edges. An older same-named transitive package remains part of the upstream graph
 it does not make the direct package's resolution ambiguous or exempt that direct
 package from checking.
 
-Run it at every slice start and before release. Review failed runs and `compatibility/dependency-status.json` exceptions at least weekly. Update toolchain, manifests, lockfiles and snapshot together after validation. No freshness exception is open. The Python suite and scorecard adopted Python 3.15.3 on 2026-12-19 after uv 0.13.15 added it to its managed downloads. See [the refresh record](evidence/dependency-refresh.md#refresh-2026-12-19). The previous exceptions, recorded on 2026-12-06, deferred google-cloud-storage 2.80.0 in the Java suite and scorecard and google-auth-library-oauth2-http 1.59.0 in the scorecard, because Maven Central lacked artifacts that the google-cloud-java v1.98.0 release required; they closed on 2026-12-12, when both manifests adopted google-cloud-storage 2.81.0 and the scorecard auth 1.60.0 from the next release, which Maven resolves; see [Refresh: 2026-12-06](evidence/dependency-refresh.md#refresh-2026-12-06) and [Refresh: 2026-12-12](evidence/dependency-refresh.md#refresh-2026-12-12). The one before them deferred Rust 1.100.1 from 2026-11-29, because Docker Hub had no `library/rust` image for it yet, and closed on 2026-12-01: the check reported `library/rust:1.100.1-slim-trixie` as `PUBLISHED`, and the toolchain pin and that build image were adopted together; see [Rust 1.100.1](evidence/dependency-refresh.md#rust-11001). The one before it, for the `node:24-trixie-slim` image of the strict-recipe browser check, was recorded and closed on 2026-11-24: its rebuild on Debian 13.8 was published for linux/amd64 first, and the check adopted it once one index under the exact tag held both linux/amd64 and linux/arm64; see [Refresh: 2026-11-24, after 0.28.0](evidence/dependency-refresh.md#refresh-2026-11-24-after-0280). Before it, the one for the Temurin toolchain of both Java manifests closed when Temurin 27.0.1.1+4 published its macOS archive and both manifests adopted it. Earlier, `rails-8-1-4-1-gcs-direct-upload-content-length-range` closed when the Rails Active Storage suite adopted activestorage and railties 8.1.4.1; see [Rails 8.1.4.1 adopted](evidence/dependency-refresh.md#rails-8141-adopted).
+Run it at every slice start and before release. Review failed runs and `compatibility/dependency-status.json` exceptions at least weekly. Update toolchain, manifests, lockfiles and snapshot together after validation. Rust 1.101.0 is deferred through 2027-01-02 while Docker Hub lacks the official build image for that version. The release check remains blocked. See [the December 26 refresh](evidence/dependency-refresh.md#refresh-2026-12-26). The Python suite and scorecard adopted Python 3.15.3 on 2026-12-19 after uv 0.13.15 added it to its managed downloads. See [the refresh record](evidence/dependency-refresh.md#refresh-2026-12-19). The previous exceptions, recorded on 2026-12-06, deferred google-cloud-storage 2.80.0 in the Java suite and scorecard and google-auth-library-oauth2-http 1.59.0 in the scorecard, because Maven Central lacked artifacts that the google-cloud-java v1.98.0 release required; they closed on 2026-12-12, when both manifests adopted google-cloud-storage 2.81.0 and the scorecard auth 1.60.0 from the next release, which Maven resolves; see [Refresh: 2026-12-06](evidence/dependency-refresh.md#refresh-2026-12-06) and [Refresh: 2026-12-12](evidence/dependency-refresh.md#refresh-2026-12-12). The one before them deferred Rust 1.100.1 from 2026-11-29, because Docker Hub had no `library/rust` image for it yet, and closed on 2026-12-01: the check reported `library/rust:1.100.1-slim-trixie` as `PUBLISHED`, and the toolchain pin and that build image were adopted together; see [Rust 1.100.1](evidence/dependency-refresh.md#rust-11001). The one before it, for the `node:24-trixie-slim` image of the strict-recipe browser check, was recorded and closed on 2026-11-24: its rebuild on Debian 13.8 was published for linux/amd64 first, and the check adopted it once one index under the exact tag held both linux/amd64 and linux/arm64; see [Refresh: 2026-11-24, after 0.28.0](evidence/dependency-refresh.md#refresh-2026-11-24-after-0280). Before it, the one for the Temurin toolchain of both Java manifests closed when Temurin 27.0.1.1+4 published its macOS archive and both manifests adopted it. Earlier, `rails-8-1-4-1-gcs-direct-upload-content-length-range` closed when the Rails Active Storage suite adopted activestorage and railties 8.1.4.1; see [Rails 8.1.4.1 adopted](evidence/dependency-refresh.md#rails-8141-adopted).
 
 Docker platform scope: the version `tag` must match the pinned index digest exactly. A distinct moving `latest_tag` is compared only on the platforms declared in the input's `platforms` map: when every declared platform manifest matches, the moving tag is `CURRENT` and any difference on other platforms is printed as `INFO: <tag> differs only on <platforms>` without affecting the exit code; a differing declared platform is `UPDATE_AVAILABLE`, and a declared platform absent from the moving tag is an error. `platforms` is therefore the comparison scope and must equal the set the project actually runs or ships. For an input with `"release_input": true`, list every architecture the released artifacts are built for; for development-only inputs list the architectures developers and CI run. A platform missing from `platforms` is never checked for freshness. An offline check keeps them equal: it reads the shipped container architectures from the `platform:` matrix of `.github/workflows/ghcr.yaml` (the authority), requires `.github/workflows/ci.yaml`, the `check-containers` recipe in the `Justfile`, `scripts/smoke-containers.sh` and `scripts/container-mirror.sh` to name the same set, and then requires every `"release_input": true` image to declare exactly that set, naming the image and the missing or extra architecture on failure. Development-only inputs are not checked, and an empty `platforms` map on a release input is accepted only when `tag` equals `latest_tag`. The check runs first in `cargo xtask dependencies check` and in `cargo test -p xtask`, so it needs no network. An input whose `tag` and `latest_tag` are the same (for example `docker/dockerfile:1`) has its whole index compared exactly, so it needs no `platforms` scope and may leave the map empty.
 
@@ -533,8 +534,8 @@ PEM parsing reuses the re-exported pki-types implementation.
 Certificate generation is an explicit test-fixture OpenSSL command rather
 than a new runtime dependency.
 
-The Ruby SDK gem is Apache-2.0 and 111,616 compressed bytes; Bundler is MIT and
-471,040 compressed bytes. Their official version-specific metadata, package
+The Ruby SDK gem is Apache-2.0 and 114,176 compressed bytes; Bundler is MIT and
+426,496 compressed bytes. Their official version-specific metadata, package
 SHA-256 values and exact toolchain/lockfile inputs are in the
 [snapshot](../../compatibility/dependency-status.json). These package sizes do
 not measure application binary or container growth. Existing Rust/Docker pins
