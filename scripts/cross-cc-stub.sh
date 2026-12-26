@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stand-in C compiler and archiver for scripts/check-cross.sh. It creates each
+# Stand-in C/C++ compiler and archiver for scripts/check-cross.sh. It creates each
 # requested object or archive empty; type checking never links them.
 previous=
 for argument in "$@"; do
