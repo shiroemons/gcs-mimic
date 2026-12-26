@@ -19,7 +19,7 @@ pub(crate) enum UntestablePermission {
 
 /// The permission `permission` names, when a bucket permission test may ask for it.
 pub(crate) fn testable_permission(permission: &str) -> Result<Permission, UntestablePermission> {
-    let Ok(parsed) = Permission::try_from(permission) else {
+    let Ok(parsed) = permission.parse::<Permission>() else {
         if Role::ALL
             .iter()
             .any(|role| role.permissions().contains(&permission))

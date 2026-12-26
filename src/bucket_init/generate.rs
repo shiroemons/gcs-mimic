@@ -417,12 +417,12 @@ struct Binding {
     members: Vec<String>,
 }
 
-impl TryFrom<&str> for Bucket {
-    type Error = GenerateError;
+impl FromStr for Bucket {
+    type Err = GenerateError;
 
     /// A name-only entry. The name is checked here so that a prompt can ask again at once; the
     /// startup parser checks it again with the whole document.
-    fn try_from(name: &str) -> Result<Self, Self::Error> {
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         crate::bucket::name::validate(name).map_err(|_| GenerateError::InvalidName)?;
         Ok(Self {
             name: name.to_owned(),

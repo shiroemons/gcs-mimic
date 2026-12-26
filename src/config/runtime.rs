@@ -1,7 +1,10 @@
 use super::{Config, DomainLimit, VirtualHostDomains};
 use crate::url::{PublicOrigin, UrlError, normalize_base_url};
 use hyper::http::uri::Authority;
-use std::sync::{Arc, RwLock};
+use std::{
+    str::FromStr,
+    sync::{Arc, RwLock},
+};
 
 /// Shared endpoint state; each request retains one immutable snapshot across awaits.
 #[derive(Clone, Debug, Default)]
@@ -44,10 +47,10 @@ struct ApiBase {
     authority: Authority,
 }
 
-impl TryFrom<&str> for ApiBase {
-    type Error = UrlError;
+impl FromStr for ApiBase {
+    type Err = UrlError;
 
-    fn try_from(url: &str) -> Result<Self, UrlError> {
+    fn from_str(url: &str) -> Result<Self, Self::Err> {
         let uri: hyper::Uri = url.parse().map_err(|_| UrlError::InvalidBaseUrl)?;
         let authority = uri.authority().ok_or(UrlError::MissingAuthority)?.clone();
         Ok(Self {
@@ -92,7 +95,7 @@ impl EndpointSnapshot {
         xml_virtual_host_domains: VirtualHostDomains,
     ) -> Self {
         Self {
-            fixed_api_base: ApiBase::try_from(api_base_url).unwrap(),
+            fixed_api_base: api_base_url.parse().unwrap(),
             api_base_source: ApiBaseSource::Explicit,
             public_base_url,
             xml_virtual_host_domains,
@@ -247,7 +250,7 @@ impl RuntimeEndpoints {
             return Ok(current.clone());
         }
         let initial = Arc::new(EndpointSnapshot {
-            fixed_api_base: ApiBase::try_from(api_base_url)?,
+            fixed_api_base: api_base_url.parse()?,
             api_base_source: match config.api_base_url() {
                 Some(_) => ApiBaseSource::Explicit,
                 None => ApiBaseSource::Derived,

@@ -3,7 +3,7 @@ use crate::clock::SystemClock;
 use std::assert_matches;
 
 fn bucket(name: &str, settings: impl IntoIterator<Item = Setting>) -> Bucket {
-    let mut bucket = Bucket::try_from(name).unwrap();
+    let mut bucket = name.parse::<Bucket>().unwrap();
     for setting in settings {
         bucket.apply(setting).unwrap();
     }
@@ -289,7 +289,7 @@ fn a_label_past_the_limit_is_refused_when_given() {
 fn an_invalid_name_is_refused_before_any_answer() {
     for name in ["Uploads", "ab", "-uploads", "goog-bucket"] {
         assert_matches!(
-            Bucket::try_from(name),
+            name.parse::<Bucket>(),
             Err(GenerateError::InvalidName),
             "{name}"
         );

@@ -787,7 +787,7 @@ fn goals_and_settings(
     previous: Option<&Asked>,
     latest: &[CorsOrigin],
 ) -> Result<Vec<Asked>, InquireError> {
-    let mut bucket = Bucket::try_from(names.first()).map_err(custom)?;
+    let mut bucket = names.first().parse::<Bucket>().map_err(custom)?;
     // Default settings and any goal contradict each other on the answer line.
     let need = Goal::ALL
         .iter()
