@@ -446,7 +446,16 @@ for platform in "$@"; do
   signed=$(strict_sign --base-url http://localhost --bucket app-private --object docs/private.txt --method GET)
   [[ $signed == 'http://localhost/app-private/docs/private.txt?'* ]] || exit 1
   [[ $(strict_local --fail "http://localhost:$port${signed#http://localhost}") == 'private bytes' ]] || exit 1
-  docker logs "$service" 2>&1 | jq -se 'any(.event == "signature_host_port_omitted")' >/dev/null
+  # Docker can expose the response before the log driver publishes the warning.
+  for ((attempt = 0; attempt < 30; attempt++)); do
+    logged=$(docker logs "$service" 2>&1 | jq -s 'any(.event == "signature_host_port_omitted")')
+    if [[ $logged == true ]]; then break; fi
+    sleep 0.1
+  done
+  if [[ $logged != true ]]; then
+    echo 'Missing signature_host_port_omitted warning after the portless signed GET' >&2
+    exit 1
+  fi
   signed=$(strict_sign --base-url "http://localhost:$port" --bucket app-private --object docs/private.txt --method GET)
   [[ $(strict_local --fail "$signed") == 'private bytes' ]] || exit 1
   [[ $signed == *'&X-Goog-Expires=300&'* ]] || exit 1
