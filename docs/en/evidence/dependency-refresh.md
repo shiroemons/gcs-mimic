@@ -2091,3 +2091,61 @@ The [snapshot](../../../compatibility/dependency-status.json) records sizes, has
 | `bash scripts/test-grpc-codegen.sh` | Accepted matching sources and rejected changed inputs, stale code and leftover files |
 
 Rust Storage 1.23.0 validates the session URL against the SDK endpoint. The HTTP backend and the test guard listen on different loopback ports, so the original forced resumable upload failed with `ValidateUrlError(UnexpectedOrigin)`. The guard now checks the backend origin before returning the session under its own origin. The SDK still validates the URL and transfers the payload through the guard. No emulator listener or public URL behavior changed.
+
+## Image digest refresh: 2026-12-26T14:03:14Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| composer:2.11.4 | `sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` | `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` | None on the declared platforms |
+| rust:1.100.1-slim-trixie | `sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819` | `sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e` | None on the declared platforms |
+| gcc:16.2.0-trixie | `sha256:ac62156e769ef6745079f7d0accc378a151e7cdd408af62df38d557ca3aa79b1` | `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34` | linux/arm64 |
+
+## Refresh: 2026-12-26
+
+The [weekly check](https://github.com/shiroemons/gcs-mimic/actions/runs/51931404997) and the local check at 14:01:22 UTC both reported `rust 1.101.0 build image library/rust:1.101.0-slim-trixie: NOT_PUBLISHED`. Docker Hub also returned `not found` to `docker buildx imagetools inspect`. Keep Rust 1.100.1 and its rebuilt image together until the [1.101.0 release](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/) has an official image for both platforms. Review by 2027-01-02. The release gate stays blocked.
+
+| Input | Previous | Adopted |
+| --- | --- | --- |
+| libc and thiserror | 0.2.191 and 2.0.21 | 0.2.192 and 2.0.24 |
+| quick-xml | 0.42.0 | 0.43.0 |
+| Tokio in the workspace, SDK suite and scorecard | 1.54.2 | 1.55.0 |
+| mimalloc and libmimalloc-sys | 0.1.52 and 0.1.49 | 3.7.3 |
+| Ruby and Bundler in all three suites | 4.0.10 and 4.1.2 | 4.1.0 and 4.1.4 |
+| sqlite3 in Rails Active Storage | 2.10.2 | 2.11.0 |
+| Go SDK genproto revision | `5f09e1c32006` | `6871568f69e5` |
+| Node.js Testcontainers | 12.2.3 | 12.2.4 |
+| Guzzle in the PHP example | 8.3.1 | 8.8.1 |
+
+Microsoft now publishes the [Rust bindings](https://github.com/microsoft/mimalloc/tree/b6d7aea7fb5715860553ed358d8beccab6de7902/contrib/rust) with the allocator. Both published Cargo.toml.orig files match the v3.7.3 tag. The musl binary still selects `MiMalloc` without optional features. The wrapper adds the build dependency rustversion 1.0.23 (MIT OR Apache-2.0, 21,013 compressed bytes). The wrapper lacks a license file. Its supplied MIT text and the binding crate's nested `mimalloc/LICENSE` both match the tag's root LICENSE byte for byte.
+
+The local check also found Testcontainers 12.2.4 after the weekly run. The PHP example is outside the detector. Its lockfile update addresses [GHSA-2g6w-c7gx-fxj8](https://github.com/guzzle/guzzle/security/advisories/GHSA-2g6w-c7gx-fxj8).
+
+The host cross-check supplies its non-linking compiler stub for C++ as well as C because the new binding build script probes both. The container builds compile the actual allocator. On arm64, the strict signed GET returned the expected bytes before Docker made the port warning visible. The smoke check now retries the log lookup up to 30 times, still requiring the same warning.
+
+Clippy on Rust 1.101.0 flagged three string conversions and the position of the bucket tests. Permissions, bucket generator entries and API bases now implement `FromStr` with their original validators. The bucket tests follow the production items in the same module.
+
+### Verification on 2026-12-26
+
+| Check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at 14:21:06 UTC | Exit 0, 146 `CURRENT`, fake-gcs-server v1.56.1 `PINNED_REFERENCE` and Rust `DEFERRED` |
+| `cargo xtask dependencies check --scope release` at 14:21:07 UTC | Exit 1, 44 `CURRENT` and `EXCEPTION_REFUSED` for Rust 1.101.0 only |
+| `cargo check --workspace --all-targets --locked` | Passed on Rust 1.100.1 |
+| `just check` on Rust 1.100.1 | Passed on macOS arm64, including Windows and Linux GNU and musl cross-checks, documentation and shell checks. The 15 binaries passed 4,265 tests. One optional local Pub/Sub emulator test was ignored. All four doctests passed. |
+| `cargo +1.101.0 clippy --workspace --all-targets --locked --offline -- -D warnings` and `cargo +1.101.0 xtask lint` | Passed on macOS arm64 with zero new production violations |
+| `RUSTUP_TOOLCHAIN=1.101.0 bash scripts/check-cross.sh` with rustup first on PATH | Windows MSVC, Linux GNU and Linux musl x86_64 passed with zero new production violations |
+| `bash sdk-scorecard/test-score.sh` | Passed the case catalog and scoring checks |
+| `bash sdk-scorecard/run.sh --out "$TMPDIR/scorecard" gcs-mimic` | Nine SDKs passed 571 of 571 applicable cases, with 10 n/a. Score and Core were both 100/100. |
+| `bash sdk-scorecard/test-tls.sh` | Passed all 32 client CA, SAN and origin transport checks |
+| `bash scripts/check-grpc-codegen.sh` and `bash scripts/test-grpc-codegen.sh` | Passed. Protoc 37.1 remains the latest release and regenerated the committed sources byte for byte. |
+| `go mod verify` and `govulncheck -test ./...` in sdk-tests/go | Modules verified. Govulncheck 1.8.0 reported no vulnerabilities. |
+| `bash scripts/sdk-go.sh --with-ruby --with-node --with-python --with-php --with-java --with-dotnet --with-rust` with uv 0.14.0 | All eight HTTP suites passed. Go passed 96 top-level tests and skipped the HTTPS-only signing test. |
+| `bash scripts/sdk-go.sh --with-python --with-php --with-clients` | Passed, including the Go facade and export adapter, Java, .NET on both frameworks, Rust and Arrow. Neither Rust client had a blocked request. |
+| `GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby --with-php` | Passed all 97 top-level Go tests, Ruby and PHP |
+| `just check-active-storage-strict` | 10 passed, 0 failed |
+| `just check-active-storage` | Exit 1. The [known default authorization case](../slices/sdk-active-storage-scenario.md#contract-and-acceptance) still fails because the guard blocks OAuth before connecting. One case passed and six passed with the documented workaround. All 11 emulator recipe checks and the production configuration check passed. |
+| `just check-client-containers` on the arm64 image | Java, .NET on both frameworks and Node.js Testcontainers passed |
+| `docker buildx build` and `bash scripts/smoke-containers.sh --image` for linux/arm64 and linux/amd64 | Both builds and smoke suites passed on an arm64 host, including persistence, 1,000 concurrent uploads, the strict local recipe and the full application example. The amd64 run used emulation. |
+| PHP example | `composer audit --locked` found no advisories. The PHP example created, uploaded, listed, downloaded and deleted against the isolated arm64 container. |
