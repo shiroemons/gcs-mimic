@@ -14,7 +14,7 @@ not full PHP compatibility; the broader ledger rows stay `PARTIAL`.
 | --- | --- |
 | PHP SDK | `google/cloud-storage` 2.8.1 (source `47930f711a77736884064e99ae2bd4d223bb5e06`), exact pin in `composer.json` |
 | Dependency graph | `composer.lock`, the same 26-package graph as `sdk-scorecard/php/composer.lock` (only the content hash differs) |
-| Runtime | Official `composer:2.11.4` image (PHP 8.5.14), pinned by manifest index digest `sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` in `run.sh` |
+| Runtime | Official `composer:2.11.4` image (PHP 8.5.14), pinned by manifest index digest `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` in `run.sh` |
 
 PHP is not required on the host: Composer and PHP run only in that container.
 The pin is identical to the one in `sdk-scorecard/run.sh`, whose digest the

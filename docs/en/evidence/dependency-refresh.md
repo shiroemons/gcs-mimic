@@ -2091,3 +2091,13 @@ The [snapshot](../../../compatibility/dependency-status.json) records sizes, has
 | `bash scripts/test-grpc-codegen.sh` | Accepted matching sources and rejected changed inputs, stale code and leftover files |
 
 Rust Storage 1.23.0 validates the session URL against the SDK endpoint. The HTTP backend and the test guard listen on different loopback ports, so the original forced resumable upload failed with `ValidateUrlError(UnexpectedOrigin)`. The guard now checks the backend origin before returning the session under its own origin. The SDK still validates the URL and transfers the payload through the guard. No emulator listener or public URL behavior changed.
+
+## Image digest refresh: 2026-12-26T09:58:25Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| composer:2.11.4 | `sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` | `sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e` | None on the declared platforms |
+| rust:1.100.1-slim-trixie | `sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819` | `sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e` | None on the declared platforms |
+| gcc:16.2.0-trixie | `sha256:ac62156e769ef6745079f7d0accc378a151e7cdd408af62df38d557ca3aa79b1` | `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34` | linux/arm64 |
