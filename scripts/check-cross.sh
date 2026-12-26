@@ -18,15 +18,16 @@ for target in "${targets[@]}"; do
   if ! grep -qx "$target" <<<"$installed"; then
     rustup target add "$target"
   fi
-  # Clippy needs build scripts to succeed but never links, so C dependencies
-  # compile to empty objects instead of requiring a cross C toolchain.
+  # Clippy never links. Native dependencies such as libmimalloc-sys can probe
+  # both C and C++ compilers, so use the same empty objects for either language.
   env_target=${target//-/_}
-  env "CC_$env_target=$stub" "AR_$env_target=$stub" \
+  tools=("CC_$env_target=$stub" "CXX_$env_target=$stub" "AR_$env_target=$stub")
+  env "${tools[@]}" \
     CARGO_TARGET_DIR=target/cross \
     cargo clippy --workspace --all-targets --locked --offline --target "$target" -- -D warnings
   # The production gate's Clippy lints for code behind this target's cfg; the host run of
   # `cargo xtask lint` already applied the target-independent text rules.
-  env "CC_$env_target=$stub" "AR_$env_target=$stub" \
+  env "${tools[@]}" \
     CARGO_TARGET_DIR=target/cross \
     cargo xtask lint --target "$target"
 done

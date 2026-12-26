@@ -39,7 +39,16 @@ struct SuppliedLicense {
     path: &'static str,
 }
 
-const SUPPLIED_LICENSES: [SuppliedLicense; 3] = [
+const SUPPLIED_LICENSES: [SuppliedLicense; 4] = [
+    // The wrapper omits the repository license that libmimalloc-sys ships with the C sources.
+    SuppliedLicense {
+        crates: &["mimalloc"],
+        version: "3.7.3",
+        repository: "microsoft/mimalloc",
+        revision: "b6d7aea7fb5715860553ed358d8beccab6de7902",
+        upstream_file: "LICENSE",
+        path: "distribution/notices/mimalloc-b6d7aea7/LICENSE",
+    },
     // tonic 0.14.11 packages the same repository-root LICENSE verbatim.
     SuppliedLicense {
         crates: &["tonic-prost", "tonic-prost-build"],
@@ -201,9 +210,8 @@ fn package_notices(package: &Value) -> Result<(PathBuf, BTreeSet<PathBuf>)> {
         notice_files(&base, Path::new("src/combine.rs"), &mut files)?;
     }
     if package["name"] == "libmimalloc-sys" {
-        // The crate's own license text covers its bindings. The allocator compiled into a musl
-        // binary is Microsoft's, whose copyright only this file states.
-        notice_files(&base, Path::new("c_src/mimalloc/v3/LICENSE"), &mut files)?;
+        // The bindings and allocator share a license, packaged only with the C sources.
+        notice_files(&base, Path::new("mimalloc/LICENSE"), &mut files)?;
     }
     if files.is_empty() && supplied_license(package)?.is_none() {
         return Err(format!("no license notices for {}", text(package, "name")?));
