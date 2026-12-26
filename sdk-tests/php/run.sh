@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Keep this pin identical to sdk-scorecard/run.sh; the freshness check reads it there.
-image=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646
+image=composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 endpoint=${GCSM_ENDPOINT:?GCSM_ENDPOINT must name the permissive emulator origin}
 strict_endpoint=${GCSM_STRICT_ENDPOINT:?GCSM_STRICT_ENDPOINT must name the strict emulator origin}
