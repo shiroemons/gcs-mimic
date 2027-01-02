@@ -2149,3 +2149,11 @@ Clippy on Rust 1.101.0 flagged three string conversions and the position of the 
 | `just check-client-containers` on the arm64 image | Java, .NET on both frameworks and Node.js Testcontainers passed |
 | `docker buildx build` and `bash scripts/smoke-containers.sh --image` for linux/arm64 and linux/amd64 | Both builds and smoke suites passed on an arm64 host, including persistence, 1,000 concurrent uploads, the strict local recipe and the full application example. The amd64 run used emulation. |
 | PHP example | `composer audit --locked` found no advisories. The PHP example created, uploaded, listed, downloaded and deleted against the isolated arm64 container. |
+
+## Image digest refresh: 2027-01-02T10:22:56Z
+
+`cargo xtask dependencies update-images` found these images rebuilt under an unchanged version tag. The checks of the pull request that adopts them are the validation; this record does not establish a result by itself.
+
+| Input | Previous | Proposed | Changed manifests |
+| --- | --- | --- | --- |
+| gcc:16.2.0-trixie | `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34` | `sha256:5738433af0b366a8cd0108c4e009c92c252d10c1123ac5383fd63133a670d1cf` | None on the declared platforms |
