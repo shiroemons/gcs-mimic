@@ -334,7 +334,7 @@
       {
         "repository": "library/gcc", "reference": "gcc:16.2.0-trixie", "release_input": false,
         "tag": "16.2.0-trixie", "latest_tag": "trixie",
-        "digest": "sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34",
+        "digest": "sha256:5738433af0b366a8cd0108c4e009c92c252d10c1123ac5383fd63133a670d1cf",
         "platforms": {
           "linux/amd64": "sha256:c0be992d95b3f81a74ac8caea925f7b0e37ae02a28d269e3bf3acedc266e3d68",
           "linux/arm64": "sha256:91c9fd03f0e88027def3aa144dcf56db83e2c41ca9e1698ced41661ce3337b31"
