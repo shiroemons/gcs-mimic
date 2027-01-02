@@ -2149,3 +2149,53 @@ Clippy on Rust 1.101.0 flagged three string conversions and the position of the 
 | `just check-client-containers` on the arm64 image | Java, .NET on both frameworks and Node.js Testcontainers passed |
 | `docker buildx build` and `bash scripts/smoke-containers.sh --image` for linux/arm64 and linux/amd64 | Both builds and smoke suites passed on an arm64 host, including persistence, 1,000 concurrent uploads, the strict local recipe and the full application example. The amd64 run used emulation. |
 | PHP example | `composer audit --locked` found no advisories. The PHP example created, uploaded, listed, downloaded and deleted against the isolated arm64 container. |
+
+## Refresh: 2027-01-02
+
+The [weekly check](https://github.com/shiroemons/gcs-mimic/actions/runs/53284102099) reported `rust 1.101.0 build image library/rust:1.101.0-slim-trixie: PUBLISHED` on the review date of the Rust exception, together with the other updates below. This refresh adopts all of them and removes the exception, so no update or deferral remains.
+
+| Input | Previous | Adopted |
+| --- | --- | --- |
+| Toolchain and `rust-version` of the application, Rust SDK suite, scorecard and example | 1.100.1 | [1.101.0](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/) |
+| Build image `rust:<version>-slim-trixie` | 1.100.1, `sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e` | 1.101.0, `sha256:80ef3a39857119e38e07dec5b547e64e0834a0454a94786fd3b4addf82d18f97` |
+| `gcc:16.2.0-trixie` | `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34` | `sha256:5738433af0b366a8cd0108c4e009c92c252d10c1123ac5383fd63133a670d1cf`, unchanged on the declared platforms |
+| flate2 and hyper-util | 1.1.11 and 0.1.22 | 1.2.0 and 0.1.23 |
+| serde_json in the workspace and scorecard | 1.0.157 | 1.0.158 |
+| thiserror | 2.0.24 | 2.0.32 |
+| Tokio in the workspace, SDK suite and scorecard | 1.55.0 | 1.55.1 |
+| reqwest in the Rust scorecard | 0.13.5 | 0.13.6 |
+| sqlite3 in Rails Active Storage | 2.11.0 | 2.12.0 |
+
+The [snapshot](../../../compatibility/dependency-status.json) records sizes, hashes and revisions. The three Cargo locks also move their transitive packages to the newest releases their requirements allow.
+
+- Both declared platforms of the new build image keep the Debian snapshot `20261218T000000Z`, so the musl, socat and chromium pins stay the same. `src/ci/docker/scripts/musl.sh` sets `MUSL=musl-1.2.5` at both the 1.100.1 and 1.101.0 tags of rust-lang/rust, so the bundled musl notices stay and only the release toolchain guard advances.
+- flate2 1.2.0 adds an optional `sirocco` backend. The application keeps `rust_backend` without default features, so the locked graph gains no package.
+- thiserror-impl now names `unicode-ident`, which the graph already locked through proc-macro2.
+- sqlite3 2.12.0 restores precompiled gems for Ruby 4.1, so the lockfile lists the platform gems again.
+- The Clippy findings of Rust 1.101.0 were fixed in the [previous refresh](#refresh-2026-12-26). No source change was needed beyond the guard.
+
+### Verification on 2027-01-02
+
+| Check | Result |
+| --- | --- |
+| `cargo xtask dependencies check` at 10:33:12 UTC | Exit 0, 147 `CURRENT`, fake-gcs-server v1.56.1 `PINNED_REFERENCE`, no updates or deferrals |
+| `cargo xtask dependencies check --scope release` at 10:36:09 UTC | Exit 0, 45 `CURRENT` |
+| `cargo check --workspace --all-targets --locked` | Passed on Rust 1.101.0 |
+| `cargo fmt --all --check`, workspace Clippy with `-D warnings` and `cargo xtask lint` | Passed on macOS arm64 with zero new production violations |
+| `bash scripts/check-cross.sh` | Windows MSVC, Linux GNU and Linux musl x86_64 passed with zero new production violations |
+| `bash scripts/with-test-tmpdir.sh bash scripts/test-rust.sh` | The 15 binaries passed 4,265 tests. One optional local Pub/Sub emulator test was ignored. All four doctests passed. |
+| `bash scripts/check-docs.sh`, `bash scripts/check-markdown.sh` and the shell self-tests of `just check` | Passed |
+| Clippy with `-D warnings` in sdk-tests/rust, sdk-scorecard/rust and examples/rust | Passed on Rust 1.101.0 |
+| `bash scripts/check-grpc-codegen.sh` | Passed, including byte-for-byte regeneration |
+| `bash scripts/sdk-go.sh --with-ruby --with-node --with-python --with-php` | Passed. Go passed 96 top-level tests and skipped the HTTPS-only signing test. |
+| `bash scripts/sdk-go.sh --with-clients` | Passed, including the Go facade and export adapter, Java, .NET on both frameworks, Rust and Arrow. Neither Rust client had a blocked request. |
+| `GCSM_SDK_SCHEME=https bash scripts/with-test-tmpdir.sh bash scripts/sdk-go.sh --with-ruby --with-node --with-python --with-php` | Passed all 97 top-level Go tests, Ruby, Node.js, Python and PHP |
+| `bash sdk-tests/ruby/active_storage/run-strict.sh` | 10 passed, 0 failed |
+| `bash scripts/sdk-active-storage.sh` | Exit 1. The [known default authorization case](../slices/sdk-active-storage-scenario.md#contract-and-acceptance) still fails because the guard blocks OAuth before connecting. One case passed and six passed with the documented workaround. All 11 emulator recipe checks and the production configuration check passed. |
+| `docker buildx build` and `bash scripts/smoke-containers.sh --image` for linux/arm64 | Passed on the new build image |
+| Java, .NET and Node.js Testcontainers on the arm64 image | Passed |
+| `bash sdk-scorecard/test-tls.sh` | Passed all 32 client CA, SAN and origin transport checks |
+| `bash sdk-scorecard/run.sh --out "$TMPDIR/scorecard" gcs-mimic` | Nine SDKs passed 571 of 571 applicable cases, with 10 n/a. Score and Core were both 100/100. The Rust and C++ probes built in the new images. |
+| `bash sdk-scorecard/test-score.sh` | Passed the case catalog and scoring checks |
+
+The linux/amd64 image was not built or run locally. Under the development host's emulation, `rustc` in the amd64 images of both 1.100.1 and 1.101.0 stops with SIGSEGV, so the failure does not come from the new release. The Foundation checks container job builds and smoke-tests that platform on a native runner.
