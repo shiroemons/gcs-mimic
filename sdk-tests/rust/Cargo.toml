@@ -2,7 +2,7 @@
 name = "gcs-mimic-rust-sdk-scenarios"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 publish = false
 
 [workspace]
@@ -13,7 +13,7 @@ google-cloud-storage = "=1.23.0"
 google-cloud-auth = "=1.20.0"
 object_store = { version = "=0.14.3", default-features = false, features = ["gcp-base", "reqwest", "ring"] }
 futures-util = "=0.3.34"
-tokio = { version = "=1.55.0", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "=1.55.1", features = ["macros", "rt-multi-thread"] }
 url = "=2.5.9"
 
 [lints.rust]
