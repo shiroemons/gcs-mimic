@@ -215,8 +215,16 @@ GEM
       addressable (~> 2.8)
       faraday (>= 0.17.5, < 3.a)
       jwt (>= 2.2.2, < 4.0)
-    sqlite3 (2.11.0)
+    sqlite3 (2.12.0)
       mini_portile2 (~> 2.8.0)
+    sqlite3 (2.12.0-aarch64-linux-gnu)
+    sqlite3 (2.12.0-aarch64-linux-musl)
+    sqlite3 (2.12.0-arm-linux-gnu)
+    sqlite3 (2.12.0-arm-linux-musl)
+    sqlite3 (2.12.0-arm64-darwin)
+    sqlite3 (2.12.0-x86_64-darwin)
+    sqlite3 (2.12.0-x86_64-linux-gnu)
+    sqlite3 (2.12.0-x86_64-linux-musl)
     thor (1.5.0)
     timeout (0.6.1)
     trailblazer-option (0.1.2)
@@ -245,7 +253,7 @@ DEPENDENCIES
   google-apis-iamcredentials_v1 (= 0.30.0)
   google-cloud-storage (= 1.63.1)
   railties (= 8.1.4.1)
-  sqlite3 (= 2.11.0)
+  sqlite3 (= 2.12.0)
 
 CHECKSUMS
   actionpack (8.1.4.1) sha256=8c6f2e7cbd2653ef0539bde1ff20eb3e2e264e366affe56f0ba7f06d3670cb4b
@@ -334,7 +342,15 @@ CHECKSUMS
   retriable (5.0.2) sha256=0296af0a670ad134c6bed6b7c764a1ef8fc145ee3640328c1f7ecbece5dc1449
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
   signet (0.22.4) sha256=67ca7eb706eb8cbeeed194c0b37e50ed965adfc1b0f25cdb355474ff9399f99b
-  sqlite3 (2.11.0) sha256=2f573986b198efd55373261934ca2e0c13e2eae8703d6e751bd13b3f531f6047
+  sqlite3 (2.12.0) sha256=7ab9cba9abd35ad1348d0c7f873041f2a7867c1f46dda295218556e75063207c
+  sqlite3 (2.12.0-aarch64-linux-gnu) sha256=15f7856beb54b7783e4d601e965531a4bfa3c09b7c21d8e6d42110865bed25e6
+  sqlite3 (2.12.0-aarch64-linux-musl) sha256=8bc7ab94d8fa9fadf0acb335586b85625d2ebd746dfbe774edea342cc1128b63
+  sqlite3 (2.12.0-arm-linux-gnu) sha256=8fe965e851e6b992b26b599df51be494a42011d6fe7386b8981702ed0e55eabf
+  sqlite3 (2.12.0-arm-linux-musl) sha256=2d38edc26b66223d0939c323953e4c085c68c0ff0efd9006b6dce516e8eb79ee
+  sqlite3 (2.12.0-arm64-darwin) sha256=bee31d95e0e0f6192d541a0d88fcca33d73840b234de71484faf67434c8dea3a
+  sqlite3 (2.12.0-x86_64-darwin) sha256=c30f82fe46134f159ad4311667a153c41c5f1238cf8b60822b246bdb1c7bc573
+  sqlite3 (2.12.0-x86_64-linux-gnu) sha256=95c728187866c98ac05ecf1883fac013a9804b6809bc89f34267a3425510515b
+  sqlite3 (2.12.0-x86_64-linux-musl) sha256=c40d69cf945b942beb46e611b1b26aa15af1ba3c93fb61ef410da0e2e22aaf32
   thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
   timeout (0.6.1) sha256=78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb
   trailblazer-option (0.1.2) sha256=20e4f12ea4e1f718c8007e7944ca21a329eee4eed9e0fa5dde6e8ad8ac4344a3

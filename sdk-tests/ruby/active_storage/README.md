@@ -3,7 +3,7 @@
 <!-- markdownlint-configure-file {"MD013": false} -->
 
 This independent suite pins Ruby 4.1.0, Bundler 4.1.4, Active Storage/railties
-8.1.4.1, sqlite3 2.11.0 and google-cloud-storage 1.63.1. The Rails meta-gem, image
+8.1.4.1, sqlite3 2.12.0 and google-cloud-storage 1.63.1. The Rails meta-gem, image
 processors and external database services are unnecessary. Install the pinned
 Ruby/Bundler, then install this suite's separate graph:
 
